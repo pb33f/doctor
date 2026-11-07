@@ -39,15 +39,15 @@ describe('pp-mermaid', () => {
             const fallback = diagram.querySelector('details')!;
             expect(fallback.open).toBe(false);
             expect(fallback.querySelector('code')?.textContent).toBe(source);
-            expect(diagram.shadowRoot!.querySelector('pp-code-viewer')).toBeNull();
+            expect(diagram.querySelector('pp-code-viewer')).toBeNull();
         }
-        const root = first.shadowRoot!;
+        const root = first;
         const renderer = first.renderer;
         root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();
         await first.updateComplete;
         expect(root.querySelector('pp-code-viewer')).toHaveProperty('code', source);
         expect(first.renderer).toBe(renderer);
-        expect(second.shadowRoot!.querySelector('pp-code-viewer')).toBeNull();
+        expect(second.querySelector('pp-code-viewer')).toBeNull();
         root.querySelector<HTMLElement>('[aria-label="Hide Source"]')!.click();
         await first.updateComplete;
         expect(root.querySelector('pp-code-viewer')).toBeNull();
@@ -95,7 +95,7 @@ describe('pp-mermaid', () => {
         (el as any).setRenderFailed(true);
         await el.updateComplete;
 
-        const root = el.shadowRoot!;
+        const root = el;
         expect(root.querySelector('[role="status"]')?.textContent).toContain('Could not render');
         expect(root.querySelector('pp-code-viewer')).toBeNull();
         root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();
