@@ -3,7 +3,7 @@ import {customElement, property, query, state} from 'lit/decorators.js';
 import '@pb33f/cowboy-components/components/mermaid/mermaid-renderer.js';
 import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
 import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
-import '@shoelace-style/shoelace/dist/components/icon/icon.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
 import '@shoelace-style/shoelace/dist/components/split-panel/split-panel.js';
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
 import type {MermaidRenderer} from '@pb33f/cowboy-components/components/mermaid/mermaid-renderer.js';
@@ -326,7 +326,7 @@ export class PpMermaid extends LightElement {
                 <sl-tooltip content=${this.sourceOpen ? 'hide source' : 'show source'}>
                     <button type="button" class="source-toggle" aria-expanded=${this.sourceOpen}
                         aria-label=${this.sourceOpen ? 'Hide Source' : 'Show Source'} @click=${this.toggleSource}>
-                        <sl-icon name="braces"></sl-icon>
+                        <wa-icon name="braces"></wa-icon>
                     </button>
                 </sl-tooltip>
             </div>
@@ -347,12 +347,12 @@ export class PpMermaid extends LightElement {
                         <pb33f-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pb33f-mermaid-renderer>
                         ${this.sourceOpen ? nothing : html`
                             <button type="button" class="collapse-tab" aria-label="Show Mermaid source" aria-expanded="false" @click=${this.toggleSource}>
-                                <sl-icon name="chevron-left"></sl-icon>
+                                <wa-icon name="chevron-left"></wa-icon>
                             </button>
                         `}
                     </div>
                     ${this.sourceOpen ? html`
-                        <sl-icon slot="divider" name="grip-vertical"></sl-icon>
+                        <wa-icon slot="divider" name="grip-vertical"></wa-icon>
                         <div slot="end" class="code-view">
                             <div class="code-header">
                                 MERMAID SOURCE
