@@ -16,10 +16,6 @@ body.pp-catalog-body:has(> .pp-catalog-shell) {
     color: var(--font-color);
 }
 
-.pp-layout-fallback-header {
-    display: none;
-}
-
 header.pb33f-header {
     position: sticky;
     top: 0;
