@@ -140,7 +140,7 @@ func OperationPathMarkupOwned(path string, nowrap bool, owner string) template.H
 // RawViewerButtonMarkup is what pp-raw-viewer-btn renders: a button that
 // opens the raw object, and its tooltip. id is the component's id.
 func RawViewerButtonMarkup(id string) template.HTML {
-	return template.HTML(fmt.Sprintf(`<span class="raw-viewer-box"><button type="button" id="%s-button" class="raw-viewer-button" aria-label="VIEW RAW OBJECT"><wa-icon name="braces" aria-hidden="true"></wa-icon></button></span><wa-tooltip for="%s-button">VIEW RAW OBJECT</wa-tooltip>`,
+	return template.HTML(fmt.Sprintf(`<span class="raw-viewer-box"><button type="button" id="%s-button" class="raw-viewer-button" aria-label="View raw object"><wa-icon name="braces" aria-hidden="true"></wa-icon></button></span><wa-tooltip for="%s-button">View raw object</wa-tooltip>`,
 		html.EscapeString(id), html.EscapeString(id)))
 }
 

@@ -52,6 +52,25 @@ type LayoutPageParams struct {
 	// Nav is the site's navigation. The page writes the part it shows, so it
 	// looks right before any script runs.
 	Nav NavMarkupParams
+	// Docs is the docs site the page is part of, or nil for an API reference
+	// on its own.
+	Docs *DocsChrome
+	// Breadcrumb is the page's breadcrumb, drawn; the layout passes it to
+	// themes that show it in their own header.
+	Breadcrumb template.HTML
+}
+
+// DocsChrome is what an API page shows of the docs site it is part of: the
+// site title and home link, the brand, the navigation, and the breadcrumb
+// that leads to the API. Hrefs are ready for the page.
+type DocsChrome struct {
+	Title    string
+	HomeHref string
+	Brand    *ppmodel.SiteBrand
+	Nav      *theme.NavView
+	// NavHTML is the docs navigation the engine layout shows above the API
+	// navigation.
+	NavHTML template.HTML
 }
 
 // linkBase is the base that links written into the page resolve against.
@@ -120,7 +139,7 @@ func APIPageView(params LayoutPageParams, content template.HTML, themeAssetDir s
 	if params.EmitBaseHref {
 		baseHref = params.BaseURL
 	}
-	return &theme.PageView{
+	view := &theme.PageView{
 		Shape:    theme.ShapeAPI,
 		Embedded: params.Embedded,
 		Page: theme.PageInfo{
@@ -141,10 +160,18 @@ func APIPageView(params LayoutPageParams, content template.HTML, themeAssetDir s
 			BodyAttrs:     bodyAttrs,
 			Nav:           nav,
 			BeforeContent: template.HTML(before.String()),
+			Breadcrumb:    params.Breadcrumb,
 			AfterBody:     template.HTML(after.String()),
 		},
 		Content: content,
-	}, nil
+	}
+	if docs := params.Docs; docs != nil {
+		view.Site = theme.SiteInfo{Title: docs.Title, Kind: ppmodel.SiteKindDocs, Brand: docs.Brand, Nav: docs.Nav}
+		view.Page.HomeHref = docs.HomeHref
+		view.Header.TitleHref = docs.HomeHref
+		view.Engine.SiteNav = docs.NavHTML
+	}
+	return view, nil
 }
 
 // footerView turns the footer config into the theme's footer view. A nil

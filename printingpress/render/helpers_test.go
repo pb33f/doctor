@@ -95,8 +95,8 @@ func TestSharedAssetHref(t *testing.T) {
 		{
 			name:               "nested shared base strips static prefix",
 			sharedAssetBaseURL: "/ppress/static/v1/",
-			href:               "static/shoelace/assets/icons/x.svg",
-			want:               "/ppress/static/v1/shoelace/assets/icons/x.svg",
+			href:               "static/icons/x.svg",
+			want:               "/ppress/static/v1/icons/x.svg",
 		},
 		{
 			name:               "non-static asset falls back to document asset base",

@@ -78,6 +78,7 @@ func (ap *AggregatePrintingPress) buildEntrySite(spec *aggregateDiscoveredSpec, 
 		mockSeed:                           ap.config.mockSeed,
 		Theme:                              ap.config.Theme,
 		SiteLayouts:                        ap.siteLayoutsDir(),
+		AppURL:                             ap.config.AppURL,
 	}
 	if ap.config.BaseURL != "" {
 		if joined, err := joinBaseURLPath(ap.config.BaseURL, spec.OutputSubdir); err == nil {
@@ -1213,6 +1214,8 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite)
 	if home := catalog.HomePage; catalog.Kind.IsDocs() && home != nil {
 		rootPage.MarkdownHref = home.MarkdownHref
 		rootPage.MetaDescription = home.Description
+		// The home page writes its own title and description.
+		rootPage.Subtitle = ""
 	}
 	if err := ap.writeCatalogPage(rootPath, rootPage); err != nil {
 		return nil, err
@@ -1703,14 +1706,14 @@ func catalogContentPageBreadcrumb(page *ppmodel.ContentPage) []render.Breadcrumb
 		fromDir = path.Dir(page.Href)
 	}
 	return []render.BreadcrumbItem{
-		{Label: "HOME", Href: relativeCatalogHref(fromDir, pppaths.FileIndexHTML)},
-		{Label: "GUIDES", Href: relativeCatalogHref(fromDir, pppaths.GuidesIndexHTML())},
-		{Label: catalogContentPageBreadcrumbLabel(page)},
+		{Label: "Home", Href: relativeCatalogHref(fromDir, pppaths.FileIndexHTML), Caps: true},
+		{Label: "Guides", Href: relativeCatalogHref(fromDir, pppaths.GuidesIndexHTML()), Caps: true},
+		{Label: catalogContentPageBreadcrumbLabel(page), Caps: true},
 	}
 }
 
 func catalogContentPageBreadcrumbLabel(page *ppmodel.ContentPage) string {
-	return strings.ToUpper(catalogContentPageNavLabel(page))
+	return catalogContentPageNavLabel(page)
 }
 
 func catalogContentPageNavLabel(page *ppmodel.ContentPage) string {

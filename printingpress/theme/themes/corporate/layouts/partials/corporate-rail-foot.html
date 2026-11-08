@@ -1,0 +1,1 @@
+{{/* The rail foot: the site's header links, as rows. */}}{{with .Site.Brand}}{{if .HeaderLinks}}<div class="corporate-rail-foot">{{range .HeaderLinks}}<a class="corporate-row" href="{{.Href}}">{{template "partials/corporate-icon.html" "external"}}<span class="corporate-row-label">{{.Label}}</span></a>{{end}}</div>{{end}}{{end}}

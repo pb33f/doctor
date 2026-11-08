@@ -23,7 +23,7 @@
     align-items: start;
     gap: 0 var(--global-padding);
     padding: 15px var(--global-padding);
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .property:last-child, .property:last-of-type {
@@ -68,7 +68,7 @@
 }
 
 .prop-type-link {
-    border: 1px dotted var(--background-color);
+    border: 1px var(--pp-rule-dotted) var(--background-color);
 }
 
 .required-badge {
@@ -79,7 +79,7 @@
     font-family: var(--font-stack-bold), monospace;
     box-sizing: border-box;
     justify-self: start;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 
@@ -158,12 +158,12 @@ a.ref-type-link:hover {
 
 .composition-refs {
     padding: var(--global-padding);
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .composition-label {
     display: block;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     font-family: var(--font-stack), monospace;
     margin-bottom: var(--global-padding);
@@ -212,7 +212,7 @@ a.ref-type-link:hover {
     display: flex;
     align-items: stretch;
     padding: 15px var(--global-padding);
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .oneof-property > .oneof-left {
@@ -267,7 +267,7 @@ a.ref-type-link:hover {
     padding: var(--global-padding);
     color: var(--font-color-sub1);
     font-size: 0.9em;
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .oneof-option-scalar {
@@ -277,7 +277,6 @@ a.ref-type-link:hover {
 .oneof-tabs {
     --indicator-color: var(--warn-color);
     --track-color: transparent;
-    --sl-transition-x-fast: 0s;
     flex: 1;
     min-width: 0;
 }
@@ -323,7 +322,7 @@ a.ref-type-link:hover {
     display: flex;
     width: 100%;
     font-family: var(--font-stack-bold), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     padding: 0.5rem 0.8rem;
     color: var(--warn-color);
@@ -347,12 +346,12 @@ a.ref-type-link:hover {
     min-width: 0;
 }
 
-.polymorphic-dropdown {
+.polymorphic-dropdown > wa-button {
     margin-top: 0;
     max-width: 100%;
 }
 
-.polymorphic-dropdown sl-button::part(base) {
+.polymorphic-dropdown > wa-button::part(base) {
     border-color: var(--warn-color);
     color: var(--warn-color);
     border-radius: 0;
@@ -360,29 +359,33 @@ a.ref-type-link:hover {
     max-width: min(26rem, 100%);
 }
 
-.polymorphic-dropdown sl-button::part(label) {
+.polymorphic-dropdown > wa-button::part(label) {
     color: var(--warn-color);
     overflow-x: hidden;
     text-overflow: ellipsis;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 
-.polymorphic-dropdown sl-button::part(caret) {
+.polymorphic-dropdown > wa-button::part(caret) {
     color: var(--warn-color);
 }
 
-.polymorphic-dropdown sl-menu {
+.polymorphic-dropdown::part(menu) {
     border-color: var(--warn-color);
     border-radius: 0;
 }
 
-.polymorphic-dropdown sl-menu-item::part(base) {
+.polymorphic-dropdown wa-dropdown-item {
     color: var(--warn-color);
     font-family: var(--font-stack-bold), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
-    --sl-color-neutral-100: var(--warn-color-lowalpha);
+}
+
+.polymorphic-dropdown wa-dropdown-item:hover,
+    .polymorphic-dropdown wa-dropdown-item:focus-visible {
+    background: var(--warn-color-lowalpha);
 }
 
 .oneof-dropdown-panel {
@@ -403,7 +406,7 @@ a.ref-type-link:hover {
     white-space: nowrap;
 }
 
-.prop-type-col sl-dropdown {
+.prop-type-col wa-dropdown > wa-button {
     margin-top: 0;
 }
 
@@ -527,7 +530,7 @@ a.ref-type-link:hover {
     font-family: var(--font-stack-bold), monospace;
     font-size: inherit;
     text-align: start;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     cursor: pointer;
 }
@@ -554,7 +557,7 @@ a.ref-type-link:hover {
     color: var(--warn-color);
     font-family: var(--font-stack-bold), monospace;
     font-size: inherit;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 
@@ -586,4 +589,25 @@ a.ref-type-link:hover {
 
 .pp-variant-panel[hidden] {
     display: none;
+}
+
+/* Narrow containers (a phone): every row stacks its columns. */
+@container pp-schema (max-width: 560px) {
+    .property,
+    .property.scalar,
+    .composition-ref-entry,
+    .oneof-property-single,
+    :scope:not(pp-slot):is([compact]) .property,
+    :scope:not(pp-slot):is([compact]) .property.scalar,
+    :scope:not(pp-slot):is([compact]) .composition-ref-entry,
+    :scope:not(pp-slot):is([constrained]) .oneof-property,
+    :scope:not(pp-slot):is([constrained]) .oneof-property-single,
+    :scope:not(pp-slot):is([constrained][compact]) .oneof-desc-container .property {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: var(--global-padding-half);
+    }
+
+    .prop-name-col {
+        white-space: normal;
+    }
 }

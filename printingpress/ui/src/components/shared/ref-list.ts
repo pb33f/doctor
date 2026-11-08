@@ -134,14 +134,14 @@ export class PpRefList extends LightElement {
         return html`
             <div class="toolbar">
                 <select class="pp-ref-filter" aria-label=${operations ? 'Filter by method' : 'Filter by type'} @change=${this.handleFilter}>
-                    <option value="">${operations ? 'ALL METHODS' : 'ALL TYPES'}</option>
+                    <option value="">${operations ? 'All methods' : 'All types'}</option>
                     ${this.filterOptions.map((option) => html`
                         <option value=${option} ?selected=${option === this.filterValue}>${operations ? option : TYPE_LABELS[option] || option}</option>`)}
                 </select>
                 <input
                     class="pp-ref-search"
                     type="search"
-                    placeholder=${operations ? 'SEARCH OPERATIONS...' : 'SEARCH NAMES...'}
+                    placeholder=${operations ? 'Search operations…' : 'Search names…'}
                     aria-label=${operations ? 'Filter by operation' : 'Search components'}
                     @input=${this.handleSearch}>
             </div>

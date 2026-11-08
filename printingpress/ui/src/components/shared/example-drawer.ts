@@ -1,7 +1,8 @@
 import {html} from 'lit';
 import {customElement, state, query} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
+import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
+import type WaDrawer from '@awesome.me/webawesome/dist/components/drawer/drawer.js';
+import {elementID, iconButton} from '../../utils/icon-button.js';
 import './code-viewer.js';
 import type {PpCodeViewer} from './code-viewer.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
@@ -34,7 +35,8 @@ export class PpExampleDrawer extends LightElement {
   @state() private method = '';
   @state() private path = '';
   @state() private componentType = '';
-  @query('sl-drawer') private drawer: any;
+  @query('wa-drawer') private drawer?: WaDrawer;
+  private readonly ids = elementID('pp-example-drawer');
 
   connectedCallback() {
     super.connectedCallback();
@@ -49,8 +51,8 @@ export class PpExampleDrawer extends LightElement {
   private handleShowExample = (e: Event) => {
     const detail = (e as CustomEvent<ShowExampleDetail>).detail;
     const problems = document.querySelector('pp-problems-drawer') as HTMLElement | null;
-    const problemsDrawer = problems?.querySelector('sl-drawer') as any;
-    problemsDrawer?.hide?.();
+    const problemsDrawer = problems?.querySelector('wa-drawer');
+    if (problemsDrawer) problemsDrawer.open = false;
     this.title = detail.title;
     this.json = detail.json;
     this.yaml = detail.yaml || '';
@@ -74,14 +76,7 @@ export class PpExampleDrawer extends LightElement {
       }
     }
     this.updateComplete.then(() => {
-      const d = this.drawer;
-      if (d && typeof d.show === 'function') {
-        if (d.updateComplete) {
-          d.updateComplete.then(() => d.show());
-        } else {
-          d.show();
-        }
-      }
+      if (this.drawer) this.drawer.open = true;
     });
   };
 
@@ -122,7 +117,7 @@ export class PpExampleDrawer extends LightElement {
     const code = this.format === 'yaml' && this.yaml ? this.yaml : this.json;
     const lang = this.format;
     return html`
-      <sl-drawer placement="end" no-header>
+      <wa-drawer placement="end" without-header light-dismiss label=${this.title || 'Example'}>
         <div class="drawer-header">
           ${this.renderHeader()}
           <div class="header-actions">
@@ -135,19 +130,14 @@ export class PpExampleDrawer extends LightElement {
                         @click=${() => this.format = 'yaml'}>YAML</button>
               </div>
             ` : ''}
-            <sl-icon-button name="x-lg" label="Close" class="close-btn"
-                @click=${() => this.drawer?.hide()}></sl-icon-button>
+            ${iconButton({id: `${this.ids}-close`, icon: 'x-lg', label: 'Close', className: 'close-btn',
+              onClick: () => { if (this.drawer) this.drawer.open = false; }})}
           </div>
         </div>
         <div class="code-container">
           <div class="floating-actions">
-            <sl-tooltip class="floating-copy" content="copy example to clipboard">
-              <sl-icon-button
-                name="copy"
-                label="Copy example to clipboard"
-                @click=${this.copyCurrentCode}>
-              </sl-icon-button>
-            </sl-tooltip>
+            ${iconButton({id: `${this.ids}-copy`, icon: 'copy', label: 'Copy example to clipboard',
+              tip: 'Copy example to clipboard', className: 'floating-copy', onClick: () => void this.copyCurrentCode()})}
           </div>
           <pp-code-viewer
             .code=${code}
@@ -161,7 +151,7 @@ export class PpExampleDrawer extends LightElement {
             embedded>
           </pp-code-viewer>
         </div>
-      </sl-drawer>
+      </wa-drawer>
     `;
   }
 }

@@ -8,6 +8,7 @@
 
 :where(:scope:not(pp-slot)) {
     display: block;
+    container-type: inline-size;
 }
 
 .diagram-wrapper {
@@ -23,54 +24,38 @@ h2 {
 /* Narrow (stacked) layout */
 
 .diagram-area {
-    border: 1px dashed var(--secondary-color);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color);
     height: 600px;
     overflow: hidden;
 }
 
-.diagram-area pb33f-mermaid-renderer {
+.diagram-area pp-mermaid-renderer {
     height: 100%;
 }
 
 /* Toolbar (shared) */
 
+/* The toolbar has a fixed height, so the server's frame (an empty toolbar)
+   and the drawn toolbar (its buttons) take the same space. */
 .toolbar {
     display: flex;
     gap: var(--global-padding);
+    box-sizing: border-box;
+    height: calc(2 * var(--global-padding) + 32px);
     padding: var(--global-padding) 0 var(--global-padding) 0;
     align-items: center;
 }
 
-.toolbar sl-tooltip,
-    .copy-source-btn,
-    .code-header sl-tooltip {
-    --sl-tooltip-background-color: var(--background-color);
-    --sl-tooltip-color: var(--font-color);
-    --sl-tooltip-border-radius: 0;
-    --sl-tooltip-font-family: var(--font-stack), monospace;
-    --sl-tooltip-font-size: inherit;
-    --sl-tooltip-padding: var(--global-padding);
-    --sl-tooltip-arrow-size: 6px;
+.toolbar wa-tooltip::part(body),
+    .code-header wa-tooltip::part(body) {
+    padding: var(--global-padding);
 }
 
-.toolbar sl-tooltip::part(body),
-    .code-header sl-tooltip::part(body) {
-    border: 1px dashed var(--secondary-color);
-    text-transform: uppercase;
-    letter-spacing: var(--label-spacing);
-}
-
-.copy-source-btn::part(body) {
-    border: 1px dashed var(--secondary-color);
-    text-transform: uppercase;
-    letter-spacing: var(--label-spacing);
-}
-
-.toolbar sl-icon-button::part(base) {
+.toolbar wa-button::part(base) {
     color: var(--font-color-sub1);
 }
 
-.toolbar sl-icon-button::part(base):hover {
+.toolbar wa-button::part(base):hover {
     color: var(--primary-color);
 }
 
@@ -81,7 +66,7 @@ h2 {
 /* Narrow code section (collapsible) */
 
 .code-section {
-    border-top: 1px dashed var(--hrcolor);
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .code-section::part(header) {
@@ -123,7 +108,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-view pb33f-mermaid-renderer {
+.diagram-view pp-mermaid-renderer {
     height: 100%;
 }
 
@@ -131,7 +116,7 @@ h2 {
     display: flex;
     flex-direction: column;
     height: 100%;
-    border-left: 1px dashed var(--secondary-color);
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color);
     min-width: 0;
     overflow: hidden;
 }
@@ -143,27 +128,20 @@ h2 {
     font-family: var(--font-stack);
     color: var(--font-color-sub1);
     padding: var(--global-padding) var(--global-padding-double);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .copy-source-btn {
     margin-left: auto;
-    --sl-color-primary-600: var(--primary-color);
 }
 
-.copy-source-btn sl-icon-button::part(base) {
+.copy-source-btn::part(base),
+    .collapse-btn::part(base) {
     color: var(--font-color-sub1);
 }
 
-.copy-source-btn sl-icon-button::part(base):hover {
-    color: var(--primary-color);
-}
-
-.collapse-btn::part(base) {
-    color: var(--font-color-sub1);
-}
-
-.collapse-btn::part(base):hover {
+.copy-source-btn::part(base):hover,
+    .collapse-btn::part(base):hover {
     color: var(--primary-color);
 }
 
@@ -171,12 +149,12 @@ h2 {
 
 .diagram-full {
     position: relative;
-    border: 1px dashed var(--secondary-color);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color);
     height: 600px;
     overflow: hidden;
 }
 
-.diagram-full pb33f-mermaid-renderer {
+.diagram-full pp-mermaid-renderer {
     height: 100%;
 }
 
@@ -455,4 +433,27 @@ pre {
 
 .chroma .gl {
     text-decoration: underline
+}
+
+/* The server's frame: below 900px the component draws the source section
+   under the diagram, so the frame keeps its room; at 900px and wider the
+   source sits beside the diagram and the frame needs none. */
+.pp-diagram-source-pending {
+    height: 48px;
+}
+
+.code-section {
+    min-height: 48px;
+}
+
+@container (min-width: 900px) {
+    .pp-diagram-source-pending {
+        display: none;
+    }
+
+    /* Wide, the drawn diagram is a split panel whose border sits inside its
+       600px; the frame's area matches it. */
+    .diagram-area {
+        box-sizing: border-box;
+    }
 }

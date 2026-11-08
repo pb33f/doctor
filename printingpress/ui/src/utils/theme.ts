@@ -58,7 +58,6 @@ export function applyTheme(theme: ThemeName, base: BaseTheme = theme === 'tektro
   writeStorage(BASE_THEME_KEY, base);
   const root = document.documentElement;
   root.setAttribute('theme', theme);
-  root.classList.toggle('sl-theme-dark', theme !== 'light');
   root.classList.toggle('wa-dark', theme !== 'light');
   window.dispatchEvent(new CustomEvent(THEME_CHANGE, {detail: {theme}}));
   syncThemeButtons();

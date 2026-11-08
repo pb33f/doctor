@@ -5,10 +5,13 @@
 package printingpress
 
 import (
+	"encoding/json"
+	"fmt"
 	htmlstd "html"
 	"path"
 	"strings"
 
+	"github.com/cespare/xxhash/v2"
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
@@ -18,18 +21,18 @@ import (
 // its tab, section and groups, as the navigation tree has it.
 func docsContentPageBreadcrumb(catalog *ppmodel.CatalogSite, page *ppmodel.ContentPage) []render.BreadcrumbItem {
 	fromDir := path.Dir(page.Href)
-	crumbs := []render.BreadcrumbItem{{Label: strings.ToUpper(siteHomeLabel(catalog)), Href: relativeCatalogHref(fromDir, pppaths.FileIndexHTML)}}
+	crumbs := []render.BreadcrumbItem{{Label: siteHomeLabel(catalog), Href: relativeCatalogHref(fromDir, pppaths.FileIndexHTML), Caps: true}}
 	for _, step := range siteNavTrail(catalog.Nav, page.Href) {
 		if step.Href == page.Href {
 			continue
 		}
-		crumb := render.BreadcrumbItem{Label: strings.ToUpper(step.Label)}
+		crumb := render.BreadcrumbItem{Label: step.Label, Caps: true}
 		if step.Href != "" {
 			crumb.Href = relativeCatalogHref(fromDir, step.Href)
 		}
 		crumbs = append(crumbs, crumb)
 	}
-	return append(crumbs, render.BreadcrumbItem{Label: catalogContentPageBreadcrumbLabel(page)})
+	return append(crumbs, render.BreadcrumbItem{Label: catalogContentPageBreadcrumbLabel(page), Caps: true})
 }
 
 // docsNavHTML draws a docs site's navigation tree for the page at relPath:
@@ -130,4 +133,38 @@ func docsTabDescription(tab *ppmodel.SiteNavTab) string {
 		}
 	}
 	return strings.Join(titles, " · ")
+}
+
+// entryDocsContext is the docs site a spec's pages are part of, or nil when
+// the build is not a docs site.
+func (ap *AggregatePrintingPress) entryDocsContext(spec *aggregateDiscoveredSpec) *ppmodel.SiteDocsContext {
+	catalog := ap.catalog
+	if catalog == nil || !catalog.Kind.IsDocs() || spec == nil {
+		return nil
+	}
+	return &ppmodel.SiteDocsContext{
+		Title:     catalog.Title,
+		HomeLabel: siteHomeLabel(catalog),
+		Brand:     catalog.Brand,
+		Nav:       catalog.Nav,
+		SpecPath:  spec.OutputSubdir,
+	}
+}
+
+// docsChromeFingerprint identifies the docs chrome API pages carry: the site
+// title, brand and navigation. Empty outside a docs site, or before its
+// navigation is built.
+func docsChromeFingerprint(catalog *ppmodel.CatalogSite) string {
+	if catalog == nil || !catalog.Kind.IsDocs() || catalog.Nav == nil {
+		return ""
+	}
+	encoded, err := json.Marshal(struct {
+		Title string             `json:"title"`
+		Brand *ppmodel.SiteBrand `json:"brand,omitempty"`
+		Nav   *ppmodel.SiteNav   `json:"nav"`
+	}{catalog.Title, catalog.Brand, catalog.Nav})
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x", xxhash.Sum64(encoded))
 }

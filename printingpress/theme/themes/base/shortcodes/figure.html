@@ -1,0 +1,2 @@
+{{/* figure: an image with a caption. src, alt and caption. */}}
+<figure class="pp-figure"><img src="{{.Asset (print (.Get "src"))}}" alt="{{.Get "alt"}}" loading="lazy">{{with .Get "caption"}}<figcaption>{{.}}</figcaption>{{end}}</figure>

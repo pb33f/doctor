@@ -1,0 +1,5 @@
+{{/* callout: a note set apart from the text. type is note (the default), tip, warning or danger; title is optional. */}}
+<aside class="pp-callout pp-callout-{{with .Get "type"}}{{.}}{{else}}note{{end}}" role="note">
+	{{if .Has "title"}}<p class="pp-callout-title">{{.Get "title"}}</p>{{end}}
+	<div class="pp-callout-body">{{.Inner}}</div>
+</aside>

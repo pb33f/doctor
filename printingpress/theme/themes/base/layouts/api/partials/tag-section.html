@@ -2,9 +2,9 @@
 {{if or (not .Tag.IsNavOnly) .Tag.Operations .Tag.Children}}
 	<div class="pp-tag-group">
 		{{if eq .Depth 0}}
-			<h3>{{.Tag.Summary}}</h3>
+			<h3>{{.Tag.DisplayName}}</h3>
 		{{else}}
-			<h4><span class="blue-chevron">&gt; {{.Tag.Summary}}</span></h4>
+			<h4><span class="blue-chevron"><span class="pp-tag-chevron">&gt; </span>{{.Tag.DisplayName}}</span></h4>
 		{{end}}
 		{{if .Tag.Operations}}
 			<ul class="pp-operation-list">

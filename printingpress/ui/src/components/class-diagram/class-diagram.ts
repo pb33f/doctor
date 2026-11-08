@@ -1,9 +1,10 @@
-import {html, nothing} from 'lit';
+import {html, nothing, type PropertyValues} from 'lit';
 import {customElement, property, state, query} from 'lit/decorators.js';
-import '@pb33f/cowboy-components/components/mermaid/mermaid-renderer.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
-import type {MermaidRenderer} from '@pb33f/cowboy-components/components/mermaid/mermaid-renderer.js';
+import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
+import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import {elementID, iconButton} from '../../utils/icon-button.js';
+import {openExpandedDialog} from '../../utils/expanded-dialog.js';
+import type {MermaidRenderer} from '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import {ensureModelDiagramVisualization} from '../../utils/model-visualization.js';
 import '../shared/code-viewer.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
@@ -25,11 +26,12 @@ export class PpClassDiagram extends LightElement {
     @state() private sourceCollapsed = localStorage.getItem('pp-mermaid-source-collapsed') === 'true';
     @state() private diagramHidden = localStorage.getItem('pp-diagram-hidden') === 'true';
 
-    @query('pb33f-mermaid-renderer')
+    @query('pp-mermaid-renderer')
     renderer!: MermaidRenderer;
 
     private resizeObserver: ResizeObserver | null = null;
     private expandedDialog: HTMLElement | null = null;
+    private readonly ids = elementID('pp-class-diagram');
     private embeddedDataObserver: MutationObserver | null = null;
     private tabShowHandler: ((event: Event) => void) | null = null;
     private visualizationLoaded = false;
@@ -133,15 +135,14 @@ export class PpClassDiagram extends LightElement {
                 clearInterval(id);
                 return;
             }
-            const r = renderer as any;
-            if (!r?._svgElement) return;
-            const svg = r._svgElement as SVGSVGElement;
+            const svg = renderer?.svg;
+            if (!svg) return;
             const viewBox = svg.viewBox?.baseVal;
-            const zoomW = r.zoomW;
+            const zoomW = renderer.zoomW;
             if (viewBox && zoomW && Math.abs(viewBox.width - zoomW) < 1) {
                 clearInterval(id);
                 this.hideEmptyMemberGroups(svg);
-                for (let i = 0; i < zoomCount; i++) r.zoomIn();
+                for (let i = 0; i < zoomCount; i++) renderer.zoomIn();
             }
         }, 20);
         return id;
@@ -191,97 +192,43 @@ export class PpClassDiagram extends LightElement {
     resetZoom() { this.renderer?.resetZoom(); }
 
     openExpanded() {
-        // create dialog in document.body to escape all stacking contexts
+        // The dialog goes on the body, so no stacking context holds it.
         if (this.expandedDialog) {
             this.expandedDialog.remove();
         }
 
-        const dialog = document.createElement('sl-dialog');
-        dialog.label = 'CLASS DIAGRAM';
-        if (this.name) {
-            // sl-dialog doesn't support rich title content, so we set it after render
-            dialog.addEventListener('sl-after-show', () => {
-                const titleEl = dialog.shadowRoot?.querySelector('[part="title"]');
-                if (titleEl) {
-                    titleEl.textContent = 'CLASS DIAGRAM: ';
-                    const span = document.createElement('span');
-                    span.style.color = 'var(--primary-color)';
-                    span.style.textTransform = 'none';
-                    span.textContent = this.name;
-                    titleEl.appendChild(span);
-                }
-            });
-        }
-        dialog.classList.add('pp-expanded-diagram-dialog');
-        this.expandedDialog = dialog;
-
-        const toolbar = document.createElement('div');
-        toolbar.className = 'expanded-toolbar';
-
-        const wrapTooltip = (el: HTMLElement, tip: string) => {
-            const tooltip = document.createElement('sl-tooltip');
-            tooltip.setAttribute('content', tip);
-            tooltip.appendChild(el);
-            return tooltip;
-        };
-        const makeIconBtn = (name: string, label: string, tip: string, handler: () => void) => {
-            const btn = document.createElement('sl-icon-button');
-            btn.setAttribute('name', name);
-            btn.setAttribute('label', label);
-            btn.addEventListener('click', handler);
-            return wrapTooltip(btn, tip);
-        };
-        const mermaidRenderer = document.createElement('pb33f-mermaid-renderer') as MermaidRenderer;
+        const mermaidRenderer = document.createElement('pp-mermaid-renderer') as MermaidRenderer;
         mermaidRenderer.diagram = this.diagram;
-        (mermaidRenderer as any).config = this.diagramConfig;
+        mermaidRenderer.config = this.diagramConfig;
         mermaidRenderer.setAttribute('fit-width', '');
 
-        toolbar.appendChild(makeIconBtn('zoom-in', 'Zoom In', 'zoom in', () => mermaidRenderer.zoomIn()));
-        toolbar.appendChild(makeIconBtn('zoom-out', 'Zoom Out', 'zoom out', () => mermaidRenderer.zoomOut()));
-
-        const diagramArea = document.createElement('div');
-        diagramArea.className = 'expanded-diagram-area';
-        diagramArea.appendChild(mermaidRenderer);
-
-        dialog.appendChild(toolbar);
-        dialog.appendChild(diagramArea);
-
         this._modalZoomInterval = this.pollRendererThenZoom(mermaidRenderer, 3);
-
-        dialog.addEventListener('sl-hide', (e: Event) => {
-            if (e.target !== dialog) return;
-            clearInterval(this._modalZoomInterval);
-            document.body.classList.remove('pp-dialog-open');
-            this.expandedDialog?.remove();
-            this.expandedDialog = null;
+        this.expandedDialog = openExpandedDialog({
+            title: 'Class diagram',
+            name: this.name,
+            buttons: [
+                {icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => mermaidRenderer.zoomIn()},
+                {icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => mermaidRenderer.zoomOut()},
+            ],
+            content: mermaidRenderer,
+            onClosed: () => {
+                clearInterval(this._modalZoomInterval);
+                this.expandedDialog = null;
+            },
         });
-
-        document.body.classList.add('pp-dialog-open');
-        document.body.appendChild(dialog);
-        requestAnimationFrame(() => (dialog as any).show());
     }
 
     renderToolbar() {
+        const ids = this.ids;
         return html`
             <div class="toolbar">
-                <sl-tooltip content=${this.diagramHidden ? 'show diagram' : 'hide diagram'}>
-                    <sl-icon-button name=${this.diagramHidden ? 'eye-slash' : 'eye'}
-                        label=${this.diagramHidden ? 'Show Diagram' : 'Hide Diagram'}
-                        class=${this.diagramHidden ? 'hide-toggle hidden' : 'hide-toggle'}
-                        @click=${this.toggleDiagram}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="zoom in">
-                    <sl-icon-button name="zoom-in" label="Zoom In"
-                        @click=${this.zoomIn}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="zoom out">
-                    <sl-icon-button name="zoom-out" label="Zoom Out"
-                        @click=${this.zoomOut}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="expand fullscreen">
-                    <sl-icon-button name="arrows-fullscreen" label="Expand"
-                        @click=${this.openExpanded}></sl-icon-button>
-                </sl-tooltip>
+                ${iconButton({id: `${ids}-hide`, icon: this.diagramHidden ? 'eye-slash' : 'eye',
+                    label: this.diagramHidden ? 'Show Diagram' : 'Hide Diagram',
+                    tip: this.diagramHidden ? 'Show diagram' : 'Hide diagram',
+                    className: this.diagramHidden ? 'hide-toggle hidden' : 'hide-toggle', onClick: () => this.toggleDiagram()})}
+                ${iconButton({id: `${ids}-zoom-in`, icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => this.zoomIn()})}
+                ${iconButton({id: `${ids}-zoom-out`, icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => this.zoomOut()})}
+                ${iconButton({id: `${ids}-expand`, icon: 'arrows-fullscreen', label: 'Expand', tip: 'Expand fullscreen', onClick: () => this.openExpanded()})}
             </div>
         `;
     }
@@ -294,14 +241,14 @@ export class PpClassDiagram extends LightElement {
         if (this.sourceCollapsed) {
             return html`
                 <div class="diagram-wrapper">
-                    <h2>CLASS DIAGRAM</h2>
+                    <h2 class="pp-caps">Class diagram</h2>
                     ${this.renderToolbar()}
                     <div class="diagram-full">
-                        <pb33f-mermaid-renderer
+                        <pp-mermaid-renderer
                             .diagram=${this.diagram}
                             .config=${this.diagramConfig}
                             fit-width>
-                        </pb33f-mermaid-renderer>
+                        </pp-mermaid-renderer>
                         <div class="collapse-tab" @click=${this.toggleSource}
                             role="button" tabindex="0"
                             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') this.toggleSource(); }}>
@@ -313,36 +260,31 @@ export class PpClassDiagram extends LightElement {
         }
         return html`
             <div class="diagram-wrapper">
-                <h2>CLASS DIAGRAM</h2>
+                <h2 class="pp-caps">Class diagram</h2>
                 ${this.renderToolbar()}
-                <sl-split-panel class="diagram-split" position="60">
+                <wa-split-panel class="diagram-split" position="60">
                     <div slot="start" class="diagram-view">
-                        <pb33f-mermaid-renderer
+                        <pp-mermaid-renderer
                             .diagram=${this.diagram}
                             .config=${this.diagramConfig}
                             fit-width>
-                        </pb33f-mermaid-renderer>
+                        </pp-mermaid-renderer>
                     </div>
                     <wa-icon slot="divider" name="grip-vertical"></wa-icon>
                     <div slot="end" class="code-view">
                         <div class="code-header">
-                            MERMAID SOURCE
-                            <sl-tooltip class="copy-source-btn" content="copy mermaid source to clipboard">
-                                <sl-icon-button
-                                    name="copy"
-                                    label="Copy Mermaid source to clipboard"
-                                    @click=${() => navigator.clipboard.writeText(this.diagram)}>
-                                </sl-icon-button>
-                            </sl-tooltip>
-                            <sl-icon-button name="chevron-right" label="Collapse source"
-                                class="collapse-btn"
-                                @click=${this.toggleSource}></sl-icon-button>
+                            Mermaid source
+                            ${iconButton({id: `${this.ids}-copy-source`, icon: 'copy', label: 'Copy Mermaid source to clipboard',
+                                tip: 'Copy Mermaid source to clipboard', className: 'copy-source-btn',
+                                onClick: () => void navigator.clipboard.writeText(this.diagram)})}
+                            ${iconButton({id: `${this.ids}-collapse`, icon: 'chevron-right', label: 'Collapse source',
+                                className: 'collapse-btn', onClick: () => this.toggleSource()})}
                         </div>
                         <div class="code-content">
                             ${this.renderCode()}
                         </div>
                     </div>
-                </sl-split-panel>
+                </wa-split-panel>
             </div>
         `;
     }
@@ -350,13 +292,13 @@ export class PpClassDiagram extends LightElement {
     renderNarrow() {
         return html`
             <div class="diagram-wrapper">
-                <h2>CLASS DIAGRAM</h2>
+                <h2 class="pp-caps">Class diagram</h2>
                 <div class="diagram-area">
-                    <pb33f-mermaid-renderer
+                    <pp-mermaid-renderer
                         .diagram=${this.diagram}
                         .config=${this.diagramConfig}
                         fit-width>
-                    </pb33f-mermaid-renderer>
+                    </pp-mermaid-renderer>
                 </div>
                 ${this.renderToolbar()}
                 <wa-details class="code-section" summary="Mermaid Source">
@@ -366,12 +308,28 @@ export class PpClassDiagram extends LightElement {
         `;
     }
 
+    // The page adds the diagram source as a script inside this element. On the first
+    // render, drop only the server frame, keep that script, and stop being
+    // server markup, so the base class does not clear the element.
+    protected willUpdate(changed: PropertyValues): void {
+        if (!this.hasUpdated && this.hasAttribute('data-pp-ssr')) {
+            this.querySelectorAll(':scope > :not(script)').forEach((node) => node.remove());
+            this.removeAttribute('data-pp-ssr');
+        }
+        super.willUpdate(changed);
+    }
+
+    // The server wrote a frame at the drawn size; keep it until the diagram arrives.
+    protected canReplaceServerMarkup(): boolean {
+        return !!this.diagram;
+    }
+
     render() {
         if (!this.diagram) return nothing;
         if (this.diagramHidden) {
             return html`
                 <div class="diagram-wrapper">
-                    <h2>CLASS DIAGRAM</h2>
+                    <h2 class="pp-caps">Class diagram</h2>
                     ${this.renderToolbar()}
                 </div>
             `;

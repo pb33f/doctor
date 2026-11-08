@@ -5,12 +5,6 @@ import { createRequire } from 'module';
 import postcss, { type Root } from 'postcss';
 
 const require = createRequire(import.meta.url);
-const cowboyCssPath = require.resolve('@pb33f/cowboy-components/cowboy-components.css');
-const cowboyRoot = path.resolve(path.dirname(cowboyCssPath), '..');
-const elkBundlePath = require.resolve('elkjs/lib/elk.bundled.js', {
-  paths: [cowboyRoot, __dirname],
-});
-
 // The Web Awesome theme and the Printing Press component styles, written to
 // ../static/ as single files for the page head. Only the theme tokens are
 // taken from Web Awesome: its native and utility styles would restyle the
@@ -18,6 +12,12 @@ const elkBundlePath = require.resolve('elkjs/lib/elk.bundled.js', {
 const webAwesomeThemePath = require.resolve('@awesome.me/webawesome/dist/styles/themes/default.css');
 const ppComponentsCssPath = require.resolve('@pb33f/printing-press-components/styles/components.css');
 const ppComponentsRoot = path.resolve(path.dirname(ppComponentsCssPath), '..');
+
+// ELK comes from the component library, which the explorer belongs to, so the
+// inline layout worker and the explorer share one copy.
+const elkBundlePath = require.resolve('elkjs/lib/elk.bundled.js', {
+  paths: [ppComponentsRoot, __dirname],
+});
 
 // inlineCssImports replaces each @import url('...') with the file it names, so
 // the result needs no further requests.
@@ -144,6 +144,8 @@ function printingPressUiCss(): string {
   const els = resetElements.join(', ');
   const reset = `@layer pp-reset {\n  @scope (${resetRoots.join(', ')}) to (:scope pp-slot[data-pp-owner="page"] > *) {\n    :where(${els}),\n    :where(${els})::before,\n    :where(${els})::after,\n    :where(${els})::marker,\n    :where(${nestedHosts}) {\n      all: revert;\n    }\n  }\n}`;
   const keyframes = stripLeadingComment(readFileSync(path.join(uiSource, 'styles/keyframes.css'), 'utf8'));
+  const textCase = stripLeadingComment(readFileSync(path.join(uiSource, 'styles/text-case.css'), 'utf8'));
+  const iconButton = stripLeadingComment(readFileSync(path.join(uiSource, 'styles/icon-button.css'), 'utf8'));
   return [
     '/* Printing Press component styles. Built from ui/src by vite.config.ts; edit the sources. */',
     LAYER_ORDER,
@@ -151,6 +153,8 @@ function printingPressUiCss(): string {
     reset,
     `@layer pp-host-nested {\n${hostNested.join('\n\n')}\n}`,
     keyframes.trim(),
+    textCase.trim(),
+    iconButton.trim(),
     inside.join('\n\n'),
   ].join('\n\n') + '\n';
 }
@@ -180,7 +184,7 @@ function stubVisualizationsInLite(): Plugin | null {
           || source.includes('mermaid-renderer')
           || source.includes('focused-explorer') || source.includes('elk-layout-worker')
           || source.includes('graph-dependent-worker')
-          || (source.includes('visualizer/explorer') && !source.includes('?worker'))) {
+          || source.includes('printing-press-components/explorer/')) {
         return '\0stub-visualizations';
       }
     },
@@ -188,37 +192,6 @@ function stubVisualizationsInLite(): Plugin | null {
       if (id === '\0stub-visualizations') {
         return 'export {}';
       }
-    },
-  };
-}
-
-// Stub all ?worker&inline imports from cowboy-components.
-// The inline worker adapters (elk-layout-worker-inline.ts, graph-dependent-worker-inline.ts)
-// replace these at runtime via ExplorerComponent.elkWorkerFactory / graphDependentWorkerFactory.
-function stubWorkerInline(): Plugin {
-  return {
-    name: 'stub-worker-inline',
-    enforce: 'pre',
-    resolveId(source) {
-      if (source.includes('.worker') && source.includes('?worker')) {
-        // Return a clean virtual ID without the ?worker query so Vite's
-        // worker plugin doesn't try to process it as a real worker entry.
-        return { id: '\0stub-worker', external: false };
-      }
-      return null;
-    },
-    load(id) {
-      if (id === '\0stub-worker') {
-        return `export default class StubWorker {
-          postMessage() {}
-          addEventListener() {}
-          removeEventListener() {}
-          terminate() {}
-          set onmessage(_fn) {}
-          set onerror(_fn) {}
-        }`;
-      }
-      return null;
     },
   };
 }
@@ -237,7 +210,7 @@ export default defineConfig({
   server: {
     fs: { allow: [searchForWorkspaceRoot(process.cwd()), ppComponentsRoot] },
   },
-  plugins: [writeComponentStyles(), stubVisualizationsInLite(), stubWorkerInline()],
+  plugins: [writeComponentStyles(), stubVisualizationsInLite()],
   build: {
     lib: {
       entry: 'src/index.ts',

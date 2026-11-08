@@ -36,6 +36,8 @@ type PageView struct {
 	Footer   FooterView
 	Header   HeaderView
 	Engine   EngineView
+	// Theme is the theme drawing the page. The engine fills it in.
+	Theme ThemeView
 	// Content is the page body, already rendered.
 	Content template.HTML
 }
@@ -78,7 +80,10 @@ func (v *PageView) HasNav() bool { return v.Shape == ShapeAPI || v.Shape == Shap
 // PageInfo describes the page itself.
 type PageInfo struct {
 	// Title is the browser title.
-	Title       string
+	Title string
+	// Heading is the page title without the site title, for a page bar.
+	// Empty on API pages, which draw their own breadcrumb.
+	Heading     string
 	Description string
 	// MarkdownHref is the page.md beside the page, relative to it.
 	MarkdownHref string
@@ -135,12 +140,24 @@ type NavSectionView struct {
 
 // NavItemView is one item; Children hold nested items.
 type NavItemView struct {
-	Kind     ppmodel.SiteNavItemKind
-	Title    string
+	Kind  ppmodel.SiteNavItemKind
+	Title string
+	// Icon is the icon name from front matter, or empty.
+	Icon     string
 	Href     string
 	External bool
 	Active   bool
 	Children []*NavItemView
+}
+
+// ThemeView names the theme that draws a page, and its files.
+type ThemeView struct {
+	Name     string
+	Palettes []string
+	// CSS and JS are asset names in load order, the furthest parent first.
+	// Pass each one to Head.Asset for its href.
+	CSS []string
+	JS  []string
 }
 
 // HeadView holds what the page head needs.
@@ -201,8 +218,17 @@ type EngineView struct {
 	BodyAttrs template.HTMLAttr
 	// Nav is the complete pp-nav element.
 	Nav template.HTML
+	// SiteNav is the docs navigation an API page in a docs site shows above
+	// its own navigation. Themes that draw the docs navigation themselves
+	// leave it out.
+	SiteNav template.HTML
 	// HeaderTools are controls for the site header, such as a version picker.
 	HeaderTools template.HTML
+	// Breadcrumb is the page's breadcrumb, drawn as the page body draws it.
+	// A theme that shows it in its own header draws this and hides the
+	// body's copy (.pp-breadcrumb inside the content). Empty when the page
+	// has none.
+	Breadcrumb template.HTML
 	// BeforeContent goes at the top of the main area.
 	BeforeContent template.HTML
 	// AfterBody goes at the end of <body>: hydration and helper scripts.

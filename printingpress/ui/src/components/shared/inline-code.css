@@ -24,9 +24,9 @@ h3 {
     font-size: var(--h3-size);
     font-family: var(--font-stack-bold), monospace;
     font-weight: normal;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .toggle-group {
@@ -43,7 +43,7 @@ h3 {
     font-size: 0.75em;
     padding: 0.2em 0.6em;
     cursor: pointer;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 

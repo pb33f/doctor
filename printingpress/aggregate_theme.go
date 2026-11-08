@@ -20,6 +20,15 @@ import (
 )
 
 // themeStack loads the directory build's theme once.
+// pageHeading is the page title without the site title the browser title
+// ends with, for a breadcrumb or a page bar.
+func pageHeading(title, siteTitle string) string {
+	if siteTitle = strings.TrimSpace(siteTitle); siteTitle != "" {
+		title = strings.TrimSuffix(title, " - "+siteTitle)
+	}
+	return title
+}
+
 func (ap *AggregatePrintingPress) themeStack() (*theme.Stack, error) {
 	if ap.theme != nil {
 		return ap.theme, nil
@@ -96,6 +105,7 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 		Shape: theme.ShapeSite,
 		Page: theme.PageInfo{
 			Title:        page.Title,
+			Heading:      pageHeading(page.Title, page.HeaderTitle),
 			Description:  page.MetaDescription,
 			MarkdownHref: markdownHref,
 			RelPath:      page.RelPath,
@@ -115,7 +125,7 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 	if catalog := ap.catalog; catalog != nil {
 		view.Site.Kind = catalog.Kind
 		view.Site.Brand = catalog.Brand
-		view.Site.Nav = siteNavView(catalog, page.RelPath)
+		view.Site.Nav = siteNavView(catalog.Nav, page.RelPath, path.Dir(page.RelPath))
 	}
 	if catalogPageHasNav(page) {
 		view.Shape = theme.ShapeSiteNav
@@ -127,7 +137,7 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 			}
 		}
 		view.Engine.BodyAttrs = template.HTMLAttr(attrs.String())
-		view.Engine.Nav = template.HTML(`<pp-nav id="pp-nav" data-active="` + htmlstd.EscapeString(page.ActiveNavSlug) + `" data-pp-preview-hold="true">` + catalogNavHTML(page) + `</pp-nav>`)
+		view.Engine.Nav = template.HTML(heldNavHTML("pp-nav", "", page.ActiveNavSlug, catalogNavHTML(page)))
 		return view, nil
 	}
 	if picker := catalogHeaderVersionPicker(fromDir, page.RelPath, page.Service); picker != nil {
@@ -140,13 +150,13 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 	return view, nil
 }
 
-// siteNavView is the navigation tree with hrefs relative to the page, for
-// themes that draw their own navigation. Agents-only items are left out.
-func siteNavView(catalog *ppmodel.CatalogSite, relPath string) *theme.NavView {
-	if catalog == nil || catalog.Nav == nil {
+// siteNavView is the navigation tree for themes that draw their own
+// navigation. relPath is the page from the site root, and hrefs are relative
+// to fromDir. Agents-only items are left out.
+func siteNavView(siteNav *ppmodel.SiteNav, relPath, fromDir string) *theme.NavView {
+	if siteNav == nil {
 		return nil
 	}
-	fromDir := path.Dir(relPath)
 	href := func(target string) string {
 		if target == "" {
 			return ""
@@ -160,7 +170,7 @@ func siteNavView(catalog *ppmodel.CatalogSite, relPath string) *theme.NavView {
 			if !item.Audience.ForHumans() {
 				continue
 			}
-			view := &theme.NavItemView{Kind: item.Kind, Title: item.Title, Active: item.Href != "" && item.Href == relPath}
+			view := &theme.NavItemView{Kind: item.Kind, Title: item.Title, Icon: item.Icon, Active: siteNavItemActive(item, relPath)}
 			if item.Kind == ppmodel.SiteNavItemLink {
 				view.Href, view.External = item.Href, true
 			} else {
@@ -172,7 +182,7 @@ func siteNavView(catalog *ppmodel.CatalogSite, relPath string) *theme.NavView {
 		return out
 	}
 	nav := &theme.NavView{}
-	for _, tab := range catalog.Nav.Tabs {
+	for _, tab := range siteNav.Tabs {
 		tabView := &theme.NavTabView{Title: tab.Title, Href: href(tab.Href), IsHome: isHomeTab(tab)}
 		for _, section := range tab.Sections {
 			sectionView := &theme.NavSectionView{Title: section.Title, Href: href(section.Href), Active: section.Href != "" && section.Href == relPath}

@@ -12,7 +12,7 @@
 }
 
 .scheme-properties {
-    border: 1px dashed var(--hrcolor);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .property {
@@ -20,7 +20,7 @@
     grid-template-columns: 200px minmax(0, 1fr);
     gap: 0 1rem;
     padding: var(--global-padding);
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
     align-items: baseline;
 }
 
@@ -61,11 +61,11 @@
 /* Flow sections */
 
 .flow-section {
-    border-top: 1px dashed var(--hrcolor);
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .flow-heading {
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     font-family: var(--font-stack-bold), monospace;
     color: var(--primary-color);
@@ -75,7 +75,7 @@
 /* Scopes — reuse the same .property grid for alignment */
 
 .scopes-section {
-    border-top: 1px dotted var(--hrcolor);
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .scope-header {
@@ -83,7 +83,7 @@
 }
 
 .scope-heading {
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     font-family: var(--font-stack), monospace;
     color: var(--font-color-sub1);

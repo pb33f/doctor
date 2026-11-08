@@ -1,0 +1,2 @@
+{{/* item: one item of an accordion; on its own, a single item. */}}
+<details class="pp-accordion-item"{{if .Has "open"}} open{{end}}><summary>{{.Get "title"}}</summary><div class="pp-accordion-body">{{.Inner}}</div></details>

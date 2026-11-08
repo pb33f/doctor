@@ -66,7 +66,7 @@ describe('pp-ref-popover', () => {
     await vi.advanceTimersByTimeAsync(300);
     await el.updateComplete;
 
-    expect(el.querySelector('sl-popup')).toBeTruthy();
+    expect(el.querySelector('wa-popup')).toBeTruthy();
     expect(el.querySelector('.pp-ref-popover-content')).toBeTruthy();
     expect(el.querySelector('pp-icon-title')?.getAttribute('heading')).toBe('Note');
     const schemaProps = el.querySelector('pp-schema-properties');
@@ -135,7 +135,7 @@ describe('pp-ref-popover', () => {
     await vi.advanceTimersByTimeAsync(450);
     await el.updateComplete;
 
-    expect(el.querySelector('sl-popup')).toBeTruthy();
+    expect(el.querySelector('wa-popup')).toBeTruthy();
     expect(el.querySelector('.pp-ref-popover-content')).toBeTruthy();
   });
 

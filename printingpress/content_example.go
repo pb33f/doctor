@@ -177,12 +177,12 @@ func (c *contentRenderer) exampleCodeBlock(code, language string, opts exampleOp
 	var w strings.Builder
 	w.WriteString(`<div class="code-container"><div class="floating-actions">`)
 	if opts.ShowVisibilityToggle {
-		w.WriteString(c.exampleAction("hide", "eye-slash", "Hide example", "hide example"))
+		w.WriteString(c.exampleAction("hide", "eye-slash", "Hide example", "Hide example"))
 	}
 	if opts.ShowExpand {
-		w.WriteString(c.exampleAction("expand", "arrows-fullscreen", "Expand", "view expanded example"))
+		w.WriteString(c.exampleAction("expand", "arrows-fullscreen", "Expand", "View expanded example"))
 	}
-	w.WriteString(c.exampleAction("copy", "copy", "Copy example to clipboard", "copy example to clipboard"))
+	w.WriteString(c.exampleAction("copy", "copy", "Copy example to clipboard", "Copy example to clipboard"))
 	w.WriteString(`</div>` + c.codeViewer(code, language, "pp-example-selector") + `</div>`)
 	return w.String()
 }

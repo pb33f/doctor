@@ -1,9 +1,8 @@
 {{/* version-picker.html switches between the versions of a service. Data: the engine's version picker view. */}}
 <div class="{{.WrapperClass}}">
 	{{if .ShowLabel}}<span>Version</span>{{end}}
-	<sl-dropdown skidding="5" distance="5">
-		<sl-button slot="trigger" caret class="{{.SelectClass}}">{{.Trigger}}</sl-button><sl-menu data-catalog-version-menu>
-			{{range .Options}}<sl-menu-item value="{{.Href}}"{{if .Checked}} checked{{end}}>{{.Label}}</sl-menu-item>{{end}}
-		</sl-menu>
-	</sl-dropdown>
+	<wa-dropdown skidding="5" distance="5" data-catalog-version-menu>
+		<wa-button slot="trigger" with-caret class="{{.SelectClass}}">{{.Trigger}}</wa-button>
+		{{range .Options}}<wa-dropdown-item value="{{.Href}}"{{if .Checked}} checked{{end}}>{{.Label}}</wa-dropdown-item>{{end}}
+	</wa-dropdown>
 </div>

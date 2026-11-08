@@ -1,0 +1,211 @@
+// Copyright 2024-2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+// https://pb33f.io
+// SPDX-License-Identifier: Apache-2.0
+
+package printingpress
+
+import (
+	"bytes"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+
+	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/testify/assert"
+	"github.com/pb33f/testify/require"
+)
+
+const embedBurgerSpec = `openapi: 3.1.0
+info:
+  title: Burgers
+  version: "1.0"
+paths:
+  /burgers/{burgerId}:
+    parameters:
+      - $ref: '#/components/parameters/BurgerId'
+    get:
+      operationId: getBurger
+      summary: Get one burger
+      responses:
+        "200":
+          description: The burger.
+  /burgers:
+    post:
+      operationId: createBurger
+      summary: Create a burger
+      parameters:
+        - name: dryRun
+          in: query
+          description: Check the burger without saving it.
+          schema:
+            type: boolean
+      requestBody:
+        $ref: '#/components/requestBodies/NewBurger'
+      responses:
+        "201":
+          description: The burger was made.
+        "400":
+          $ref: '#/components/responses/Problem'
+    get:
+      operationId: listBurgers
+      summary: List burgers
+      responses:
+        "200":
+          description: The burgers.
+components:
+  parameters:
+    BurgerId:
+      name: burgerId
+      in: path
+      required: true
+      schema:
+        type: [string, "null"]
+  requestBodies:
+    NewBurger:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+  responses:
+    Problem:
+      description: The request was not valid.
+`
+
+const embedDrinkSpec = `openapi: 3.1.0
+info:
+  title: Drinks
+  version: "1.0"
+paths:
+  /drinks:
+    get:
+      operationId: listBurgers
+      summary: List drinks that go with burgers
+      responses:
+        "200":
+          description: The drinks.
+`
+
+const embedPage = "---\ntitle: Embeds\n---\n# Embeds\n\n" +
+	"{{< operation \"createBurger\" >}}\n\n" +
+	"{{< operation service=\"drinks\" id=\"listBurgers\" >}}\n\n" +
+	"{{< operation id=\"getBurger\" >}}\n\n" +
+	"{{< operation id=\"listBurgers\" >}}\n\n" +
+	"{{< operation id=\"noSuchThing\" >}}\n\n" +
+	"{{< operation service=\"teas\" id=\"getBurger\" >}}\n"
+
+func TestOperationEmbed_DocsSite(t *testing.T) {
+	root := t.TempDir()
+	writeAggregateSpecDocument(t, root, "services/burgers/openapi.yaml", embedBurgerSpec)
+	writeAggregateSpecDocument(t, root, "services/drinks/openapi.yaml", embedDrinkSpec)
+	writeFile(t, filepath.Join(root, "docs", "guides", "embeds.md"), embedPage)
+
+	var logs bytes.Buffer
+	_, outputDir := buildDocsSiteFixture(t, root, &AggregatePrintingPressConfig{
+		SiteKind: ppmodel.SiteKindDocs,
+		Logger:   slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+
+	const pagePath = "guides/embeds.html"
+	page := readOutput(t, outputDir, pagePath)
+	assert.Contains(t, page, `<pp-http-method method="POST" data-pp-owner="page" data-pp-ssr>`, "the method is drawn as the operation page draws it")
+	assert.Contains(t, page, `<pp-render-operation-path path="/burgers"`)
+	assert.Contains(t, page, `<p class="pp-operation-embed-summary">Create a burger</p>`)
+	assert.Contains(t, page, `<code>dryRun</code>`)
+	assert.Contains(t, page, `<td>query</td><td>boolean</td><td>Check the burger without saving it.</td>`)
+	assert.Contains(t, page, `<code>application/json</code>`, "a request body $ref is followed")
+	assert.Contains(t, page, `>400</code> The request was not valid.`, "a response $ref is followed")
+	assert.Contains(t, page, `<code>burgerId</code> <span class="pp-operation-embed-required">required</span></td><td>path</td><td>string</td>`, "path-level parameters are merged in")
+	assert.Contains(t, page, `List drinks that go with burgers`, "service= picks the API")
+	assert.NotContains(t, page, "PPSHORTCODE")
+
+	// Every embed links to a page that exists, from this page.
+	links := regexp.MustCompile(`<a class="pp-operation-embed-path" href="([^"]+)"`).FindAllStringSubmatch(page, -1)
+	require.Len(t, links, 3)
+	for _, link := range links {
+		assert.Regexp(t, `^\.\./services/`, link[1], "the link is relative to the page")
+		_, err := os.Stat(filepath.Join(outputDir, filepath.FromSlash(resolvePageHref(page, pagePath, link[1]))))
+		assert.NoError(t, err, "the operation page %s exists", link[1])
+	}
+	assert.Contains(t, links[0][1], "/operations/create-burger.html")
+
+	// A missing or ambiguous operation shows a short error, and the page builds.
+	assert.Contains(t, page, `<div class="pp-shortcode-error pp-operation-embed-missing" role="note">operation &#34;listBurgers&#34; is in more than one API`)
+	assert.Contains(t, page, `operation &#34;noSuchThing&#34; not found in this site&#39;s API reference`)
+	assert.Contains(t, page, `this site has no API named &#34;teas&#34;`)
+	warnings := logs.String()
+	assert.Contains(t, warnings, "embeds.md:")
+	assert.Contains(t, warnings, `operation embed: operation \"noSuchThing\" not found`)
+	// The HTML, LLM and model passes each collect the pages once. Within one
+	// collection, the page.md and HTML passes warn once between them.
+	assert.Equal(t, 3, bytes.Count(logs.Bytes(), []byte(`noSuchThing`)), "each reference warns once per collection")
+
+	md := readOutput(t, outputDir, "guides/embeds.md")
+	assert.Contains(t, md, "**Operation `createBurger`:** `POST /burgers`. Create a burger")
+	assert.Contains(t, md, "- API: Burgers")
+	assert.Contains(t, md, "- Parameters: `dryRun` (query, boolean)")
+	assert.Contains(t, md, "- Request body: `application/json` (required)")
+	assert.Contains(t, md, "- Responses: `201`, `400`")
+	assert.Regexp(t, `- Reference: \[POST /burgers\]\(\.\./services/[^)]+/operations/create-burger\.md\)`, md)
+	assert.Contains(t, md, "`GET /drinks`. List drinks that go with burgers")
+	assert.Contains(t, md, `> operation "noSuchThing" not found`)
+	assert.NotContains(t, md, "{{<")
+	reference := regexp.MustCompile(`\[POST /burgers\]\(([^)]+)\)`).FindStringSubmatch(md)
+	require.NotNil(t, reference)
+	_, err := os.Stat(filepath.Join(outputDir, "guides", filepath.FromSlash(reference[1])))
+	assert.NoError(t, err, "the page.md link points at the operation's page.md")
+	assert.NotContains(t, warnings, "link target was not rendered", "the page.md pass leaves embed links alone")
+}
+
+func TestIndexOpenAPIOperations_SlugsMatchTheModel(t *testing.T) {
+	ops, err := indexOpenAPIOperations([]byte(`openapi: 3.0.3
+info: {title: T, version: "1"}
+paths:
+  /a:
+    post: {responses: {}}
+    get: {operationId: same, responses: {}}
+  /b:
+    get: {operationId: same, responses: {}}
+webhooks:
+  ping:
+    post: {operationId: pingHook, responses: {}}
+`))
+	require.NoError(t, err)
+	require.Len(t, ops, 4)
+	assert.Equal(t, "post-a", ops[0].Href)
+	assert.Equal(t, "same", ops[1].Href)
+	assert.Equal(t, "same-2", ops[2].Href, "a repeated slug gets a suffix, as the model gives it")
+	assert.True(t, ops[3].Webhook)
+
+	none, err := indexOpenAPIOperations([]byte("asyncapi: 3.0.0\n"))
+	require.NoError(t, err)
+	assert.Empty(t, none, "a document that is not OpenAPI has no operations")
+}
+
+func TestOperationEmbed_SingleSpecUsesItsModel(t *testing.T) {
+	root := t.TempDir()
+	specPath := filepath.Join(root, "openapi.yaml")
+	writeFile(t, specPath, embedBurgerSpec)
+	writeFile(t, filepath.Join(root, "docs", "guide.md"), "---\ntitle: Guide\n---\n{{< operation service=\"anything\" id=\"getBurger\" >}}\n")
+
+	specBytes, err := os.ReadFile(specPath)
+	require.NoError(t, err)
+	pp, err := CreatePrintingPressFromBytes(specBytes, &PrintingPressConfig{
+		BasePath:           root,
+		SpecPath:           specPath,
+		OutputDir:          t.TempDir(),
+		EnableContentPages: true,
+	})
+	require.NoError(t, err)
+	site, err := pp.PressModel()
+	require.NoError(t, err)
+	require.Len(t, site.ContentPages, 1)
+	page := site.ContentPages[0]
+	assert.Contains(t, page.BodyHTML, `<p class="pp-operation-embed-summary">Get one burger</p>`, "one API needs no service")
+	assert.Contains(t, page.BodyHTML, `<td>path</td><td>string</td>`)
+	assert.Contains(t, page.BodyHTML, `href="`+relativeContentHref(page.Href, "operations/get-burger.html")+`"`)
+	assert.Contains(t, page.Markdown, "- Reference: [GET /burgers/{burgerId}]("+relativeContentHref(page.Href, "operations/get-burger.md")+")")
+	assert.NotContains(t, page.Markdown, "- API:", "a site with one API does not name it")
+}

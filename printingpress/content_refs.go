@@ -102,9 +102,9 @@ func refList(listType, heading string, rows, options []string, owner string) str
 	fmt.Fprintf(&w, `<pp-ref-list type="%s" heading="%s" data-pp-owner="%s" data-pp-ssr><h2>%s</h2>`, listType, html.EscapeString(heading), owner, html.EscapeString(heading))
 	if len(rows) > refListToolbarMin {
 		operations := listType == "operations"
-		filterLabel, all, placeholder, searchLabel := "Filter by type", "ALL TYPES", "SEARCH NAMES...", "Search components"
+		filterLabel, all, placeholder, searchLabel := "Filter by type", "All types", "Search names…", "Search components"
 		if operations {
-			filterLabel, all, placeholder, searchLabel = "Filter by method", "ALL METHODS", "SEARCH OPERATIONS...", "Filter by operation"
+			filterLabel, all, placeholder, searchLabel = "Filter by method", "All methods", "Search operations…", "Filter by operation"
 		}
 		w.WriteString(`<div class="toolbar"><select class="pp-ref-filter" aria-label="` + filterLabel + `"><option value="">` + all + `</option>`)
 		for _, option := range options {

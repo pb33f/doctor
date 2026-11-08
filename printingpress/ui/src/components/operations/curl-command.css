@@ -28,7 +28,7 @@
     gap: 0.35rem;
 }
 
-sl-dropdown {
+wa-dropdown > wa-button {
     margin-top: 0;
 }
 
@@ -40,7 +40,7 @@ sl-dropdown {
     .curl-skeleton-terminal,
     .curl-skeleton-line {
     background: var(--secondary-color-lowalpha);
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .curl-skeleton-button {
@@ -80,7 +80,7 @@ sl-dropdown {
     color: var(--primary-color);
     font-family: var(--font-stack), monospace;
     font-size: 0.875rem;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 

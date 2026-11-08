@@ -49,11 +49,16 @@ type Site struct {
 	Source             *SourceRef                      `json:"source,omitempty"`
 	IncludedSpecs      []*IncludedSpecAsset            `json:"-"`
 	HeaderContext      *SiteHeaderContext              `json:"headerContext,omitempty"`
+	// DocsSite is the docs site the reference is part of, in a docs build.
+	DocsSite *SiteDocsContext `json:"-"`
 	// Theme is the theme selection: a built-in theme name or a theme folder.
 	// Empty selects the default theme.
 	Theme string `json:"-"`
 	// SiteLayouts is the site's own layouts folder, which wins over the theme.
 	SiteLayouts string `json:"-"`
+	// AppURL is the address of the product the docs describe, for
+	// shortcodes that link into it.
+	AppURL string `json:"-"`
 }
 
 // IncludedSpecAsset is a source specification file emitted with HTML docs.
@@ -314,9 +319,12 @@ type NavOperation struct {
 
 // NavModelGroup is a group of models of the same component type for navigation.
 type NavModelGroup struct {
-	Name         string           `json:"name"`
-	TypeSlug     string           `json:"typeSlug"`
-	Models       []*NavModel      `json:"models"`
+	Name     string      `json:"name"`
+	TypeSlug string      `json:"typeSlug"`
+	Models   []*NavModel `json:"models"`
+	// Tags groups Models by the tags of the operations that use them, in the
+	// operation tag tree's order. It is empty when the API has no tags.
+	Tags         []*NavModelTag   `json:"tags,omitempty"`
 	CardMinWidth int              `json:"cardMinWidth,omitempty"`
 	Counts       *ViolationCounts `json:"counts,omitempty"`
 }
@@ -326,6 +334,24 @@ func (g *NavModelGroup) CardGridStyle() string {
 		return ""
 	}
 	return fmt.Sprintf("--pp-model-card-min: %dpx;", g.CardMinWidth)
+}
+
+// NavModelTag is one tag in a model group's tag tree: the models that sit
+// under that tag, and the child tags that hold models.
+type NavModelTag struct {
+	Name     string         `json:"name"`
+	Summary  string         `json:"summary,omitempty"`
+	Slug     string         `json:"slug"`
+	Children []*NavModelTag `json:"children,omitempty"`
+	Models   []*NavModel    `json:"models,omitempty"`
+}
+
+// DisplayName returns Summary if set, otherwise Name.
+func (t *NavModelTag) DisplayName() string {
+	if t.Summary != "" {
+		return t.Summary
+	}
+	return t.Name
 }
 
 // NavModel is a lightweight reference to a model for navigation.

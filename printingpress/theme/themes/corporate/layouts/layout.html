@@ -1,0 +1,28 @@
+{{/* corporate: a rail and a raised page. The rail holds the brand and the
+     navigation; the page holds a page bar, the content and its table of
+     contents. Script-free: the checkbox opens the rail on phones. */}}
+<!doctype html>
+<html lang="en"{{if .IsAPI}}{{.Engine.HTMLAttrs}}{{end}}{{template "partials/html-attrs.html" .}}>
+{{if .IsAPI}}{{template "partials/simple-api-head.html" .}}{{else}}{{template "partials/simple-head.html" .}}{{end}}
+<body class="simple corporate{{if .IsAPI}} simple-api corporate-api{{end}}"{{if .IsAPI}}{{.Engine.BodyAttrs}}{{end}}>
+<input type="checkbox" id="simple-nav-toggle" class="corporate-nav-toggle" aria-label="Show navigation">
+<div class="corporate-frame">
+{{template "partials/corporate-rail.html" .}}
+<label class="corporate-scrim" for="simple-nav-toggle" aria-hidden="true"></label>
+<div class="corporate-panel">
+{{template "partials/corporate-pagebar.html" .}}
+{{if .IsAPI}}<main class="simple-api-main corporate-main" id="content">
+{{.Engine.BeforeContent}}{{.Content}}
+</main>{{else}}<div class="corporate-page">
+<main class="simple-main corporate-main" id="content">
+{{template "partials/hero.html" .}}
+{{.Content}}
+</main>
+{{template "partials/simple-toc.html" .}}
+</div>{{end}}
+{{template "partials/simple-footer.html" .}}
+</div>
+</div>
+{{.Engine.AfterBody}}
+</body>
+</html>

@@ -356,7 +356,7 @@ describe('pp-schema-properties allOf', () => {
         expect(el.querySelector('wa-tab-group')).toBeNull();
         const dropdown = el.querySelector('.polymorphic-dropdown');
         expect(dropdown).toBeTruthy();
-        expect(dropdown?.querySelector('sl-button')?.textContent?.trim()).toBe('customer');
+        expect(dropdown?.querySelector('wa-button')?.textContent?.trim()).toBe('customer');
         expect(el.querySelector('.oneof-property-popover-dropdown')).toBeTruthy();
     });
 
@@ -405,7 +405,7 @@ describe('pp-schema-properties allOf', () => {
         expect(el.querySelector('wa-tab-group')).toBeNull();
         const dropdown = el.querySelector('.polymorphic-dropdown');
         expect(dropdown).toBeTruthy();
-        const trigger = dropdown?.querySelector('sl-button');
+        const trigger = dropdown?.querySelector('wa-button');
         expect(trigger?.textContent?.trim()).toBe('external_account_payout_bank_account');
     });
 
@@ -477,15 +477,15 @@ describe('pp-schema-properties allOf', () => {
         expect(propNames).toContain('bank_name');
         expect(propNames).not.toContain('card_brand');
 
-        const menu = el.querySelector('.polymorphic-dropdown sl-menu');
-        menu?.dispatchEvent(new CustomEvent('sl-select', {detail: {item: {value: '1'}}, bubbles: true, composed: true}));
+        const menu = el.querySelector('.polymorphic-dropdown');
+        menu?.dispatchEvent(new CustomEvent('wa-select', {detail: {item: {value: '1'}}, bubbles: true, composed: true}));
         await el.updateComplete;
 
         propNames = Array.from(el.querySelectorAll('.oneof-dropdown-panel .prop-name') ?? [])
             .map((node) => node.textContent?.trim());
         expect(propNames).not.toContain('bank_name');
         expect(propNames).toContain('card_brand');
-        const trigger = el.querySelector('.polymorphic-dropdown sl-button');
+        const trigger = el.querySelector('.polymorphic-dropdown wa-button');
         expect(trigger?.textContent?.trim()).toBe('external_account_card');
     });
 
@@ -509,7 +509,7 @@ describe('pp-schema-properties allOf', () => {
         await el.updateComplete;
 
         expect(el.querySelector('wa-tab-group')).toBeNull();
-        const trigger = el.querySelector('.polymorphic-dropdown sl-button');
+        const trigger = el.querySelector('.polymorphic-dropdown wa-button');
         expect(trigger?.textContent?.trim()).toBe('account_business_profile');
     });
 

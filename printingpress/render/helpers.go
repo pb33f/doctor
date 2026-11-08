@@ -20,13 +20,18 @@ import (
 type BreadcrumbItem struct {
 	Label string
 	Href  string
+	// Caps marks a structural crumb (Home, Models, Operations, a section):
+	// it takes the theme's text case (--pp-text-case), so a terminal theme
+	// shows it in capitals and a product theme as written. Crumbs that name
+	// content (a tag, a page) keep their own case.
+	Caps bool
 }
 
 func modelBreadcrumb(page *ppmodel.ModelPage) []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "MODELS", Href: pppaths.ModelsIndexHTML()},
-		{Label: strings.ToUpper(slugToTitle(page.TypeSlug)), Href: pppaths.ModelTypeIndexHTML(page.TypeSlug)},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Models", Href: pppaths.ModelsIndexHTML(), Caps: true},
+		{Label: slugToTitle(page.TypeSlug), Href: pppaths.ModelTypeIndexHTML(page.TypeSlug), Caps: true},
 	}
 }
 
@@ -92,8 +97,8 @@ func shouldRenderAsyncAPITraitProtocols(page *ppmodel.ModelPage) bool {
 
 func operationBreadcrumb(page *ppmodel.OperationPage) []BreadcrumbItem {
 	items := []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "OPERATIONS", Href: pppaths.FileIndexHTML},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Operations", Href: pppaths.FileIndexHTML, Caps: true},
 	}
 	for i, tag := range page.TagPath {
 		item := BreadcrumbItem{Label: tag}
@@ -169,9 +174,9 @@ func operationNavActionLabel(op *ppmodel.NavOperation) string {
 
 func operationRootIDLabel(op *ppmodel.NavOperation) string {
 	if op != nil && op.SpecKind.IsAsyncAPI() {
-		return "OPERATION:"
+		return "Operation:"
 	}
-	return "OPERATION ID:"
+	return "Operation ID:"
 }
 
 func asyncAPIActionName(action string) string {
@@ -232,21 +237,21 @@ func asyncAPIActionFallbackClass(action string, size string) string {
 }
 
 func contentPageBreadcrumb(page *ppmodel.ContentPage) []BreadcrumbItem {
-	label := "PAGE"
+	label := "Page"
 	if page != nil {
 		switch {
 		case strings.TrimSpace(page.Label) != "":
-			label = strings.ToUpper(strings.TrimSpace(page.Label))
+			label = strings.TrimSpace(page.Label)
 		case strings.TrimSpace(page.Title) != "":
-			label = strings.ToUpper(strings.TrimSpace(page.Title))
+			label = strings.TrimSpace(page.Title)
 		case strings.TrimSpace(page.Slug) != "":
-			label = strings.ToUpper(slugToTitle(pathBaseSlug(page.Slug)))
+			label = slugToTitle(pathBaseSlug(page.Slug))
 		}
 	}
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "GUIDES", Href: pppaths.GuidesIndexHTML()},
-		{Label: label},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Guides", Href: pppaths.GuidesIndexHTML(), Caps: true},
+		{Label: label, Caps: true},
 	}
 }
 
@@ -354,33 +359,33 @@ func isRelativePathBase(base *url.URL) bool {
 // ModelsIndexBreadcrumb builds the breadcrumb for the models index page.
 func ModelsIndexBreadcrumb() []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "MODELS"},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Models", Caps: true},
 	}
 }
 
 // GuidesIndexBreadcrumb builds the breadcrumb for the generated custom content index.
 func GuidesIndexBreadcrumb() []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "GUIDES"},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Guides", Caps: true},
 	}
 }
 
 // ModelTypeIndexBreadcrumb builds the breadcrumb for a model type index page.
 func ModelTypeIndexBreadcrumb(typeName string) []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "MODELS", Href: pppaths.ModelsIndexHTML()},
-		{Label: strings.ToUpper(typeName)},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Models", Href: pppaths.ModelsIndexHTML(), Caps: true},
+		{Label: typeName, Caps: true},
 	}
 }
 
 // TagIndexBreadcrumb builds the breadcrumb for a tag index page using a pre-computed parent map.
 func TagIndexBreadcrumb(tag *ppmodel.NavTag, tagParentMap map[string]*ppmodel.NavTag) []BreadcrumbItem {
 	items := []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "OPERATIONS", Href: pppaths.FileIndexHTML},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Operations", Href: pppaths.FileIndexHTML, Caps: true},
 	}
 	var path []*ppmodel.NavTag
 	for cur := tagParentMap[tag.Name]; cur != nil; cur = tagParentMap[cur.Name] {

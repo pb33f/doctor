@@ -1,7 +1,9 @@
 import {html, nothing} from 'lit';
 import {customElement, property, state, query} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
+import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import '@awesome.me/webawesome/dist/components/tooltip/tooltip.js';
+import {elementID} from '../../utils/icon-button.js';
 import '../shared/inline-code.js';
 import '../shared/code-viewer.js';
 import '../shared/schema-properties.js';
@@ -52,6 +54,7 @@ export class PpModelPage extends LightElement {
   private paneResizeObserver: ResizeObserver | null = null;
   private _sizePending = false;
   private _rafId = 0;
+  private readonly ids = elementID('pp-model-page');
   private _splitRepositioning = false;
   private _splitRepositionTimer = 0;
   @query('.schema-split') splitPanel!: HTMLElement;
@@ -445,7 +448,7 @@ export class PpModelPage extends LightElement {
     const splitClass = this.exampleHidden ? 'schema-split example-hidden' : 'schema-split';
     const position = this.exampleHidden ? '100' : '60';
     return html`
-      <sl-split-panel class=${splitClass} position=${position} style=${splitStyle} @sl-reposition=${(event: Event) => event.target === event.currentTarget && this.handleSplitReposition()}>
+      <wa-split-panel class=${splitClass} position=${position} style=${splitStyle} @wa-reposition=${(event: Event) => event.target === event.currentTarget && this.handleSplitReposition()}>
         <div slot="start" class="split-pane schema-props-pane">
           <h2>${heading}</h2>
           <pp-schema-properties schema-json=${this.modelJson} compact></pp-schema-properties>
@@ -459,7 +462,7 @@ export class PpModelPage extends LightElement {
               @pp-hide-example=${this.hideExamplePane}></pp-example-selector>
           `}
         </div>
-      </sl-split-panel>
+      </wa-split-panel>
     `;
   }
 
@@ -471,14 +474,12 @@ export class PpModelPage extends LightElement {
     this.exampleHidden = false;
   }
 
+  // The restore button is the one the server writes, with a tooltip.
   private renderExampleRestore() {
-    return html`
-      <sl-tooltip class="example-restore-tooltip" content="show example">
-        <sl-icon-button name="eye" label="Show example"
-          class="example-restore"
-          @click=${this.showExamplePane}></sl-icon-button>
-      </sl-tooltip>
-    `;
+    const id = `${this.ids}-restore`;
+    return html`<button type="button" id=${id} class="example-restore" aria-label="Show example"
+      @click=${this.showExamplePane}><wa-icon name="eye" aria-hidden="true"></wa-icon></button><wa-tooltip
+      for=${id}>Show example</wa-tooltip>`;
   }
 
   private renderSchemaStacked(heading: string) {

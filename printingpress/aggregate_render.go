@@ -601,6 +601,7 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 		}
 	}
 	site.HeaderContext = entry.HeaderContext
+	site.DocsSite = ap.entryDocsContext(spec)
 	applyAggregateExternalMessageHrefs(site, spec.externalMessageHrefs)
 	completedStages++
 	reportStage("model built", float64(completedStages)/float64(steps))

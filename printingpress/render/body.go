@@ -37,6 +37,51 @@ func (d PageData[T]) Crumbs() BreadcrumbArgs {
 	return BreadcrumbArgs{Base: d.Base, Items: d.Breadcrumb}
 }
 
+// crumbsProvider is a page body that has a breadcrumb.
+type crumbsProvider interface {
+	Crumbs() BreadcrumbArgs
+}
+
+// Breadcrumb is the body's breadcrumb, as api/partials/breadcrumb.html draws
+// it, and whether the body has one with any items.
+func (b Body) Breadcrumb() (BreadcrumbArgs, bool) {
+	if data, ok := b.Data.(crumbsProvider); ok {
+		args := data.Crumbs()
+		return args, len(args.Items) > 0
+	}
+	return BreadcrumbArgs{}, false
+}
+
+// WithBreadcrumbPrefix puts prefix in front of the body's breadcrumb, and
+// names the API's own home crumb apiLabel. A page with no breadcrumb (the
+// API overview) gets prefix and apiLabel as its breadcrumb.
+func (b Body) WithBreadcrumbPrefix(prefix []BreadcrumbItem, apiLabel string) Body {
+	if data, ok := b.Data.(breadcrumbPrefixer); ok {
+		b.Data = data.prefixBreadcrumb(prefix, apiLabel)
+	}
+	return b
+}
+
+type breadcrumbPrefixer interface {
+	prefixBreadcrumb(prefix []BreadcrumbItem, apiLabel string) any
+}
+
+func (d PageData[T]) prefixBreadcrumb(prefix []BreadcrumbItem, apiLabel string) any {
+	items := append([]BreadcrumbItem{}, prefix...)
+	if len(d.Breadcrumb) == 0 {
+		d.Breadcrumb = append(items, BreadcrumbItem{Label: apiLabel, Caps: true})
+		return d
+	}
+	for i, item := range d.Breadcrumb {
+		if i == 0 && apiLabel != "" {
+			item.Label, item.Caps = apiLabel, true
+		}
+		items = append(items, item)
+	}
+	d.Breadcrumb = items
+	return d
+}
+
 func body[T any](name string, page T, breadcrumb []BreadcrumbItem, base string) Body {
 	return Body{Template: name, Data: PageData[T]{Page: page, Breadcrumb: breadcrumb, Base: base}}
 }

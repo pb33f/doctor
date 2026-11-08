@@ -1,25 +1,19 @@
 import {html, nothing} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import {modelHref} from '../../utils/doc-links.js';
 import {renderViolationBadges, type ViolationCounts} from '../../utils/violations.js';
-import '../shared/asyncapi-protocol.js';
+import {renderNavModelRow, type NavModel, type NavModelTag} from './nav-model-tag.js';
+import './nav-model-tag.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface NavModelGroup {
     name: string;
     typeSlug: string;
     models: NavModel[] | null;
+    // The models by the tags of the operations that use them; absent when the API has no tags.
+    tags?: NavModelTag[] | null;
     counts?: ViolationCounts;
 }
 
-interface NavModel {
-    name: string;
-    slug: string;
-    typeSlug: string;
-    protocol?: string;
-    protocols?: string[];
-    counts?: ViolationCounts;
-}
 
 function groupContainsSlug(group: NavModelGroup, slug: string): boolean {
     if (!slug) return false;
@@ -37,6 +31,9 @@ export class PpNavModelGroup extends LightElement {
 
     @property() activeSlug = '';
     @state() private open = false;
+    // Which tags in the tree are open, by path. A tag's element is made again
+    // each time its parent opens, so the choice lives here, not in the tag.
+    private readonly openTags = new Map<string, boolean>();
 
     // A server-written group waits for pp-nav to hand it its group.
     protected canReplaceServerMarkup(): boolean {
@@ -80,37 +77,18 @@ export class PpNavModelGroup extends LightElement {
                 <span>${group.name}</span>
                 ${dev ? renderViolationBadges(group.counts) : nothing}
             </div>
-            ${open && group.models?.length
+            ${open && group.tags?.length
+                ? html`
+                    <div class="group-body group-tags">
+                        ${group.tags.map((tag) => html`
+                            <pp-nav-model-tag .tag=${tag} .activeSlug=${activeSlug}
+                                              .openTags=${this.openTags} path=${tag.slug}></pp-nav-model-tag>`)}
+                    </div>
+                `
+                : open && group.models?.length
                 ? html`
                     <div class="group-body">
-                        <ul>
-                            ${group.models.map(
-                                (model) => {
-                                    const modelSlug = model.typeSlug + '/' + model.slug;
-                                    return html`
-                                        <li>
-                                            <a href=${modelHref(model.typeSlug, model.slug)}
-                                               class="${modelSlug === activeSlug ? 'active' : ''} ${dev ? 'developer' : ''}">
-                                                <span class="model-name">
-                                                    ${model.protocol
-                                                        ? html`<pp-asyncapi-protocol protocol=${model.protocol} size="nav"></pp-asyncapi-protocol>`
-                                                        : html`
-                                                            <span>${model.name}</span>
-                                                            ${model.protocols?.length
-                                                                ? html`<span class="model-protocols">
-                                                                    ${model.protocols.map((protocol) => html`
-                                                                        <pp-asyncapi-protocol protocol=${protocol} size="nav"></pp-asyncapi-protocol>`)}
-                                                                  </span>`
-                                                                : nothing}
-                                                          `}
-                                                </span>
-                                                ${dev ? renderViolationBadges(model.counts) : nothing}
-                                            </a>
-                                        </li>
-                                    `;
-                                }
-                            )}
-                        </ul>
+                        <ul>${group.models.map((model) => renderNavModelRow(model, activeSlug, dev))}</ul>
                     </div>
                 `
                 : nothing}

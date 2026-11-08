@@ -65,8 +65,8 @@ ul {
     list-style: none;
     margin: 0 0 0 18px;
     padding: 0 0 var(--global-padding) var(--global-padding);
-    border-left: 1px dashed var(--secondary-color-dimmer);
-    border-bottom: 1px dashed var(--secondary-color-dimmer);
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    border-bottom: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
 }
 
 li a {
@@ -183,4 +183,12 @@ li a.active {
 
 li a.active .model-name {
     font-family: var(--font-stack-bold), monospace;
+}
+
+/* A group drawn as its tag tree: the tags sit one level in, on a thread,
+   as child tags do in the operation tree. */
+.group-body.group-tags {
+    margin: 0 0 var(--global-padding) 18px;
+    padding: 0;
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
 }

@@ -12,19 +12,19 @@
 }
 
 h2 {
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
     font-family: var(--font-stack), monospace;
     font-size: var(--pp-section-heading-size, var(--h3-size));
     padding-bottom: var(--global-padding);
     margin-top: 40px;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
 }
 
 h3 {
     margin-bottom: 40px;
     font-family: var(--font-stack), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     font-size: 1.6rem;
     margin-top: 0;
@@ -32,7 +32,7 @@ h3 {
 
 .response {
     margin-bottom: var(--global-padding);
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
     border-radius: 0;
     padding: var(--global-padding);
 }
@@ -55,7 +55,7 @@ wa-details.pp-details:not(:defined) > [slot="summary"] {
     display: block;
     min-height: 30px;
     padding: var(--global-padding);
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
 }
 
 wa-details.pp-details:not(:defined) > :not([slot="summary"]) {
@@ -77,10 +77,10 @@ wa-details.pp-details:not(:defined) > :not([slot="summary"]) {
     font-family: var(--font-stack), monospace;
     font-weight: normal;
     color: var(--font-color-sub1);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     margin-bottom: var(--global-padding);
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
     padding-bottom: var(--global-padding);
     margin-top: var(--global-padding);
 }
@@ -90,7 +90,7 @@ wa-details.pp-details:not(:defined) > :not([slot="summary"]) {
     grid-template-columns: 200px 200px 1fr;
     gap: 0 1rem;
     padding: var(--global-padding) var(--global-padding);
-    border-top: 1px dotted var(--hrcolor);
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .header-entry:first-child {
@@ -103,7 +103,7 @@ wa-details.pp-details:not(:defined) > :not([slot="summary"]) {
 }
 
 .headers-values {
-    border: 1px dashed var(--hrcolor);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .header-name-col {
@@ -135,7 +135,7 @@ wa-details.pp-details:not(:defined) > :not([slot="summary"]) {
     color: var(--font-color-sub1);
     font-family: var(--font-stack), monospace;
     font-size: 0.8em;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     padding: var(--global-padding);
 }
@@ -172,7 +172,7 @@ ul.common-header-list > li::before {
 /* ── Response group headings ── */
 
 .property-box {
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
     padding: var(--global-padding);
 }
 
@@ -183,8 +183,8 @@ ul.common-header-list > li::before {
 .response-desc {
     margin: var(--global-padding-double) 0;
     padding: var(--global-padding-double) 0;
-    border-bottom: 1px dashed var(--hrcolor);
-    border-top: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .response-group-heading h4 {
@@ -203,11 +203,11 @@ ul.common-header-list > li::before {
     .header-extensions h4 {
     font-weight: normal;
     margin-top: 0;
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
     width: 100%;
     margin-bottom: var(--global-padding);
     padding-bottom: var(--global-padding);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     color: var(--font-color-sub1);
     letter-spacing: var(--title-spacing);
     font-family: var(--font-stack), monospace;
@@ -224,10 +224,10 @@ ul.common-header-list > li::before {
     font-family: var(--font-stack), monospace;
     font-weight: normal;
     color: var(--font-color-sub1);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     margin-bottom: var(--global-padding);
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
     padding-bottom: var(--global-padding);
     margin-top: var(--global-padding);
 }
@@ -237,7 +237,7 @@ ul.common-header-list > li::before {
     grid-template-columns: 300px 300px 1fr;
     gap: 0 1rem;
     padding: var(--global-padding);
-    border-top: 1px dotted var(--hrcolor);
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .link-entry:first-of-type {
@@ -267,6 +267,7 @@ ul.common-header-list > li::before {
 
 .common-error-link {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--global-padding);
     padding: var(--global-padding);
@@ -288,18 +289,18 @@ ul.common-header-list > li::before {
     display: grid;
     grid-template-columns: auto 1fr;
     margin-bottom: var(--global-padding);
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .common-error-code {
     font-family: var(--font-stack), monospace;
     padding: var(--global-padding);
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .common-error-desc {
     padding: var(--global-padding) var(--global-padding) var(--global-padding) 40px;
-    border-bottom: dotted 1px var(--hrcolor);
+    border-bottom: var(--pp-rule-dotted) 1px var(--hrcolor);
     color: var(--font-color-sub1);
 }
 
@@ -326,7 +327,7 @@ pp-raw-viewer-btn {
     .response-skeleton-line {
     height: 1rem;
     background: var(--card-background-color);
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
     box-sizing: border-box;
 }
 
@@ -334,4 +335,13 @@ pp-raw-viewer-btn {
     width: 120px;
     height: 1.35rem;
     margin-bottom: var(--global-padding);
+}
+
+/* Narrow screens: header and link rows stack their columns. */
+@media (max-width: 800px) {
+    .header-entry,
+    .link-entry {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: var(--global-padding-half);
+    }
 }

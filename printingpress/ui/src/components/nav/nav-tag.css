@@ -82,8 +82,8 @@ ul {
     list-style: none;
     margin: 0 0 0 18px;
     padding: 0 0 var(--global-padding) var(--global-padding);
-    border-left: 1px dashed var(--secondary-color-dimmer);
-    border-bottom: 1px dotted var(--secondary-color-dimmer);
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    border-bottom: 1px var(--pp-rule-dotted) var(--secondary-color-dimmer);
 }
 
 li a {
@@ -219,8 +219,8 @@ li a.active .op-title {
 .children {
     margin-left: 18px;
     margin-bottom: var(--global-padding);
-    border-left: 1px dashed var(--secondary-color-dimmer);
-    border-bottom: 1px dotted var(--secondary-color-dimmer);
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    border-bottom: 1px var(--pp-rule-dotted) var(--secondary-color-dimmer);
 }
 
 .deprecated {

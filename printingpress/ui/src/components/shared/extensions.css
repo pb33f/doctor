@@ -22,7 +22,7 @@
 }
 
 .ext-value {
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .ext-key:last-of-type,

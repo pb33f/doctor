@@ -1,0 +1,10 @@
+/*
+ * text-case.css. One rule, outside every component scope and every layer:
+ * an element marked pp-caps takes the theme's text case. Inside a component
+ * the pp-reset layer reverts page rules, so the page sheet's .pp-caps does
+ * not reach there; this unlayered copy does. Source text is written in
+ * normal case; a terminal theme sets --pp-text-case: uppercase.
+ */
+.pp-caps {
+    text-transform: var(--pp-text-case);
+}

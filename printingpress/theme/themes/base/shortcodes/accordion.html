@@ -1,0 +1,6 @@
+{{/* accordion: item children that open and close, such as an FAQ. An item with open set starts open. */}}
+<div class="pp-accordion">
+	{{range .Children}}
+		<details class="pp-accordion-item"{{if .Has "open"}} open{{end}}><summary>{{.Get "title"}}</summary><div class="pp-accordion-body">{{.Inner}}</div></details>
+	{{end}}
+</div>

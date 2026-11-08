@@ -66,7 +66,10 @@ type SiteNavItem struct {
 	Title       string          `json:"title"`
 	Href        string          `json:"href"`
 	Description string          `json:"description,omitempty"`
-	Children    []*SiteNavItem  `json:"children,omitempty"`
+	// Icon is the icon name the page or folder index sets in front matter.
+	// Themes choose how to draw it.
+	Icon     string         `json:"icon,omitempty"`
+	Children []*SiteNavItem `json:"children,omitempty"`
 	// MarkdownHref is the page.md of a page item, for agents.
 	MarkdownHref string `json:"markdownHref,omitempty"`
 	// Audience is the page item audience. Human surfaces skip agents-only
@@ -80,6 +83,18 @@ type SiteBrand struct {
 	Logo        string            `json:"logo,omitempty"`
 	Favicon     string            `json:"favicon,omitempty"`
 	HeaderLinks []*SiteHeaderLink `json:"headerLinks,omitempty"`
+}
+
+// SiteDocsContext is the docs site an API reference is part of. Every page of
+// the reference carries the site's title, brand and navigation, so the
+// reference reads as part of the docs, not as a separate site.
+type SiteDocsContext struct {
+	Title     string
+	HomeLabel string
+	Brand     *SiteBrand
+	Nav       *SiteNav
+	// SpecPath is the reference's folder from the site root.
+	SpecPath string
 }
 
 // SiteHeaderLink is one link in the site header.

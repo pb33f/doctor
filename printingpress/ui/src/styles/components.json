@@ -1,6 +1,7 @@
 {
   "nested": [
     "pp-attention-box",
+    "pp-explorer",
     "pp-http-method",
     "pp-model-icon",
     "pp-paginated-list",
@@ -34,15 +35,13 @@
     ],
     "pp-example-drawer": [
       "styles/code-actions.css",
-      "components/shared/example-drawer.css",
-      "styles/tooltip.css"
+      "components/shared/example-drawer.css"
     ],
     "pp-example-selector": [
       "styles/dropdown.css",
       "styles/code-actions.css",
       "components/shared/example-selector.css",
-      "styles/markdown.css",
-      "styles/tooltip.css"
+      "styles/markdown.css"
     ],
     "pp-extensions": [
       "components/shared/extensions.css"
@@ -55,8 +54,7 @@
     ],
     "pp-inline-code": [
       "styles/code-actions.css",
-      "components/shared/inline-code.css",
-      "styles/tooltip.css"
+      "components/shared/inline-code.css"
     ],
     "pp-media-type-selector": [
       "styles/shared.css",
@@ -79,10 +77,13 @@
       "components/models/model-page.css"
     ],
     "pp-nav": [
-      "components/nav/nav.css",
-      "styles/tooltip.css"
+      "components/nav/nav.css"
     ],
     "pp-nav-model-group": [
+      "components/nav/nav-model-group.css"
+    ],
+    "pp-nav-model-tag": [
+      "components/nav/nav-tag.css",
       "components/nav/nav-model-group.css"
     ],
     "pp-nav-operation": [
@@ -122,8 +123,7 @@
       "components/shared/problems-drawer.css"
     ],
     "pp-raw-viewer-btn": [
-      "components/shared/raw-viewer-btn.css",
-      "styles/tooltip.css"
+      "components/shared/raw-viewer-btn.css"
     ],
     "pp-ref-list": [
       "components/shared/ref-list.css"

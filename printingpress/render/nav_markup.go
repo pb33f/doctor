@@ -78,7 +78,7 @@ func flag(on bool, name string) string {
 }
 
 func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
-	overviewLabel := "API OVERVIEW"
+	overviewLabel := "API overview"
 	overviewHref := DocHref(p.BaseURL, "index.html")
 	if p.Header != nil {
 		if label := strings.TrimSpace(p.Header.OverviewLabel); label != "" {
@@ -91,7 +91,7 @@ func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
 	fmt.Fprintf(w, `<a class="%s" href="%s"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>%s</a>`,
 		navClass("nav-home", flag(p.ActiveSlug == "", "active")), html.EscapeString(overviewHref), html.EscapeString(overviewLabel))
 	if p.DeveloperMode {
-		fmt.Fprintf(w, `<a class="%s" href="%s"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>DIAGNOSTICS</a>`,
+		fmt.Fprintf(w, `<a class="%s" href="%s"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>Diagnostics</a>`,
 			navClass("nav-home diagnostics", flag(p.ActiveSlug == "diagnostics", "active")), html.EscapeString(DocHref(p.BaseURL, "diagnostics.html")))
 	}
 	if len(p.Pages) > 0 {
@@ -108,6 +108,11 @@ func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
 				navClass("nav-page-link", flag(p.ActiveSlug == "content/"+page.Slug, "active")), html.EscapeString(DocHref(p.BaseURL, page.Href)), html.EscapeString(label))
 		}
 		w.WriteString(`</ul></div>`)
+	}
+	if len(p.Tags) > 0 || len(p.ModelGroups) > 0 || len(p.Webhooks) > 0 {
+		// The filter box, as the component draws it, so it is in place
+		// before the script runs; the component makes it work.
+		w.WriteString(navFilterMarkup)
 	}
 	if len(p.Tags) > 0 {
 		w.WriteString(`<div class="nav-section nav-operations-section"><h4>Operations</h4>`)
@@ -186,9 +191,10 @@ func writeNavTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavTag, own
 				if title == "" {
 					title = op.Path
 				}
-				fmt.Fprintf(w, `<li><a href="%s" class="%s"><span class="op-title">%s</span>`,
+				fmt.Fprintf(w, `<li><a href="%s" class="%s" title="%s"><span class="op-title">%s</span>`,
 					html.EscapeString(DocHref(p.BaseURL, "operations/"+op.Slug+".html")),
 					classList(flag(op.Deprecated, "deprecated"), flag(op.Slug == p.ActiveSlug, "active"), dev),
+					html.EscapeString(navOperationTooltip(op.Summary, op.Method, op.Path)),
 					html.EscapeString(title))
 				if op.SpecKind == ppmodel.SpecKindValueAsyncAPI {
 					writeAsyncAPIAction(w, op.Method, "small", "pp-nav-tag")
@@ -240,37 +246,102 @@ func writeNavModelGroup(w *strings.Builder, p NavMarkupParams, group *ppmodel.Na
 		writeViolationBadges(w, group.Counts)
 	}
 	w.WriteString(`</div>`)
-	if open && len(group.Models) > 0 {
+	if open && len(group.Tags) > 0 {
+		w.WriteString(`<div class="group-body group-tags">`)
+		for _, tag := range group.Tags {
+			writeNavModelTag(w, p, tag, "pp-nav-model-group")
+		}
+		w.WriteString(`</div>`)
+	} else if open && len(group.Models) > 0 {
 		w.WriteString(`<div class="group-body"><ul>`)
 		for _, model := range group.Models {
-			if model == nil {
-				continue
-			}
-			slug := model.TypeSlug + "/" + model.Slug
-			fmt.Fprintf(w, `<li><a href="%s" class="%s"><span class="model-name">`,
-				html.EscapeString(DocHref(p.BaseURL, "models/"+model.TypeSlug+"/"+model.Slug+".html")),
-				classList(flag(slug == p.ActiveSlug, "active"), dev))
-			if model.Protocol != "" {
-				writeAsyncAPIProtocol(w, model.Protocol, "pp-nav-model-group")
-			} else {
-				w.WriteString(`<span>` + html.EscapeString(model.Name) + `</span>`)
-				if len(model.Protocols) > 0 {
-					w.WriteString(`<span class="model-protocols">`)
-					for _, protocol := range model.Protocols {
-						writeAsyncAPIProtocol(w, protocol, "pp-nav-model-group")
-					}
-					w.WriteString(`</span>`)
-				}
-			}
-			w.WriteString(`</span>`)
-			if p.DeveloperMode {
-				writeViolationBadges(w, model.Counts)
-			}
-			w.WriteString(`</a></li>`)
+			writeNavModelRow(w, p, model, "pp-nav-model-group")
 		}
 		w.WriteString(`</ul></div>`)
 	}
 	w.WriteString(`</pp-nav-model-group>`)
+}
+
+// navModelTagContainsSlug reports whether the tag or a child tag holds the
+// model with this slug.
+func navModelTagContainsSlug(tag *ppmodel.NavModelTag, slug string) bool {
+	if tag == nil || slug == "" {
+		return false
+	}
+	for _, model := range tag.Models {
+		if model != nil && model.TypeSlug+"/"+model.Slug == slug {
+			return true
+		}
+	}
+	for _, child := range tag.Children {
+		if navModelTagContainsSlug(child, slug) {
+			return true
+		}
+	}
+	return false
+}
+
+// writeNavModelTag writes one tag of a model group's tag tree, as
+// pp-nav-model-tag draws it: the tag row, then its models and child tags
+// when it holds the page.
+func writeNavModelTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavModelTag, owner string) {
+	if tag == nil {
+		return
+	}
+	open := navModelTagContainsSlug(tag, p.ActiveSlug)
+	w.WriteString(`<pp-nav-model-tag` + ssrAttrs(owner) + `>`)
+	fmt.Fprintf(w, `<div class="%s">`, navClass("tag-header", flag(open, "active"), flag(p.DeveloperMode, "developer")))
+	writeChevron(w, open)
+	w.WriteString(`<span class="tag-name"><span>` + html.EscapeString(tag.DisplayName()) + `</span></span></div>`)
+	if open {
+		w.WriteString(`<div class="tag-body">`)
+		if len(tag.Models) > 0 {
+			w.WriteString(`<ul>`)
+			for _, model := range tag.Models {
+				writeNavModelRow(w, p, model, "pp-nav-model-tag")
+			}
+			w.WriteString(`</ul>`)
+		}
+		if len(tag.Children) > 0 {
+			w.WriteString(`<div class="children">`)
+			for _, child := range tag.Children {
+				writeNavModelTag(w, p, child, "pp-nav-model-tag")
+			}
+			w.WriteString(`</div>`)
+		}
+		w.WriteString(`</div>`)
+	}
+	w.WriteString(`</pp-nav-model-tag>`)
+}
+
+// writeNavModelRow writes one model link.
+func writeNavModelRow(w *strings.Builder, p NavMarkupParams, model *ppmodel.NavModel, owner string) {
+	if model == nil {
+		return
+	}
+	dev := flag(p.DeveloperMode, "developer")
+	slug := model.TypeSlug + "/" + model.Slug
+	fmt.Fprintf(w, `<li><a href="%s" class="%s" title="%s"><span class="model-name">`,
+		html.EscapeString(DocHref(p.BaseURL, "models/"+model.TypeSlug+"/"+model.Slug+".html")),
+		classList(flag(slug == p.ActiveSlug, "active"), dev),
+		html.EscapeString(model.Name))
+	if model.Protocol != "" {
+		writeAsyncAPIProtocol(w, model.Protocol, owner)
+	} else {
+		w.WriteString(`<span>` + html.EscapeString(model.Name) + `</span>`)
+		if len(model.Protocols) > 0 {
+			w.WriteString(`<span class="model-protocols">`)
+			for _, protocol := range model.Protocols {
+				writeAsyncAPIProtocol(w, protocol, owner)
+			}
+			w.WriteString(`</span>`)
+		}
+	}
+	w.WriteString(`</span>`)
+	if p.DeveloperMode {
+		writeViolationBadges(w, model.Counts)
+	}
+	w.WriteString(`</a></li>`)
 }
 
 func writeChevron(w *strings.Builder, open bool) {
@@ -322,33 +393,33 @@ var asyncAPIProtocolPresentations = map[string]asyncAPIProtocolPresentation{
 	"amqp":         {"AMQP", "amqp"},
 	"amqp1":        {"AMQP 1.0", "amqp"},
 	"amqps":        {"AMQPS", "amqp"},
-	"anypointmq":   {"ANYPOINT MQ", "anypointmq"},
-	"gcppubsub":    {"GOOGLE PUB/SUB", "googlepubsub"},
-	"googlepubsub": {"GOOGLE PUB/SUB", "googlepubsub"},
+	"anypointmq":   {"Anypoint MQ", "anypointmq"},
+	"gcppubsub":    {"Google Pub/Sub", "googlepubsub"},
+	"googlepubsub": {"Google Pub/Sub", "googlepubsub"},
 	"http":         {"HTTP", "globe"},
 	"https":        {"HTTPS", "globe"},
 	"ibmmq":        {"IBM MQ", "ibmmq"},
 	"jms":          {"JMS", "queue"},
-	"kafka":        {"KAFKA", "kafka"},
-	"kafkasecure":  {"KAFKA", "kafka"},
-	"mercure":      {"MERCURE", "broadcast"},
+	"kafka":        {"Kafka", "kafka"},
+	"kafkasecure":  {"Kafka", "kafka"},
+	"mercure":      {"Mercure", "broadcast"},
 	"mqtt":         {"MQTT", "mqtt"},
 	"mqtt5":        {"MQTT 5", "mqtt"},
 	"mqtts":        {"MQTTS", "mqtt"},
 	"mqttsecure":   {"MQTT", "mqtt"},
 	"securemqtt":   {"MQTT", "mqtt"},
 	"nats":         {"NATS", "nats"},
-	"pulsar":       {"PULSAR", "pulsar"},
-	"redis":        {"REDIS", "redis"},
+	"pulsar":       {"Pulsar", "pulsar"},
+	"redis":        {"Redis", "redis"},
 	"sns":          {"SNS", "sns"},
-	"solace":       {"SOLACE", "solace"},
+	"solace":       {"Solace", "solace"},
 	"sqs":          {"SQS", "sqs"},
 	"stomp":        {"STOMP", "stomp"},
 	"stomps":       {"STOMPS", "stomp"},
-	"websocket":    {"WEBSOCKET", "websocket"},
-	"websockets":   {"WEBSOCKET", "websocket"},
-	"ws":           {"WEBSOCKET", "websocket"},
-	"wss":          {"WEBSOCKET", "websocket"},
+	"websocket":    {"WebSocket", "websocket"},
+	"websockets":   {"WebSocket", "websocket"},
+	"ws":           {"WebSocket", "websocket"},
+	"wss":          {"WebSocket", "websocket"},
 }
 
 func writeAsyncAPIProtocol(w *strings.Builder, protocol, owner string) {
@@ -362,7 +433,7 @@ func writeAsyncAPIProtocolSized(w *strings.Builder, protocol, size string, headi
 	key := strings.NewReplacer("-", "", "_", "", ".", "", " ", "", "\t", "").Replace(strings.ToLower(strings.TrimSpace(protocol)))
 	presentation, ok := asyncAPIProtocolPresentations[key]
 	if !ok {
-		presentation = asyncAPIProtocolPresentation{label: strings.ToUpper(strings.TrimSpace(protocol)), mark: "topology"}
+		presentation = asyncAPIProtocolPresentation{label: strings.TrimSpace(protocol), mark: "topology"}
 	}
 	content := `<span class="mark ` + presentation.mark + `" aria-hidden="true"></span><span class="label">` + html.EscapeString(presentation.label) + `</span>`
 	attrs := ""
@@ -472,20 +543,20 @@ func writeContractVersionPicker(w *strings.Builder, baseURL string, contract *pp
 			}
 		}
 	}
-	fmt.Fprintf(w, `<sl-dropdown class="contract-version-dropdown" skidding="0" distance="4" hoist><sl-button slot="trigger" class="contract-version-trigger" size="small" caret aria-label="%s">%s</sl-button><sl-menu class="contract-version-menu" aria-label="%s">`,
-		html.EscapeString("Select version for "+contract.Label+", current version "+current), html.EscapeString(current), html.EscapeString("Versions for "+contract.Label))
+	fmt.Fprintf(w, `<wa-dropdown class="contract-version-dropdown" skidding="0" distance="4"><wa-button slot="trigger" class="contract-version-trigger" size="small" with-caret aria-label="%s">%s</wa-button>`,
+		html.EscapeString("Select version for "+contract.Label+", current version "+current), html.EscapeString(current))
 	for _, version := range contract.Versions {
 		if version == nil {
 			continue
 		}
 		current := ""
 		if version.Active {
-			current = ` aria-current="page"`
+			current = ` checked aria-current="page"`
 		}
-		fmt.Fprintf(w, `<sl-menu-item value="%s" type="checkbox"%s>%s</sl-menu-item>`,
+		fmt.Fprintf(w, `<wa-dropdown-item class="contract-version-item" value="%s" type="checkbox"%s>%s</wa-dropdown-item>`,
 			html.EscapeString(DocHref(baseURL, version.Href)), current, html.EscapeString(version.Label))
 	}
-	w.WriteString(`</sl-menu></sl-dropdown>`)
+	w.WriteString(`</wa-dropdown>`)
 }
 
 // writeDocsExpiry writes the expiry notice of hosted docs, as of the build.
@@ -523,9 +594,23 @@ func writeHostedArchiveControls(w *strings.Builder, exportURL string) {
 		return
 	}
 	w.WriteString(`<div class="host-archive-controls" aria-label="Documentation archive export"><div class="host-archive-controls-title">export documentation</div><div class="host-archive-control-row">` +
-		`<sl-tooltip class="archive-option-tooltip" content="INCLUDE QUALITY DIAGNOSTICS IN GENERATED DOCS" placement="top"><sl-checkbox>diagnostics?</sl-checkbox></sl-tooltip>` +
-		`<sl-tooltip class="archive-option-tooltip" content="INCLUDE llms.txt &amp; AGENTIC READY VERSION OF DOCUMENTATION" placement="top"><sl-checkbox>AI docs?</sl-checkbox></sl-tooltip>` +
-		`<sl-dropdown class="archive-format-dropdown" skidding="0" distance="4" hoist><sl-button slot="trigger" class="archive-format-trigger" size="small" caret><wa-icon slot="prefix" name="download"></wa-icon>zip</sl-button>` +
-		`<sl-menu><sl-menu-item value="zip" type="checkbox" checked>zip</sl-menu-item><sl-menu-item value="tar.gz" type="checkbox">tar.gz</sl-menu-item></sl-menu></sl-dropdown>` +
-		`<sl-button class="archive-download-button" aria-busy="false" aria-label="Download documentation archive">export</sl-button></div></div>`)
+		`<wa-checkbox id="pp-nav-archive-diagnostics" class="archive-option">diagnostics?</wa-checkbox><wa-tooltip class="archive-option-tooltip" for="pp-nav-archive-diagnostics" placement="top">INCLUDE QUALITY DIAGNOSTICS IN GENERATED DOCS</wa-tooltip>` +
+		`<wa-checkbox id="pp-nav-archive-ai-docs" class="archive-option">AI docs?</wa-checkbox><wa-tooltip class="archive-option-tooltip" for="pp-nav-archive-ai-docs" placement="top">INCLUDE llms.txt &amp; AGENTIC READY VERSION OF DOCUMENTATION</wa-tooltip>` +
+		`<wa-dropdown class="archive-format-dropdown" skidding="0" distance="4"><wa-button slot="trigger" class="archive-format-trigger" size="small" with-caret><wa-icon slot="start" name="download"></wa-icon>zip</wa-button>` +
+		`<wa-dropdown-item value="zip" type="checkbox" checked>zip</wa-dropdown-item><wa-dropdown-item value="tar.gz" type="checkbox">tar.gz</wa-dropdown-item></wa-dropdown>` +
+		`<wa-button class="archive-download-button" aria-busy="false" aria-label="Download documentation archive">export</wa-button></div></div>`)
+}
+
+// navFilterMarkup is the navigation filter box.
+const navFilterMarkup = `<div class="nav-filter"><wa-icon name="search" class="nav-filter-icon"></wa-icon><input type="search" class="nav-filter-input" placeholder="Filter" aria-label="Filter operations and models" autocomplete="off" spellcheck="false"></div>`
+
+// navOperationTooltip is an operation link's title: its summary, then its
+// method and path, so a narrow navigation can cut the label and still show
+// all of it on hover. The nav component writes the same text.
+func navOperationTooltip(summary, method, path string) string {
+	call := strings.ToUpper(method) + " " + path
+	if summary == "" {
+		return call
+	}
+	return summary + "\n" + call
 }

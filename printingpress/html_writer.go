@@ -8,6 +8,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"html/template"
 	"log/slog"
 	"net/url"
 	"os"
@@ -26,7 +27,7 @@ import (
 
 //go:embed static/*
 //go:embed static/fonts/*
-//go:embed static/shoelace/assets/icons/*
+//go:embed static/icons/*
 var staticFS embed.FS
 
 type htmlWriteJob struct {
@@ -295,6 +296,8 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		SharedAssetBaseURL: site.SharedAssetBaseURL,
 		HasContentPages:    hasContentPagesForNav(site.ContentPages),
 		Theme:              themeStack,
+		DocsSite:           site.DocsSite,
+		OutputDir:          resolvedOutputDir,
 		Nav: render.NavMarkupParams{
 			Tags:        site.NavTags,
 			ModelGroups: site.NavModelGroups,
@@ -773,6 +776,11 @@ type pageParams struct {
 	Nav render.NavMarkupParams
 	// Theme draws the page.
 	Theme *theme.Stack
+	// DocsSite is the docs site the reference is part of, or nil.
+	DocsSite *ppmodel.SiteDocsContext
+	// OutputDir is the reference's output folder, for the page paths the docs
+	// chrome needs.
+	OutputDir string
 }
 
 // writeAPIPage draws one API page through the theme: its body, then the
@@ -783,10 +791,30 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 	if stack == nil {
 		stack = render.MustLoadDefaultTheme()
 	}
+	emitBase := shouldEmitBaseHref(p.AssetMode, p.BaseURL)
+	var docs *render.DocsChrome
+	if p.DocsSite != nil {
+		sitePath := docsSitePagePath(p.DocsSite, p.OutputDir, filePath)
+		linkDir := path.Dir(sitePath)
+		if emitBase {
+			linkDir = strings.Trim(p.DocsSite.SpecPath, "/")
+		}
+		docs = docsChromeForAPIPage(p.DocsSite, sitePath, linkDir)
+		if title := strings.TrimSpace(p.DocsSite.Title); title != "" && !strings.HasSuffix(pageTitle, " - "+title) {
+			pageTitle += " - " + title
+		}
+		body = body.WithBreadcrumbPrefix(docsAPIBreadcrumb(p.DocsSite, sitePath))
+	}
 	content, err := stack.RenderTemplate(body.Template, body.Data)
 	if err != nil {
 		slog.Default().Warn("printingpress: theme template failed; skipping page", "page", filePath, "theme", stack.Name(), "error", err)
 		return nil
+	}
+	var breadcrumb template.HTML
+	if crumbs, ok := body.Breadcrumb(); ok {
+		if drawn, err := stack.RenderTemplate("api/partials/breadcrumb.html", crumbs); err == nil {
+			breadcrumb = drawn
+		}
 	}
 	view, err := render.APIPageView(render.LayoutPageParams{
 		PageTitle:          pageTitle,
@@ -797,7 +825,7 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 		ActiveSlug:         activeSlug,
 		SpecFormat:         p.SpecFormat,
 		AssetMode:          p.AssetMode,
-		EmitBaseHref:       shouldEmitBaseHref(p.AssetMode, p.BaseURL),
+		EmitBaseHref:       emitBase,
 		SharedDataBase:     p.SharedDataBase,
 		SharedDataHash:     p.SharedDataHash,
 		PageDataBase:       p.PageDataBase,
@@ -819,6 +847,8 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 		Description:        p.Description,
 		MarkdownHref:       p.MarkdownHref,
 		Nav:                p.Nav,
+		Docs:               docs,
+		Breadcrumb:         breadcrumb,
 	}, content, stack.AssetDir())
 	if err != nil {
 		return err

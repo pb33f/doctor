@@ -1313,7 +1313,7 @@ func TestPopulateHeaderContextsBuildsPermanentContractNavigation(t *testing.T) {
 	(&AggregatePrintingPress{}).populateHeaderContexts(&ppmodel.CatalogSite{Services: []*ppmodel.CatalogService{service}})
 	header := activeHTTP.HeaderContext
 	require.NotNil(t, header)
-	assert.Equal(t, "API OVERVIEW", header.OverviewLabel)
+	assert.Equal(t, "API overview", header.OverviewLabel)
 	require.Len(t, header.ContractGroups, 5)
 	assert.Equal(t, []ppmodel.ContractRoleValue{
 		ppmodel.ContractRoleHTTPAPI, ppmodel.ContractRolePublishedEvents, ppmodel.ContractRoleConsumedEvents,
@@ -1335,7 +1335,7 @@ func TestPopulateHeaderContextsBuildsPermanentContractNavigation(t *testing.T) {
 	assert.Empty(t, sibling.CurrentVersion)
 	assert.Empty(t, sibling.Versions)
 	assert.Equal(t, "../../../v5/specs/http-a/index.html", sibling.Href)
-	assert.Equal(t, "EVENT OVERVIEW", published.HeaderContext.OverviewLabel)
+	assert.Equal(t, "Event overview", published.HeaderContext.OverviewLabel)
 }
 
 func TestAggregateHTMLPromotionSurvivorHasFinalContractTopologyWithoutRewrite(t *testing.T) {
@@ -1398,8 +1398,8 @@ func TestAggregateHTMLPromotionSurvivorHasFinalContractTopologyWithoutRewrite(t 
 	for _, relativePage := range []string{pppaths.FileIndexHTML, "operations/list-health.html", "models/schemas/status.html"} {
 		rendered := readAggregateFile(t, filepath.Join(httpOutput, filepath.FromSlash(relativePage)))
 		assert.Empty(t, aggregateBodyAttribute(t, rendered, "data-pp-contracts"), relativePage)
-		assert.Equal(t, "API OVERVIEW", aggregateBodyAttribute(t, rendered, "data-pp-overview-label"), relativePage)
-		assert.Contains(t, rendered, `<wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>API OVERVIEW</a>`, relativePage)
+		assert.Equal(t, "API overview", aggregateBodyAttribute(t, rendered, "data-pp-overview-label"), relativePage)
+		assert.Contains(t, rendered, `<wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>API overview</a>`, relativePage)
 		assert.NotContains(t, rendered, `class="contract-navigation"`, relativePage)
 	}
 }
@@ -1681,7 +1681,7 @@ func TestAggregateNavigationFingerprintInvalidatesServiceTree(t *testing.T) {
 	addedEntryHTML := readAggregateFile(t, filepath.Join(root, "site", httpEntry.OverviewHref))
 	assert.Contains(t, addedEntryHTML, `data-pp-contracts=`)
 	assert.Contains(t, addedEntryHTML, `Orders Events`)
-	assert.Contains(t, addedEntryHTML, `data-pp-overview-label="API OVERVIEW"`)
+	assert.Contains(t, addedEntryHTML, `data-pp-overview-label="API overview"`)
 
 	require.NoError(t, os.Remove(filepath.Join(root, "services/orders/events/v2/asyncapi.yaml")))
 	removed, removedRecords, _ := run()
@@ -1691,7 +1691,7 @@ func TestAggregateNavigationFingerprintInvalidatesServiceTree(t *testing.T) {
 	assert.NotContains(t, removedHTML, eventsEntry.OverviewHref)
 	removedEntryHTML := readAggregateFile(t, filepath.Join(root, "site", httpEntry.OverviewHref))
 	assert.NotContains(t, removedEntryHTML, `data-pp-contracts=`)
-	assert.Contains(t, removedEntryHTML, `data-pp-overview-label="API OVERVIEW"`)
+	assert.Contains(t, removedEntryHTML, `data-pp-overview-label="API overview"`)
 	assert.NoDirExists(t, filepath.Join(root, "site", filepath.FromSlash(eventsEntry.OutputSubdir)))
 	final, _, _ := run()
 	assert.Equal(t, 0, final.ChangedSpecs)
@@ -4133,7 +4133,7 @@ func TestAggregateCatalogCardVersionPickerUsesDefaultContract(t *testing.T) {
 	require.NotNil(t, defaultContract.LatestVersion)
 
 	rendered := renderBodyForTest(t, catalogRootContent(catalog, false))
-	assert.Contains(t, rendered, `>v2 (latest)</sl-button>`)
+	assert.Contains(t, rendered, `>v2 (latest)</wa-button>`)
 	for _, version := range defaultContract.Versions {
 		assert.Contains(t, rendered, `value="`+version.OverviewHref+`"`)
 	}
@@ -4147,7 +4147,7 @@ func TestAggregateCatalogCardVersionPickerUsesDefaultContract(t *testing.T) {
 	require.NotNil(t, eventsContract)
 	require.NotNil(t, eventsContract.LatestVersion)
 	assert.NotContains(t, rendered, `value="`+eventsContract.LatestVersion.OverviewHref+`"`)
-	assert.NotContains(t, rendered, `>v9 (latest)</sl-button>`)
+	assert.NotContains(t, rendered, `>v9 (latest)</wa-button>`)
 }
 
 func TestAggregateRenderedSiblingContractCompatibility(t *testing.T) {
@@ -4974,8 +4974,8 @@ func TestAggregateContractNavigationMixedDepthAndModeMatrix(t *testing.T) {
 				label    string
 				deep     []string
 			}{
-				{httpContract, "API OVERVIEW", []string{"operations/list-health.html", "models/schemas/status.html"}},
-				{eventsContract, "EVENT OVERVIEW", []string{"operations/publish-event.html", "models/channels/events.html", "models/messages/event-message.html"}},
+				{httpContract, "API overview", []string{"operations/list-health.html", "models/schemas/status.html"}},
+				{eventsContract, "Event overview", []string{"operations/publish-event.html", "models/channels/events.html", "models/messages/event-message.html"}},
 			}
 			for _, item := range matrix {
 				for _, version := range item.contract.Versions {
@@ -5144,7 +5144,7 @@ Hidden direct page.
 	rootHTML := readAggregateFile(t, filepath.Join(outputDir, "index.html"))
 	assert.Contains(t, rootHTML, `<pp-layout><header class="pp-doc-header">`)
 	assert.Contains(t, rootHTML, `<a class="doc-logo-link" href="index.html">Platform Catalog</a>`)
-	assert.Contains(t, rootHTML, `<pp-nav id="pp-nav" data-active="catalog" data-pp-preview-hold="true">`)
+	assert.Contains(t, rootHTML, `<pp-nav id="pp-nav" data-active="catalog" data-pp-preview-hold="true" data-pp-owner="page" data-pp-ssr><pp-slot name="default" data-pp-owner="page">`)
 	assert.Contains(t, rootHTML, `class="pp-nav-preview"`)
 	rootNav := catalogNavSegment(rootHTML)
 	assert.Contains(t, rootNav, `class="nav-home active"`)
@@ -5160,13 +5160,13 @@ Hidden direct page.
 	assert.NotContains(t, rootNav, `Users Public API`)
 
 	guidesHTML := readAggregateFile(t, filepath.Join(outputDir, "guides.html"))
-	assert.Contains(t, guidesHTML, `<pp-nav id="pp-nav" data-active="guides" data-pp-preview-hold="true">`)
+	assert.Contains(t, guidesHTML, `<pp-nav id="pp-nav" data-active="guides" data-pp-preview-hold="true" data-pp-owner="page" data-pp-ssr><pp-slot name="default" data-pp-owner="page">`)
 	assert.Contains(t, guidesHTML, `href="about.html" class="pp-guide-card"`)
 	assert.Contains(t, guidesHTML, `href="guides/setup.html" class="pp-guide-card"`)
 	assert.NotContains(t, guidesHTML, `faq.html`)
 
 	aboutHTML := readAggregateFile(t, filepath.Join(outputDir, "about.html"))
-	assert.Contains(t, aboutHTML, `<a class="pp-breadcrumb-label" href="guides.html">GUIDES</a>`)
+	assert.Contains(t, aboutHTML, `<a class="pp-breadcrumb-label pp-caps" href="guides.html">Guides</a>`)
 	aboutBody := aboutHTML[strings.Index(aboutHTML, "<body"):]
 	breadcrumbIndex := strings.Index(aboutBody, `<nav class="pp-breadcrumb" aria-label="Breadcrumb">`)
 	descriptionIndex := strings.Index(aboutBody, "Higher-level catalog context.")
@@ -5181,8 +5181,8 @@ Hidden direct page.
 	assert.FileExists(t, filepath.Join(outputDir, "assets", "docs", "about", "map.svg"))
 
 	setupHTML := readAggregateFile(t, filepath.Join(outputDir, "guides", "setup.html"))
-	assert.Contains(t, setupHTML, `<a class="pp-breadcrumb-label" href="../index.html">HOME</a>`)
-	assert.Contains(t, setupHTML, `<a class="pp-breadcrumb-label" href="../guides.html">GUIDES</a>`)
+	assert.Contains(t, setupHTML, `<a class="pp-breadcrumb-label pp-caps" href="../index.html">Home</a>`)
+	assert.Contains(t, setupHTML, `<a class="pp-breadcrumb-label pp-caps" href="../guides.html">Guides</a>`)
 	assert.Contains(t, setupHTML, `href="../about.html"`)
 	assert.Contains(t, catalogNavSegment(setupHTML), `href="../index.html"`)
 	assert.Contains(t, catalogNavSegment(setupHTML), `class="nav-page-link active" href="setup.html"`)
@@ -5389,7 +5389,7 @@ func TestCatalogShell_WithContentNavDrawsTheLayoutHeader(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, html, `<header class="pp-doc-header">`)
 	assert.Contains(t, html, `<div class="pp-split"><div class="nav-panel"><pp-nav id="pp-nav"`)
-	assert.NotContains(t, html, `sl-menu[data-catalog-version-menu]')`)
+	assert.NotContains(t, html, `wa-dropdown[data-catalog-version-menu]')`)
 }
 
 func TestCatalogVersionPrimaryHref_UsesVersionOverviewForCollisions(t *testing.T) {

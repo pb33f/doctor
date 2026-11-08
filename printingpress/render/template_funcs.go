@@ -5,6 +5,7 @@
 package render
 
 import (
+	"fmt"
 	"html/template"
 	"strings"
 
@@ -27,6 +28,9 @@ func Funcs() template.FuncMap {
 		// safe to place in a style attribute.
 		"css": func(style string) template.CSS { return template.CSS(style) },
 		"add": func(a, b int) int { return a + b },
+		// quote and indent shape Markdown in shortcode name.md templates.
+		"quote":  QuoteMarkdown,
+		"indent": IndentMarkdown,
 
 		// Components written with the markup they render (component_markup.go).
 		"iconTitle":        IconTitleMarkup,
@@ -228,4 +232,27 @@ func specURL(raw string) template.URL {
 		}
 	}
 	return template.URL(raw)
+}
+
+// QuoteMarkdown prefixes every line with "> ", so text of any length stays
+// inside one Markdown blockquote.
+func QuoteMarkdown(text any) string {
+	lines := strings.Split(strings.TrimSpace(fmt.Sprint(text)), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight("> "+line, " ")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// IndentMarkdown indents every line after the first by n spaces, so text of
+// any length stays inside a Markdown list item.
+func IndentMarkdown(n int, text any) string {
+	lines := strings.Split(strings.TrimSpace(fmt.Sprint(text)), "\n")
+	pad := strings.Repeat(" ", n)
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) != "" {
+			lines[i] = pad + lines[i]
+		}
+	}
+	return strings.Join(lines, "\n")
 }

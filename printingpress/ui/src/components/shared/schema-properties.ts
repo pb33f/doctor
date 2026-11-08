@@ -1,9 +1,8 @@
 import {html, nothing} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/dropdown/dropdown.js';
-import '@shoelace-style/shoelace/dist/components/menu/menu.js';
-import '@shoelace-style/shoelace/dist/components/menu-item/menu-item.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
 import '@awesome.me/webawesome/dist/components/tab-group/tab-group.js';
 import '@awesome.me/webawesome/dist/components/tab/tab.js';
 import '@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js';
@@ -36,6 +35,10 @@ const POLYMORPHIC_LAYOUT_PADDING_PX = 72;
 const POLYMORPHIC_TAB_RAIL_WIDTH_FALLBACK_PX = 250;
 const POLYMORPHIC_CONDENSED_TAB_RAIL_WIDTH_FALLBACK_PX = 170;
 const POLYMORPHIC_COMPACT_TAB_RAIL_WIDTH_FALLBACK_PX = 208;
+
+/** A schema's own oneOf or anyOf, named in the property-name slot. They are headings, so they take the theme's text case. */
+const COMPOSITION_ONE_OF = 'One of';
+const COMPOSITION_ANY_OF = 'Any of';
 
 @customElement('pp-schema-properties')
 export class PpSchemaProperties extends LightElement {
@@ -345,7 +348,7 @@ export class PpSchemaProperties extends LightElement {
                     ${propName ? html`
                         <div class="oneof-prop-name">
                             <span class="required-badge ${isRequired ? '' : 'required-badge-placeholder'}" aria-hidden=${isRequired ? 'false' : 'true'}>req</span>
-                            <span class="prop-name">${propName}</span>
+                            <span class="${propName === COMPOSITION_ONE_OF || propName === COMPOSITION_ANY_OF ? 'prop-name pp-caps' : 'prop-name'}">${propName}</span>
                             ${label ? html`<div class="composition-label polymorphic">(${label})</div>` : nothing}
                         </div>
                     ` : nothing}
@@ -363,14 +366,13 @@ export class PpSchemaProperties extends LightElement {
                             ${useDropdown
                         ? html`
                             <div class="polymorphic-dropdown-row">
-                                <sl-dropdown class="polymorphic-dropdown" skidding="5" distance="5">
-                                    <sl-button slot="trigger" caret>${selectedLabel}</sl-button>
-                                    <sl-menu @sl-select=${(event: CustomEvent) => this.handlePolymorphicSelect(event, selectionKey, entries.length)}>
-                                        ${entries.map((entry, i) => html`
-                                            <sl-menu-item value="${i}">${this.getPolymorphicOptionLabel(entry, i)}</sl-menu-item>
-                                        `)}
-                                    </sl-menu>
-                                </sl-dropdown>
+                                <wa-dropdown class="polymorphic-dropdown" skidding="5" distance="5"
+                                    @wa-select=${(event: CustomEvent) => this.handlePolymorphicSelect(event, selectionKey, entries.length)}>
+                                    <wa-button slot="trigger" with-caret>${selectedLabel}</wa-button>
+                                    ${entries.map((entry, i) => html`
+                                        <wa-dropdown-item value="${i}">${this.getPolymorphicOptionLabel(entry, i)}</wa-dropdown-item>
+                                    `)}
+                                </wa-dropdown>
                             </div>
                             <div class="oneof-dropdown-panel">
                                 ${this.renderOneOfOption(selectedEntry, `${path}[${selectedIndex}]`)}
@@ -554,11 +556,11 @@ export class PpSchemaProperties extends LightElement {
         }
 
         if (target.oneOf && Array.isArray(target.oneOf)) {
-            return this.renderOneOf(target.oneOf, 'ONE OF', undefined, undefined, 'polymorphic', '$.oneOf');
+            return this.renderOneOf(target.oneOf, COMPOSITION_ONE_OF, undefined, undefined, 'polymorphic', '$.oneOf');
         }
 
         if (target.anyOf && Array.isArray(target.anyOf)) {
-            return this.renderOneOf(target.anyOf, 'ANY OF', undefined, undefined, 'polymorphic', '$.anyOf');
+            return this.renderOneOf(target.anyOf, COMPOSITION_ANY_OF, undefined, undefined, 'polymorphic', '$.anyOf');
         }
 
         const properties = target.properties || {};

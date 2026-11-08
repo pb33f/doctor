@@ -51,15 +51,26 @@ func (c *contentRenderer) refPopoverLink(link *ppmodel.ComponentLink, label, cla
 		`" href="` + html.EscapeString(href) + `">➜ ` + html.EscapeString(label) + `</a></pp-ref-popover>`
 }
 
+// headerJSON is a header value as the schema holds it. The collector stores
+// examples, defaults and enum values as JSON already (yamlNodeToJSON), so
+// valid JSON is used as it is, and anything else is a plain string.
+func headerJSON(value string) json.RawMessage {
+	if json.Valid([]byte(value)) {
+		return json.RawMessage(value)
+	}
+	raw, _ := json.Marshal(value)
+	return raw
+}
+
 // headerSchema turns a response header into the schema its constraints come
 // from.
 func headerSchema(h *ppmodel.HeaderInfo) *contentSchema {
 	s := &contentSchema{Pattern: h.Pattern}
 	if h.Example != "" {
-		s.Example, _ = json.Marshal(h.Example)
+		s.Example = headerJSON(h.Example)
 	}
 	if h.Default != "" {
-		s.Default, _ = json.Marshal(h.Default)
+		s.Default = headerJSON(h.Default)
 	}
 	if h.Minimum != nil {
 		s.Minimum = json.RawMessage(strconv.FormatFloat(*h.Minimum, 'f', -1, 64))
@@ -68,8 +79,7 @@ func headerSchema(h *ppmodel.HeaderInfo) *contentSchema {
 		s.Maximum = json.RawMessage(strconv.FormatFloat(*h.Maximum, 'f', -1, 64))
 	}
 	for _, value := range h.Enum {
-		raw, _ := json.Marshal(value)
-		s.Enum = append(s.Enum, raw)
+		s.Enum = append(s.Enum, headerJSON(value))
 	}
 	return s
 }

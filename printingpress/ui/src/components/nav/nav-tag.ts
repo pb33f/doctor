@@ -104,7 +104,7 @@ export class PpNavTag extends LightElement {
                                             ${tag.operations.map(
                                                     (op) => html`
                                                         <li>
-                                                            <a href=${operationHref(op.slug)} class="${op.deprecated ? 'deprecated' : ''} ${op.slug === activeSlug ? 'active' : ''} ${dev ? 'developer' : ''}">
+                                                            <a href=${operationHref(op.slug)} class="${op.deprecated ? 'deprecated' : ''} ${op.slug === activeSlug ? 'active' : ''} ${dev ? 'developer' : ''}" title=${navOperationTooltip(op)}>
                                                                 <span class="op-title">${op.summary || op.path}</span>
                                                                 ${isAsyncAPIOperation(op)
                                                                         ? html`<pp-asyncapi-action action=${op.method} size="small"></pp-asyncapi-action>`
@@ -134,4 +134,10 @@ export class PpNavTag extends LightElement {
                     : nothing}
         `;
     }
+}
+
+/** An operation link's title: its summary, then its method and path. The server markup writes the same text. */
+export function navOperationTooltip(op: { summary?: string; method?: string; path?: string }): string {
+    const call = `${(op.method ?? '').toUpperCase()} ${op.path ?? ''}`;
+    return op.summary ? `${op.summary}\n${call}` : call;
 }

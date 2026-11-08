@@ -8,6 +8,7 @@ import {
     type CanonicalModelData,
     type RegistryEntry,
 } from '../../utils/schema-registry.js';
+import '@awesome.me/webawesome/dist/components/popup/popup.js';
 import './schema-properties.js';
 import './code-viewer.js';
 import './icon-title.js';
@@ -298,10 +299,9 @@ export class PpRefPopover extends LightElement {
                 ${this.slotted()}
             </span>
             ${this.active && this.entry ? html`
-                <sl-popup
+                <wa-popup
                     .anchor=${this.trigger}
                     placement="bottom-start"
-                    strategy="fixed"
                     active
                     flip shift
                     distance="8">
@@ -329,7 +329,7 @@ export class PpRefPopover extends LightElement {
                             </div>
                         ` : nothing}
                     </div>
-                </sl-popup>
+                </wa-popup>
             ` : nothing}
         `;
     }

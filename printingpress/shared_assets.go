@@ -12,7 +12,7 @@ import (
 
 // SharedAssets exposes the renderer's embedded shared-asset tree rooted such
 // that top-level entries are the asset files themselves (printing-press.js,
-// printing-press.css, fonts/, shoelace/assets/icons/, ...). Hosts mount this
+// printing-press.css, fonts/, icons/, ...). Hosts mount this
 // FS at a public URL prefix and pass that prefix back through
 // PrintingPressConfig.SharedAssetBaseURL so generated HTML references the
 // hosted location instead of an in-artifact copy.

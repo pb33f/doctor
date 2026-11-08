@@ -1,11 +1,11 @@
 import {html, nothing} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/dropdown/dropdown.js';
-import '@shoelace-style/shoelace/dist/components/menu/menu.js';
-import '@shoelace-style/shoelace/dist/components/menu-item/menu-item.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import '@awesome.me/webawesome/dist/components/tooltip/tooltip.js';
+import {elementID} from '../../utils/icon-button.js';
 import type {ShowExampleDetail} from './example-drawer.js';
 import {renderMarkdown} from '../../utils/markdown.js';
 import '../shared/code-viewer.js';
@@ -36,6 +36,7 @@ export class PpExampleSelector extends LightElement {
   @state() private entries: Array<{key: string; json: string}> = [];
   @state() private descriptions: Record<string, string> = {};
   @state() private selectedIndex = 0;
+  private readonly ids = elementID('pp-example-selector');
 
   // Server-written examples are never drawn again; the drawer draws its own.
   protected canReplaceServerMarkup(): boolean {
@@ -140,17 +141,15 @@ export class PpExampleSelector extends LightElement {
       `;
     }
 
-    // Multiple entries: Shoelace dropdown
+    // Multiple entries: a dropdown
     return html`
       <div class="selector">
-        <sl-dropdown skidding="5" distance="5">
-          <sl-button slot="trigger" caret>View Example...</sl-button>
-          <sl-menu @sl-select=${this.handleSelect}>
-            ${this.entries.map((entry, i) => html`
-              <sl-menu-item value="${i}">${entry.key}</sl-menu-item>
-            `)}
-          </sl-menu>
-        </sl-dropdown>
+        <wa-dropdown skidding="5" distance="5" @wa-select=${this.handleSelect}>
+          <wa-button slot="trigger" with-caret>View Example...</wa-button>
+          ${this.entries.map((entry, i) => html`
+            <wa-dropdown-item value="${i}">${entry.key}</wa-dropdown-item>
+          `)}
+        </wa-dropdown>
       </div>
     `;
   }
@@ -178,30 +177,25 @@ export class PpExampleSelector extends LightElement {
     }));
   }
 
+  // An example action: the button and tooltip the server writes (content_example.go).
+  private renderAction(action: string, icon: string, label: string, tooltip: string, onClick: () => void) {
+    const id = `${this.ids}-${action}`;
+    return html`<button type="button" id=${id} class="floating-action floating-${action}" aria-label=${label}
+      @click=${onClick}><wa-icon name=${icon} aria-hidden="true"></wa-icon></button><wa-tooltip for=${id}>${tooltip}</wa-tooltip>`;
+  }
+
   private renderCodeBlock(code: string) {
     return html`
       <div class="code-container">
         <div class="floating-actions">
-          ${this.showVisibilityToggle ? html`
-            <sl-tooltip content="hide example">
-              <sl-icon-button name="eye-slash" label="Hide example"
-                @click=${this.requestHideExample}></sl-icon-button>
-            </sl-tooltip>
-          ` : nothing}
-          ${this.showExpand ? html`
-            <sl-tooltip content="view expanded example">
-              <sl-icon-button name="arrows-fullscreen" label="Expand"
-                class="floating-expand"
-                @click=${() => this.expandToDrawer(code)}></sl-icon-button>
-            </sl-tooltip>
-          ` : nothing}
-          <sl-tooltip class="floating-copy" content="copy example to clipboard">
-            <sl-icon-button
-              name="copy"
-              label="Copy example to clipboard"
-              @click=${() => navigator.clipboard.writeText(code)}>
-            </sl-icon-button>
-          </sl-tooltip>
+          ${this.showVisibilityToggle
+            ? this.renderAction('hide', 'eye-slash', 'Hide example', 'Hide example', () => this.requestHideExample())
+            : nothing}
+          ${this.showExpand
+            ? this.renderAction('expand', 'arrows-fullscreen', 'Expand', 'View expanded example', () => this.expandToDrawer(code))
+            : nothing}
+          ${this.renderAction('copy', 'copy', 'Copy example to clipboard', 'Copy example to clipboard',
+            () => void navigator.clipboard.writeText(code))}
         </div>
         <pp-code-viewer .code=${code} .language=${this.codeLanguage}
             ?pretty=${this.codeLanguage === 'json'}></pp-code-viewer>
@@ -224,14 +218,12 @@ export class PpExampleSelector extends LightElement {
       ${this.hideLabel ? nothing : html`<div class="inline-example-label">Example</div>`}
       ${this.renderCodeBlock(current.json)}
       <div class="inline-selector-row">
-        <sl-dropdown skidding="5" distance="5">
-          <sl-button slot="trigger" caret>${this.inlineLabel(current.key)}</sl-button>
-          <sl-menu @sl-select=${this.handleInlineSelect}>
-            ${this.entries.map((e, i) => html`
-              <sl-menu-item value="${i}">${this.inlineLabel(e.key)}</sl-menu-item>
-            `)}
-          </sl-menu>
-        </sl-dropdown>
+        <wa-dropdown skidding="5" distance="5" @wa-select=${this.handleInlineSelect}>
+          <wa-button slot="trigger" with-caret>${this.inlineLabel(current.key)}</wa-button>
+          ${this.entries.map((e, i) => html`
+            <wa-dropdown-item value="${i}">${this.inlineLabel(e.key)}</wa-dropdown-item>
+          `)}
+        </wa-dropdown>
         ${desc ? renderMarkdown(desc, {className: 'inline-example-desc pp-markdown'}) : nothing}
       </div>
     `;

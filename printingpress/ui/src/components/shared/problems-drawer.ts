@@ -4,6 +4,10 @@ import type {PageProblem, ProblemMetadata, YamlSliceData} from '../../utils/page
 import {renderMarkdown} from '../../utils/markdown.js';
 import {problemSeverityClass, problemSeverityIcon, problemSeverityLabel} from '../../utils/violations.js';
 import './code-viewer.js';
+import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
+import type WaDrawer from '@awesome.me/webawesome/dist/components/drawer/drawer.js';
+import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import {elementID, iconButton} from '../../utils/icon-button.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface ShowProblemsDetail {
@@ -20,7 +24,8 @@ interface ShowProblemsDetail {
 @customElement('pp-problems-drawer')
 export class PpProblemsDrawer extends LightElement {
 
-  @query('sl-drawer') private drawer: any;
+  @query('wa-drawer') private drawer?: WaDrawer;
+  private readonly ids = elementID('pp-problems-drawer');
   @query('pp-code-viewer') private viewer?: {scrollToLine(line: number): void};
   @state() private scopeLabel = 'Diagnostics';
   @state() private method = '';
@@ -53,27 +58,24 @@ export class PpProblemsDrawer extends LightElement {
     this.selectedID = this.problems[0]?.id || '';
     await this.updateComplete;
     this.closeExampleDrawer();
-    if (this.drawer?.show) {
-      this.drawer.show();
-      await this.waitForDrawerShown();
+    if (this.drawer) {
+      await this.showDrawer(this.drawer);
       this.scrollSelectedIntoView();
     }
   };
 
   private closeExampleDrawer() {
     const example = document.querySelector('pp-example-drawer') as HTMLElement | null;
-    const drawer = example?.querySelector('sl-drawer') as any;
-    drawer?.hide?.();
+    const drawer = example?.querySelector('wa-drawer');
+    if (drawer) drawer.open = false;
   }
 
-  private waitForDrawerShown(): Promise<void> {
+  // showDrawer opens the drawer and resolves once it is shown.
+  private showDrawer(drawer: WaDrawer): Promise<void> {
+    if (drawer.open) return Promise.resolve();
     return new Promise((resolve) => {
-      const drawer = this.drawer as HTMLElement | undefined;
-      if (!drawer) {
-        resolve();
-        return;
-      }
-      drawer.addEventListener('sl-after-show', () => resolve(), {once: true});
+      drawer.addEventListener('wa-after-show', () => resolve(), {once: true});
+      drawer.open = true;
     });
   }
 
@@ -138,7 +140,7 @@ export class PpProblemsDrawer extends LightElement {
     const selected = this.selectedProblem;
     const slice = this.selectedSlice;
     return html`
-      <sl-drawer placement="bottom" no-header label="Diagnostics" style="--size: 50vh">
+      <wa-drawer placement="bottom" without-header light-dismiss label="Diagnostics" style="--size: 50vh">
         <div class="drawer-header">
           <div class="drawer-title">
             ${this.renderHeaderContext()}
@@ -147,9 +149,10 @@ export class PpProblemsDrawer extends LightElement {
               <span class="count-label">problem${this.problems.length === 1 ? '' : 's'}</span>
             </span>
           </div>
-          <sl-icon-button name="x-lg" label="Close" @click=${() => this.drawer?.hide()}></sl-icon-button>
+          ${iconButton({id: `${this.ids}-close`, icon: 'x-lg', label: 'Close', className: 'close-btn',
+            onClick: () => { if (this.drawer) this.drawer.open = false; }})}
         </div>
-        <sl-split-panel position="35" class="split">
+        <wa-split-panel position="35" class="split">
           <div slot="start" class="problem-list">
             ${this.problems.map((problem) => html`
               <button
@@ -182,8 +185,8 @@ export class PpProblemsDrawer extends LightElement {
               `
               : html`<div class="empty">No source slice available</div>`}
           </div>
-        </sl-split-panel>
-      </sl-drawer>
+        </wa-split-panel>
+      </wa-drawer>
     `;
   }
 }

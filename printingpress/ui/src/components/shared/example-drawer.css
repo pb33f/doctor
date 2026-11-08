@@ -10,20 +10,16 @@
     display: block;
 }
 
-sl-drawer {
+wa-drawer {
     --size: 50vw;
 }
 
-sl-drawer::part(panel) {
+wa-drawer::part(dialog) {
     background: var(--background-color);
     border-left: var(--global-padding) solid var(--secondary-color);
 }
 
-sl-drawer::part(header) {
-    display: none;
-}
-
-sl-drawer::part(body) {
+wa-drawer::part(body) {
     padding: 0;
     display: flex;
     flex-direction: column;
@@ -46,7 +42,7 @@ sl-drawer::part(body) {
 .drawer-title {
     margin: 0;
     font-family: var(--font-stack-bold), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     color: var(--primary-color);
 }
@@ -96,11 +92,11 @@ pp-code-viewer {
 .format-toggle button {
     cursor: pointer;
     background: none;
-    border: 1px dashed var(--hrcolor);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
     color: var(--font-color-sub1);
     font-family: var(--font-stack), monospace;
     padding: 0.25rem 0.75rem;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     transition: color 0.15s, border-color 0.15s;
 }

@@ -99,7 +99,7 @@ func (pp *PrintingPress) renderContentPageMarkdown(ctx *contentPageContext, page
 			var rewritten string
 			var ok bool
 			if image == "!" {
-				rewritten, ok = pp.rewriteContentPageImage(ctx, page, target)
+				rewritten, ok = pp.rewriteContentPageAsset(ctx, page, target)
 			} else {
 				rewritten, ok = pp.rewriteContentPageMarkdownLink(ctx, page, target, quiet)
 			}
@@ -140,11 +140,18 @@ var extraBlankLinesPattern = regexp.MustCompile(`\n[ \t]*\n(?:[ \t]*\n)+`)
 // already warned about broken links, so this one stays quiet unless the page
 // has no HTML.
 func (pp *PrintingPress) rewriteContentPageMarkdownLink(ctx *contentPageContext, page *ppmodel.ContentPage, raw string, quiet bool) (string, bool) {
-	if shouldSkipContentHref(raw) {
+	if shouldSkipContentHref(raw) || ctx.isEmbedLink(page, raw) {
 		return "", false
 	}
 	target, fragment := splitMarkdownHref(raw)
-	if strings.TrimSpace(target) == "" || strings.ToLower(path.Ext(target)) != pppaths.ExtMarkdown {
+	if strings.TrimSpace(target) == "" {
+		return "", false
+	}
+	if ext := strings.ToLower(path.Ext(target)); ext != pppaths.ExtMarkdown {
+		// A linked video, audio file or download points at its copy.
+		if _, ok := contentAssetReadLimit(ext); ok {
+			return pp.rewriteContentPageAsset(ctx, page, raw)
+		}
 		return "", false
 	}
 	resolved, err := ctx.loader.Resolve(page.SourceDir, target)

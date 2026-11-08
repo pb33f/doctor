@@ -1,0 +1,8 @@
+{{/* code-group: the code blocks inside it, one shown at a time. A block's tab is its title="…", else its language. */}}
+<div class="pp-tabs pp-code-group">
+	{{$id := .ID}}
+	{{range $i, $block := .Blocks}}
+		<input type="radio" class="pp-tabs-input" name="{{$id}}" id="{{$id}}-{{$i}}"{{if eq $i 0}} checked{{end}}>
+		<label class="pp-tabs-label" for="{{$id}}-{{$i}}">{{$block.Title}}</label><div class="pp-tabs-panel">{{$block.HTML}}</div>
+	{{end}}
+</div>

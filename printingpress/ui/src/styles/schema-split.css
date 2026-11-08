@@ -124,3 +124,10 @@
 .example-restore[hidden] {
     display: none;
 }
+
+/* Side by side, the example fills its pane, so the code box ends where the
+   properties end and leaves no empty band below it. */
+.schema-split .schema-example-pane {
+    display: flex;
+    flex-direction: column;
+}

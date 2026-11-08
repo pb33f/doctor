@@ -12,7 +12,9 @@ import (
 
 // collectCatalogContentPages returns the guides of a directory build and its
 // home content (the docs folder top-level _index.md), when there is one.
-func (ap *AggregatePrintingPress) collectCatalogContentPages() ([]*ppmodel.ContentPage, *ppmodel.ContentPage) {
+// Pages render before the API models are built. An operation embed finds its
+// operation in an index read from the catalog specs, only when a page has one.
+func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.CatalogSite) ([]*ppmodel.ContentPage, *ppmodel.ContentPage) {
 	if ap == nil || ap.config == nil {
 		return nil, nil
 	}
@@ -26,8 +28,12 @@ func (ap *AggregatePrintingPress) collectCatalogContentPages() ([]*ppmodel.Conte
 			ContentBasePath:         root,
 			Logger:                  ap.config.Logger,
 		},
-		site: &ppmodel.Site{},
+		site: &ppmodel.Site{AppURL: ap.config.AppURL},
 	}
+	if stack, err := ap.themeStack(); err == nil {
+		pp.contentTheme = stack
+	}
+	pp.operations = newCatalogOperationIndex(root, catalog, pp.warnContentPage)
 	pp.collectContentPages()
 	return pp.site.ContentPages, pp.contentHome
 }

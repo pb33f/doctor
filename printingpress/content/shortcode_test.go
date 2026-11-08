@@ -1,0 +1,101 @@
+// Copyright 2024-2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+// https://pb33f.io
+// SPDX-License-Identifier: Apache-2.0
+
+package content
+
+import (
+	"testing"
+
+	"github.com/pb33f/testify/assert"
+	"github.com/pb33f/testify/require"
+)
+
+func known(names ...string) func(string) bool {
+	set := map[string]bool{}
+	for _, name := range names {
+		set[name] = true
+	}
+	return func(name string) bool { return set[name] }
+}
+
+func shortcodes(nodes []Node) []*Shortcode {
+	var out []*Shortcode
+	for _, node := range nodes {
+		if node.Shortcode != nil {
+			out = append(out, node.Shortcode)
+		}
+	}
+	return out
+}
+
+func TestParse_PairedShortcodeWithParamsAndInner(t *testing.T) {
+	nodes := Parse("Intro\n\n{{< callout type=\"warning\" title='Careful' >}}\nMind the **gap**.\n{{< /callout >}}\n\nAfter\n", known("callout"))
+	found := shortcodes(nodes)
+	require.Len(t, found, 1)
+	sc := found[0]
+	assert.Equal(t, "callout", sc.Name)
+	assert.True(t, sc.Paired)
+	assert.True(t, sc.Block)
+	assert.Equal(t, 3, sc.Line)
+	assert.Equal(t, "warning", sc.Params.Get("type"))
+	assert.Equal(t, "Careful", sc.Params.Get("title"))
+	require.Len(t, sc.Inner, 1)
+	assert.Equal(t, "Mind the **gap**.", sc.Inner[0].Text)
+	assert.Equal(t, "Intro\n\n", nodes[0].Text)
+	assert.Equal(t, "\n\nAfter\n", nodes[2].Text)
+}
+
+func TestParse_NestedChildren(t *testing.T) {
+	body := "{{< tabs >}}\n{{< tab title=\"Go\" >}}\ngo run .\n{{< /tab >}}\n{{< tab title=\"Node\" >}}\nnode .\n{{< /tab >}}\n{{< /tabs >}}\n"
+	found := shortcodes(Parse(body, known("tabs", "tab")))
+	require.Len(t, found, 1)
+	children := found[0].Children()
+	require.Len(t, children, 2)
+	assert.Equal(t, "Go", children[0].Params.Get("title"))
+	assert.Equal(t, "go run .", children[0].Inner[0].Text)
+	assert.Equal(t, "Node", children[1].Params.Get("title"))
+}
+
+func TestParse_FencedShortcodeAndPlainFences(t *testing.T) {
+	body := "```shot\n{\"image\": \"images/home\", \"pins\": [{\"x\": 1}]}\n```\n\n```go\nfmt.Println(\"{{< callout >}}\")\n```\n"
+	nodes := Parse(body, known("shot", "callout"))
+	found := shortcodes(nodes)
+	require.Len(t, found, 1, "a fence in another language stays a code block, shortcodes in it included")
+	assert.True(t, found[0].Fenced)
+	assert.Equal(t, "shot", found[0].Name)
+	assert.JSONEq(t, `{"image": "images/home", "pins": [{"x": 1}]}`, string(found[0].Body))
+	assert.Contains(t, nodes[len(nodes)-1].Text, "{{< callout >}}")
+}
+
+func TestParse_UnknownAndUnclosedTags(t *testing.T) {
+	nodes := Parse("See {{< agents >}}x{{< /agents >}} and {{< badge text=\"new\" >}} here.\n", known("badge"))
+	found := shortcodes(nodes)
+	require.Len(t, found, 1)
+	assert.Equal(t, "badge", found[0].Name)
+	assert.False(t, found[0].Paired, "a tag with no close has no inner content")
+	assert.False(t, found[0].Block, "a tag inside a line is inline")
+	assert.Contains(t, nodes[0].Text, "{{< agents >}}x{{< /agents >}}", "unknown tags stay text")
+	assert.Equal(t, " here.\n", nodes[2].Text)
+}
+
+func TestParse_SelfClosingAndPositional(t *testing.T) {
+	found := shortcodes(Parse("{{< operation \"listAccounts\" service=accounts />}}\n", known("operation")))
+	require.Len(t, found, 1)
+	assert.Equal(t, "listAccounts", found[0].Params.Positional(0))
+	assert.Equal(t, "accounts", found[0].Params.Get("service"))
+	assert.True(t, found[0].Block)
+}
+
+func TestParseFrontMatter(t *testing.T) {
+	body, meta, hasMeta, err := ParseFrontMatter("---\ntitle: Hello\norder: 2\n---\nBody\n")
+	require.NoError(t, err)
+	assert.True(t, hasMeta)
+	assert.Equal(t, "Hello", meta.Title)
+	require.NotNil(t, meta.Order)
+	assert.Equal(t, 2, *meta.Order)
+	assert.Equal(t, "Body\n", body)
+
+	_, _, _, err = ParseFrontMatter("---\nnope: 1\n---\nBody\n")
+	assert.ErrorIs(t, err, ErrFrontMatterUnrecognized)
+}

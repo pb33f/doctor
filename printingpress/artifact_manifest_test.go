@@ -110,6 +110,8 @@ func TestPrintingPress_WritesHostedArtifactManifestWhenEnabled(t *testing.T) {
 	indexHTML, err := os.ReadFile(filepath.Join(outputDir, "index.html"))
 	require.NoError(t, err)
 	assert.Contains(t, string(indexHTML), `data-pp-embedded-docs`)
+	assert.Contains(t, string(indexHTML), `class="pp-nav-toggle pp-nav-toggle-embedded" data-pp-nav-toggle`, "an embedded page has no header, so it carries its own navigation button")
+	assert.NotContains(t, string(indexHTML), `class="pp-doc-header"`)
 	assert.Contains(t, string(indexHTML), `data-pp-document-id="doc-123"`)
 	assert.Contains(t, string(indexHTML), `data-docs-expires-at="2026-05-09T12:30:00Z"`)
 	assert.Contains(t, string(indexHTML), `type:"ppress:ready"`)

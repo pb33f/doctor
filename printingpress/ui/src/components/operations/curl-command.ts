@@ -1,9 +1,8 @@
 import {html, nothing} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/dropdown/dropdown.js';
-import '@shoelace-style/shoelace/dist/components/menu/menu.js';
-import '@shoelace-style/shoelace/dist/components/menu-item/menu-item.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
 import '@pb33f/printing-press-components/terminal-example/terminal-example.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 import {bindCurlChoice} from '../../utils/content-behaviour.js';
@@ -56,14 +55,12 @@ export class PpCurlCommand extends LightElement {
     return html`
       <div class="selector-row">
         <div class="selector">
-          <sl-dropdown skidding="5" distance="5">
-            <sl-button slot="trigger" caret>${current.label || `Variant ${this.selectedIndex + 1}`}</sl-button>
-            <sl-menu @sl-select=${this.handleSelect}>
-              ${this.variants.map((variant, index) => html`
-                <sl-menu-item value="${index}">${variant.label || `Variant ${index + 1}`}</sl-menu-item>
-              `)}
-            </sl-menu>
-          </sl-dropdown>
+          <wa-dropdown skidding="5" distance="5" @wa-select=${this.handleSelect}>
+            <wa-button slot="trigger" with-caret>${current.label || `Variant ${this.selectedIndex + 1}`}</wa-button>
+            ${this.variants.map((variant, index) => html`
+              <wa-dropdown-item value="${index}">${variant.label || `Variant ${index + 1}`}</wa-dropdown-item>
+            `)}
+          </wa-dropdown>
         </div>
       </div>
     `;

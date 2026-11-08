@@ -56,6 +56,6 @@ export class PpRawViewerBtn extends LightElement {
     render() {
         if (!this.rawJson && !this.rawYaml) return nothing;
         const id = this.buttonID();
-        return html`<span class="raw-viewer-box"><button type="button" id=${id} class="raw-viewer-button" aria-label="VIEW RAW OBJECT" @click=${this.showRaw}><wa-icon name="braces" aria-hidden="true"></wa-icon></button></span><wa-tooltip for=${id}>VIEW RAW OBJECT</wa-tooltip>`;
+        return html`<span class="raw-viewer-box"><button type="button" id=${id} class="raw-viewer-button" aria-label="View raw object" @click=${this.showRaw}><wa-icon name="braces" aria-hidden="true"></wa-icon></button></span><wa-tooltip for=${id}>View raw object</wa-tooltip>`;
     }
 }
