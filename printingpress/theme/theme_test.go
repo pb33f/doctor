@@ -33,7 +33,7 @@ func siteView() *theme.PageView {
 }
 
 func TestBuiltinThemesLoadAndRender(t *testing.T) {
-	assert.Equal(t, []string{"pb33f", "simple"}, theme.BuiltinNames())
+	assert.Equal(t, []string{"corporate", "pb33f", "simple"}, theme.BuiltinNames())
 	for _, name := range theme.BuiltinNames() {
 		stack, err := render.LoadTheme(name, "")
 		require.NoError(t, err, name)
@@ -62,7 +62,7 @@ func TestPb33fThemeHoldsThePb33fLook(t *testing.T) {
 	require.NoError(t, err)
 	html, err = simple.RenderString(siteView())
 	require.NoError(t, err)
-	for _, value := range []string{"pb33f", "tektronix", "Berkeley", "pp-layout-fallback-caret", "sl-theme-dark"} {
+	for _, value := range []string{"pb33f", "tektronix", "Berkeley", "pp-layout-fallback-caret"} {
 		assert.NotContains(t, html, value)
 	}
 }

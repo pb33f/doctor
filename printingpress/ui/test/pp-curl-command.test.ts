@@ -45,9 +45,9 @@ describe('pp-curl-command', () => {
     ]));
     await el.updateComplete;
 
-    const menuItems = el.querySelectorAll('sl-menu-item');
+    const menuItems = el.querySelectorAll('wa-dropdown-item');
     expect(menuItems?.length).toBe(2);
-    expect(el.querySelector('sl-button')?.textContent).toContain('Production · No Auth');
+    expect(el.querySelector('wa-button')?.textContent).toContain('Production · No Auth');
   });
 
   it('changes displayed command when a different variant is selected', async () => {
@@ -57,8 +57,8 @@ describe('pp-curl-command', () => {
     ]));
     await el.updateComplete;
 
-    const menu = el.querySelector('sl-menu');
-    menu?.dispatchEvent(new CustomEvent('sl-select', {
+    const menu = el.querySelector('wa-dropdown');
+    menu?.dispatchEvent(new CustomEvent('wa-select', {
       detail: {
         item: {
           value: '1',
@@ -69,6 +69,6 @@ describe('pp-curl-command', () => {
 
     const terminal = el.querySelector('pp-terminal-example') as HTMLElement & {command: string};
     expect(terminal?.command).toContain('Authorization: Bearer YOUR_TOKEN');
-    expect(el.querySelector('sl-button')?.textContent).toContain('Production · Bearer Auth');
+    expect(el.querySelector('wa-button')?.textContent).toContain('Production · Bearer Auth');
   });
 });

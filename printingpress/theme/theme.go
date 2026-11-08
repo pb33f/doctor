@@ -11,6 +11,15 @@
 // line break and the indentation after it are removed when they sit next to
 // a tag or an action, so the markup a page gets is compact. Other whitespace
 // stays, and text inside pre, script, style and textarea is not changed.
+//
+// Shortcodes are templates too, under shortcodes/ in the same three layers:
+// the site's shortcodes folder (beside its layouts folder), the theme, the
+// embedded base. name.html draws the shortcode in a page; name.md, when there
+// is one, writes it into the page's Markdown for agents.
+//
+// A theme can extend one parent theme (extends: in theme.yaml). The parent's
+// layouts, shortcodes and assets sit between the base and the theme, so the
+// theme replaces only the files it has. The parent's CSS and JS load first.
 package theme
 
 import (
@@ -26,6 +35,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	ttemplate "text/template"
 
 	"github.com/pb33f/go-yaml"
 )
@@ -35,11 +45,12 @@ var builtins embed.FS
 
 const (
 	// DefaultName is the theme used when none is selected.
-	DefaultName = "pb33f"
-	baseName    = "base"
-	layoutsDir  = "layouts"
-	assetsDir   = "assets"
-	configFile  = "theme.yaml"
+	DefaultName   = "pb33f"
+	baseName      = "base"
+	layoutsDir    = "layouts"
+	shortcodesDir = "shortcodes"
+	assetsDir     = "assets"
+	configFile    = "theme.yaml"
 	// LayoutTemplate is the template every page starts from.
 	LayoutTemplate = "layout.html"
 )
@@ -47,22 +58,93 @@ const (
 // Config is theme.yaml.
 type Config struct {
 	Name string `yaml:"name"`
-	// Palettes are the palette names a palette switcher offers.
+	// Extends names the parent theme: a built-in theme, or a theme folder
+	// relative to this theme's folder.
+	Extends string `yaml:"extends"`
+	// Palettes are the palette names a palette switcher offers. A theme with
+	// none uses its parent's.
 	Palettes []string `yaml:"palettes"`
+	// CSS and JS are the theme's stylesheets and script modules, as paths
+	// in its assets folder. Pages load the parent's first.
+	CSS []string `yaml:"css"`
+	JS  []string `yaml:"js"`
+	// Assets is the theme's assets folder. The default is "assets". A theme
+	// that builds its assets can point it at the build output.
+	Assets string `yaml:"assets"`
+}
+
+// maxThemeDepth is the longest extends chain a theme can have.
+const maxThemeDepth = 8
+
+// themeLayer is one theme of a parent chain.
+type themeLayer struct {
+	fs     fs.FS
+	dir    string // the folder, for a theme that is not built in
+	config Config
 }
 
 // Stack is a loaded theme: its templates, parsed once, and its assets.
 type Stack struct {
-	config    Config
+	config Config
+	// chain is the theme and its parents, the furthest parent first.
+	chain     []themeLayer
 	templates *template.Template
-	assets    fs.FS
+	// assets are the assets folders of the chain, the furthest parent first.
+	assets []fs.FS
+	// shortcodeHTML and shortcodeMarkdown are the shortcode templates, by
+	// name: name.html and name.md.
+	shortcodeHTML     *template.Template
+	shortcodeMarkdown *ttemplate.Template
 }
 
 // Name is the theme's name.
 func (s *Stack) Name() string { return s.config.Name }
 
-// Palettes are the theme's palette names.
-func (s *Stack) Palettes() []string { return append([]string(nil), s.config.Palettes...) }
+// Palettes are the theme's palette names, or its nearest parent's.
+func (s *Stack) Palettes() []string {
+	for i := len(s.chain) - 1; i >= 0; i-- {
+		if palettes := s.chain[i].config.Palettes; len(palettes) > 0 {
+			return append([]string(nil), palettes...)
+		}
+	}
+	return append([]string(nil), s.config.Palettes...)
+}
+
+// Parents are the names of the themes this theme extends, nearest first.
+func (s *Stack) Parents() []string {
+	var names []string
+	for i := len(s.chain) - 2; i >= 0; i-- {
+		names = append(names, s.chain[i].config.Name)
+	}
+	return names
+}
+
+// Stylesheets are the CSS files of the theme and its parents, in load order:
+// the furthest parent first. Each name appears once.
+func (s *Stack) Stylesheets() []string {
+	return s.chainFiles(func(c Config) []string { return c.CSS })
+}
+
+// Scripts are the JS modules of the theme and its parents, in load order.
+func (s *Stack) Scripts() []string {
+	return s.chainFiles(func(c Config) []string { return c.JS })
+}
+
+func (s *Stack) chainFiles(files func(Config) []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, layer := range s.chain {
+		for _, name := range files(layer.config) {
+			name = strings.TrimPrefix(path.Clean(strings.TrimSpace(name)), "/")
+			if name == "." || seen[name] {
+				continue
+			}
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out
+}
 
 // BuiltinNames lists the themes that ship with the engine.
 func BuiltinNames() []string {
@@ -86,22 +168,37 @@ func BuiltinNames() []string {
 // the theme. funcs are the engine's template functions; the page bodies call
 // them, so every theme gets them.
 func Load(selection, siteLayouts string, funcs template.FuncMap) (*Stack, error) {
-	themeFS, err := resolveTheme(selection)
+	chain, err := resolveChain(selection)
 	if err != nil {
 		return nil, err
 	}
-	config, err := readConfig(themeFS, selection)
-	if err != nil {
-		return nil, err
-	}
+	config := chain[len(chain)-1].config
 	base, err := fs.Sub(builtins, path.Join("themes", baseName))
 	if err != nil {
 		return nil, err
 	}
-	layers := []fs.FS{base, themeFS}
+	layers := []fs.FS{base}
+	var assets []fs.FS
+	for _, layer := range chain {
+		layers = append(layers, layer.fs)
+		dir := strings.TrimSpace(layer.config.Assets)
+		if dir == "" {
+			dir = assetsDir
+		}
+		sub, err := fs.Sub(layer.fs, path.Clean(dir))
+		if err != nil {
+			return nil, fmt.Errorf("theme %q: assets %q: %w", layer.config.Name, dir, err)
+		}
+		assets = append(assets, sub)
+	}
+	shortcodeLayers := append([]fs.FS(nil), layers...)
 	if siteLayouts = strings.TrimSpace(siteLayouts); siteLayouts != "" {
 		if info, err := os.Stat(siteLayouts); err == nil && info.IsDir() {
 			layers = append(layers, siteLayoutFS{os.DirFS(siteLayouts)})
+		}
+		siteShortcodes := filepath.Join(filepath.Dir(siteLayouts), shortcodesDir)
+		if info, err := os.Stat(siteShortcodes); err == nil && info.IsDir() {
+			shortcodeLayers = append(shortcodeLayers, prefixFS{prefix: shortcodesDir, FS: os.DirFS(siteShortcodes)})
 		}
 	}
 	templates, err := parseLayers(layers, funcs)
@@ -111,14 +208,51 @@ func Load(selection, siteLayouts string, funcs template.FuncMap) (*Stack, error)
 	if templates.Lookup(LayoutTemplate) == nil {
 		return nil, fmt.Errorf("theme %q has no %s", config.Name, LayoutTemplate)
 	}
-	assets, err := fs.Sub(themeFS, assetsDir)
+	shortcodeHTML, shortcodeMarkdown, err := parseShortcodes(shortcodeLayers, funcs)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("theme %q: %w", config.Name, err)
 	}
-	return &Stack{config: config, templates: templates, assets: assets}, nil
+	return &Stack{config: config, chain: chain, templates: templates, assets: assets, shortcodeHTML: shortcodeHTML, shortcodeMarkdown: shortcodeMarkdown}, nil
 }
 
-func resolveTheme(selection string) (fs.FS, error) {
+// resolveChain loads a theme and its parents, the furthest parent first.
+func resolveChain(selection string) ([]themeLayer, error) {
+	var chain []themeLayer
+	var names []string
+	fromDir := ""
+	for {
+		themeFS, dir, err := resolveTheme(selection, fromDir)
+		if err != nil {
+			if len(chain) > 0 {
+				return nil, fmt.Errorf("theme %q extends %q: %w", chain[0].config.Name, selection, err)
+			}
+			return nil, err
+		}
+		config, err := readConfig(themeFS, selection)
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range names {
+			if name == config.Name {
+				return nil, fmt.Errorf("theme %q extends itself: %s", config.Name, strings.Join(append(names, config.Name), " extends "))
+			}
+		}
+		names = append(names, config.Name)
+		if len(names) > maxThemeDepth {
+			return nil, fmt.Errorf("theme %q: more than %d themes in its extends chain: %s", names[0], maxThemeDepth, strings.Join(names, " extends "))
+		}
+		chain = append([]themeLayer{{fs: themeFS, dir: dir, config: config}}, chain...)
+		parent := strings.TrimSpace(config.Extends)
+		if parent == "" {
+			return chain, nil
+		}
+		selection, fromDir = parent, dir
+	}
+}
+
+// resolveTheme finds a theme: a built-in name, or a folder. A relative folder
+// is taken from fromDir when the theme is another theme's parent.
+func resolveTheme(selection, fromDir string) (fs.FS, string, error) {
 	selection = strings.TrimSpace(selection)
 	if selection == "" {
 		selection = DefaultName
@@ -126,18 +260,22 @@ func resolveTheme(selection string) (fs.FS, error) {
 	if selection != baseName && !strings.ContainsAny(selection, `/\`) {
 		if sub, err := fs.Sub(builtins, path.Join("themes", selection)); err == nil {
 			if _, statErr := fs.Stat(sub, configFile); statErr == nil {
-				return sub, nil
+				return sub, "", nil
 			}
 		}
 	}
-	info, err := os.Stat(selection)
+	dir := selection
+	if fromDir != "" && !filepath.IsAbs(dir) {
+		dir = filepath.Join(fromDir, dir)
+	}
+	info, err := os.Stat(dir)
 	if err != nil {
-		return nil, fmt.Errorf("theme %q is not a built-in theme (%s) or a theme folder", selection, strings.Join(BuiltinNames(), ", "))
+		return nil, "", fmt.Errorf("theme %q is not a built-in theme (%s) or a theme folder", selection, strings.Join(BuiltinNames(), ", "))
 	}
 	if !info.IsDir() {
-		return nil, fmt.Errorf("theme %q is not a folder", selection)
+		return nil, "", fmt.Errorf("theme %q is not a folder", selection)
 	}
-	return os.DirFS(selection), nil
+	return os.DirFS(dir), dir, nil
 }
 
 func readConfig(themeFS fs.FS, selection string) (Config, error) {
@@ -215,6 +353,7 @@ func parseLayers(layers []fs.FS, funcs template.FuncMap) (*template.Template, er
 
 // Render draws one page through layout.html.
 func (s *Stack) Render(w io.Writer, view *PageView) error {
+	view.Theme = ThemeView{Name: s.config.Name, Palettes: s.Palettes(), CSS: s.Stylesheets(), JS: s.Scripts()}
 	return s.templates.ExecuteTemplate(w, LayoutTemplate, view)
 }
 
@@ -243,12 +382,31 @@ func (s *Stack) AssetDir() string {
 	return path.Join("static", "themes", s.config.Name)
 }
 
-// CopyAssets writes the theme's assets folder into the output and returns the
-// files written.
+// CopyAssets writes the assets folders of the theme and its parents into the
+// output, the furthest parent first, so a theme's file replaces its parent's
+// file of the same path. It returns the files written.
 func (s *Stack) CopyAssets(outputDir string) ([]string, error) {
 	var written []string
+	seen := map[string]bool{}
 	target := filepath.Join(outputDir, filepath.FromSlash(s.AssetDir()))
-	err := fs.WalkDir(s.assets, ".", func(filePath string, entry fs.DirEntry, walkErr error) error {
+	for _, assets := range s.assets {
+		files, err := copyAssetLayer(assets, target)
+		if err != nil {
+			return nil, err
+		}
+		for _, file := range files {
+			if !seen[file] {
+				seen[file] = true
+				written = append(written, file)
+			}
+		}
+	}
+	return written, nil
+}
+
+func copyAssetLayer(assets fs.FS, target string) ([]string, error) {
+	var written []string
+	err := fs.WalkDir(assets, ".", func(filePath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			if errors.Is(walkErr, fs.ErrNotExist) {
 				return fs.SkipDir
@@ -258,7 +416,7 @@ func (s *Stack) CopyAssets(outputDir string) ([]string, error) {
 		if entry.IsDir() {
 			return nil
 		}
-		data, err := fs.ReadFile(s.assets, filePath)
+		data, err := fs.ReadFile(assets, filePath)
 		if err != nil {
 			return err
 		}
@@ -276,4 +434,112 @@ func (s *Stack) CopyAssets(outputDir string) ([]string, error) {
 		return nil, err
 	}
 	return written, nil
+}
+
+// prefixFS presents a folder as the named folder of a layer.
+type prefixFS struct {
+	prefix string
+	fs.FS
+}
+
+func (p prefixFS) Open(name string) (fs.File, error) {
+	rel, ok := strings.CutPrefix(name, p.prefix)
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "" {
+		rel = "."
+	}
+	return p.FS.Open(rel)
+}
+
+// parseShortcodes parses shortcodes/name.html and shortcodes/name.md in each
+// layer. A later layer's file replaces an earlier one's of the same name.
+func parseShortcodes(layers []fs.FS, funcs template.FuncMap) (*template.Template, *ttemplate.Template, error) {
+	htmlSources := map[string]string{}
+	markdownSources := map[string]string{}
+	for _, layer := range layers {
+		entries, err := fs.ReadDir(layer, shortcodesDir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			ext := path.Ext(entry.Name())
+			name := strings.TrimSuffix(entry.Name(), ext)
+			if ext != ".html" && ext != ".md" {
+				continue
+			}
+			raw, err := fs.ReadFile(layer, path.Join(shortcodesDir, entry.Name()))
+			if err != nil {
+				return nil, nil, err
+			}
+			if ext == ".html" {
+				htmlSources[name] = string(raw)
+			} else {
+				markdownSources[name] = string(raw)
+			}
+		}
+	}
+	htmlRoot := template.New("").Funcs(funcs)
+	for _, name := range sortedKeys(htmlSources) {
+		if _, err := htmlRoot.New(name).Parse(compactSource(htmlSources[name])); err != nil {
+			return nil, nil, fmt.Errorf("shortcode %s.html: %w", name, err)
+		}
+	}
+	markdownRoot := ttemplate.New("").Funcs(ttemplate.FuncMap(funcs))
+	for _, name := range sortedKeys(markdownSources) {
+		if _, err := markdownRoot.New(name).Parse(markdownSources[name]); err != nil {
+			return nil, nil, fmt.Errorf("shortcode %s.md: %w", name, err)
+		}
+	}
+	return htmlRoot, markdownRoot, nil
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// HasShortcode reports whether name is a shortcode: a name.html or name.md
+// template in one of the layers.
+func (s *Stack) HasShortcode(name string) bool {
+	if s == nil || name == "" {
+		return false
+	}
+	return (s.shortcodeHTML != nil && s.shortcodeHTML.Lookup(name) != nil) ||
+		(s.shortcodeMarkdown != nil && s.shortcodeMarkdown.Lookup(name) != nil)
+}
+
+// ShortcodeHTML draws a shortcode for a page. ok is false when the shortcode
+// has no name.html.
+func (s *Stack) ShortcodeHTML(name string, data any) (out template.HTML, ok bool, err error) {
+	if s == nil || s.shortcodeHTML == nil || s.shortcodeHTML.Lookup(name) == nil {
+		return "", false, nil
+	}
+	var buffer bytes.Buffer
+	if err := s.shortcodeHTML.ExecuteTemplate(&buffer, name, data); err != nil {
+		return "", true, err
+	}
+	return template.HTML(buffer.String()), true, nil
+}
+
+// ShortcodeMarkdown writes a shortcode into a page's Markdown. ok is false
+// when the shortcode has no name.md.
+func (s *Stack) ShortcodeMarkdown(name string, data any) (out string, ok bool, err error) {
+	if s == nil || s.shortcodeMarkdown == nil || s.shortcodeMarkdown.Lookup(name) == nil {
+		return "", false, nil
+	}
+	var buffer bytes.Buffer
+	if err := s.shortcodeMarkdown.ExecuteTemplate(&buffer, name, data); err != nil {
+		return "", true, err
+	}
+	return buffer.String(), true, nil
 }

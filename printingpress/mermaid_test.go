@@ -232,6 +232,9 @@ components:
 	require.NoError(t, err)
 	assert.True(t, strings.Contains(string(customerHTML), "<pp-class-diagram"),
 		"customer page should contain <pp-class-diagram>")
+	// The server writes the diagram frame at its drawn size, so the page below
+	// it does not move when the diagram loads.
+	assert.Contains(t, string(customerHTML), `data-pp-owner="page" data-pp-ssr><div class="diagram-wrapper"><h2 class="pp-caps">Class diagram</h2><div class="toolbar"></div><div class="diagram-area"></div>`)
 	assert.True(t, strings.Contains(string(customerHTML), `data-pp-page="data/pages/models/schemas/customer"`),
 		"customer page should reference model hydration data")
 	assert.True(t, strings.Contains(string(customerHTML), `data-pp-viz-diagram="data/viz/models/schemas/customer-diagram"`),

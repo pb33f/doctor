@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
-	"github.com/stretchr/testify/assert"
+	"github.com/pb33f/testify/assert"
 )
 
 func TestPrismJSON_WritesPrismTokenClasses(t *testing.T) {
@@ -159,7 +159,7 @@ func TestCrossRefs_WritesListsAsRefListDrawsThem(t *testing.T) {
 
 	assert.Contains(t, out, `<pp-cross-refs refs-json="{&#34;a&#34;:1}" style="display:block;min-height:240px;" data-pp-owner="page" data-pp-ssr>`)
 	assert.Contains(t, out, `<pp-ref-list type="operations" heading="Consumed By" data-pp-owner="pp-cross-refs" data-pp-ssr><h2>Consumed By</h2>`)
-	assert.Contains(t, out, `<option value="">ALL METHODS</option><option value="GET">GET</option><option value="POST">POST</option>`)
+	assert.Contains(t, out, `<option value="">All methods</option><option value="GET">GET</option><option value="POST">POST</option>`)
 	assert.Contains(t, out, `<div class="pp-paginator__bar"><div>`)
 	assert.Contains(t, out, `Page <strong class="current-page">1</strong> of <strong class="total-pages">2</strong>`)
 	assert.Contains(t, out, `Consumed By 1 - 20 of <strong class="total"><wa-format-number value="21">`)
@@ -175,9 +175,9 @@ func TestCrossRefs_WritesListsAsRefListDrawsThem(t *testing.T) {
 func TestSecurityScheme_WritesPropertiesAndFlowsInOrder(t *testing.T) {
 	out := securityScheme(`{"type":"oauth2","flows":{"password":{"tokenUrl":"https://t.example.com","scopes":{"write":"Write","read":"Read"}},"implicit":{"authorizationUrl":"https://a.example.com","scopes":{}}}}`)
 	assert.Contains(t, out, `<pp-security-scheme id="pp-model-security-scheme" data-pp-owner="page" data-pp-ssr>`)
-	assert.Contains(t, out, `<wa-icon name="key" class="type-icon"></wa-icon><span class="prop-type">OAUTH2</span>`)
-	password := strings.Index(out, `<div class="flow-heading">PASSWORD</div>`)
-	implicit := strings.Index(out, `<div class="flow-heading">IMPLICIT</div>`)
+	assert.Contains(t, out, `<wa-icon name="key" class="type-icon"></wa-icon><span class="prop-type pp-caps">oauth2</span>`)
+	password := strings.Index(out, `<div class="flow-heading">Password</div>`)
+	implicit := strings.Index(out, `<div class="flow-heading">Implicit</div>`)
 	assert.True(t, password >= 0 && password < implicit, "flows keep the order the spec has")
 	assert.Less(t, strings.Index(out, `>write<`), strings.Index(out, `>read<`))
 	assert.Equal(t, 1, strings.Count(out, `class="scopes-section"`))
@@ -185,4 +185,14 @@ func TestSecurityScheme_WritesPropertiesAndFlowsInOrder(t *testing.T) {
 	apiKey := securityScheme(`{"type":"apiKey","name":"X-Key","in":"header"}`)
 	assert.Contains(t, apiKey, `name="envelope"`)
 	assert.Contains(t, apiKey, `<span class="prop-name">in</span></div><div class="prop-type-col"><span class="prop-type">header</span>`)
+}
+
+func TestHeaderEntry_UsesTheStoredJSONValues(t *testing.T) {
+	c := &contentRenderer{}
+	// The collector stores header examples, defaults and enum values as JSON.
+	out := c.headerEntry(&ppmodel.HeaderInfo{Name: "Cache-Control", SchemaType: "string", Example: `"no-store"`, Enum: []string{`"no-store"`}, Default: "plain"}, "page")
+	assert.Contains(t, out, `<span class="constraint-value">&#34;no-store&#34;</span>`)
+	assert.Contains(t, out, `<span class="enum-value">&#34;no-store&#34;</span>`)
+	assert.Contains(t, out, `&#34;plain&#34;`, "a value that is not JSON is a string")
+	assert.NotContains(t, out, `\&#34;`, "no value is encoded twice")
 }

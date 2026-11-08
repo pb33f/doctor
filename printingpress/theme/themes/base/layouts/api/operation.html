@@ -31,7 +31,7 @@
 	{{if .DescHTML}}<div class="pp-description" id="section-description" data-nav-label="Description">{{raw .DescHTML}}</div>{{end}}
 	{{with .AsyncAPI}}{{if asyncAPIOperationSectionVisible .}}
 		<div class="pp-asyncapi-operation" id="section-asyncapi" data-nav-label="Channel">
-			<h3>CHANNEL</h3>
+			<h3 class="pp-caps">Channel</h3>
 			{{with .Channel}}
 				<div class="pp-asyncapi-channel-main">
 					{{template "api/partials/asyncapi-action.html" (asyncAPIAction $.Page.AsyncAPI.Action "large")}}
@@ -82,7 +82,7 @@
 	{{end}}{{end}}
 	{{if .Security}}
 		<div class="pp-security pp-dotted-section" id="section-security" data-nav-label="Security">
-			<h3>SECURITY</h3>
+			<h3 class="pp-caps">Security</h3>
 			{{range .Security}}
 				<div class="pp-security-scheme">
 					{{if .Ref}}
@@ -104,7 +104,7 @@
 	{{end}}
 	{{if .Servers}}
 		<div class="pp-servers" id="section-servers" data-nav-label="Servers">
-			<h3>SERVERS</h3>
+			<h3 class="pp-caps">Servers</h3>
 			{{range .Servers}}
 				<div class="pp-server-entry">
 					<span class="pp-server-name">{{if .Description}}{{.Description}} {{end}}<wa-icon name="hdd-network" class="pp-server-icon"></wa-icon></span>
@@ -180,7 +180,7 @@
 	{{end}}
 	{{with .ExternalDoc}}
 		<div class="pp-external-docs pp-dotted-section" id="section-external-docs" data-nav-label="External Docs">
-			<h3>EXTERNAL DOCS</h3>
+			<h3 class="pp-caps">External docs</h3>
 			<div class="pp-external-doc-entry">
 				<span class="pp-external-doc-name">{{if .Description}}{{.Description}}{{else}}Documentation{{end}} <wa-icon name="box-arrow-up-right" class="pp-external-doc-icon"></wa-icon></span>
 				<a class="pp-external-doc-url" href="{{specURL .URL}}" target="_blank" rel="noopener">{{.URL}}</a>

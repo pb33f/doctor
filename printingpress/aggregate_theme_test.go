@@ -16,7 +16,7 @@ import (
 )
 
 // pb33fValues are strings only the pb33f theme may put in a page.
-var pb33fValues = []string{"pb33f", "tektronix", "Berkeley", "pp-layout-fallback-caret", "sl-theme-dark", "cowboy-components"}
+var pb33fValues = []string{"pb33f", "tektronix", "Berkeley", "pp-layout-fallback-caret", "cowboy-components"}
 
 func TestSimpleThemeOnASpecLessSiteHasNoPb33fValue(t *testing.T) {
 	_, outputDir := buildDocsSiteFixture(t, writeDocsTreeFixture(t), &AggregatePrintingPressConfig{Theme: "simple"})

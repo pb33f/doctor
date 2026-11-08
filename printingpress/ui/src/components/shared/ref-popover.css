@@ -19,11 +19,7 @@
     display: inline;
 }
 
-sl-popup {
-    z-index: 10000;
-}
-
-sl-popup::part(popup) {
+wa-popup::part(popup) {
     z-index: 10000;
 }
 
@@ -35,7 +31,7 @@ sl-popup::part(popup) {
     overflow-x: hidden;
     overscroll-behavior: contain;
     background: var(--background-color);
-    border: 1px dashed var(--secondary-color);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color);
     padding: var(--global-padding);
     text-align: left;
 }
@@ -53,12 +49,12 @@ sl-popup::part(popup) {
 }
 
 .popover-body {
-    border-top: 1px dotted var(--hrcolor);
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
     padding-top: var(--global-padding);
 }
 
 .popover-example {
-    border-top: 1px dotted var(--hrcolor);
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
     margin-top: var(--global-padding);
     padding-top: var(--global-padding);
 }
@@ -66,7 +62,7 @@ sl-popup::part(popup) {
 .example-label {
     font-family: var(--font-stack), monospace;
     color: var(--font-color-sub1);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     margin-bottom: var(--global-padding);
     text-align: left;

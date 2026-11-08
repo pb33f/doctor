@@ -7,6 +7,7 @@ package printingpress
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
@@ -135,4 +136,17 @@ func TestDocsSiteKindOverrideNamesSpecsAPIs(t *testing.T) {
 	require.Len(t, apis.Sections[0].Items, 1)
 	assert.Equal(t, ppmodel.SiteNavItemService, apis.Sections[0].Items[0].Kind)
 	assert.Equal(t, apis.Sections[0].Items[0].Href, apis.Href)
+}
+
+func TestDocsSiteHomePageWritesItsDescriptionOnce(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "printing-press.yaml", "title: Example Docs\ndescription: Short guides to Example.\n")
+	writeGoldenFile(t, root, "docs/_index.md", "---\ntitle: Example Docs\ndescription: Short guides to Example.\n---\nWelcome.\n")
+	writeGoldenFile(t, root, "docs/install.md", "---\ntitle: Install\n---\nSteps.\n")
+
+	_, outputDir := buildDocsSiteFixture(t, root, nil)
+
+	index := readOutput(t, outputDir, "index.html")
+	assert.Equal(t, 1, strings.Count(index, ">Short guides to Example.<"), "the home page writes its description, and the hero does not repeat it")
+	assert.NotContains(t, index, "pp-catalog-subtitle")
 }

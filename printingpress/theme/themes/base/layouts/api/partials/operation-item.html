@@ -7,6 +7,6 @@
 			{{httpMethod .Op.Method}}
 			{{operationPath .Op.Path false}}
 		{{end}}
-	</a> {{if .Op.OperationID}}<span class="op-id">{{operationRootIDLabel .Op}} <span class="op-id-value">{{.Op.OperationID}}</span></span> {{end}}
+	</a> {{if .Op.OperationID}}<span class="op-id"><span class="op-id-label pp-caps">{{operationRootIDLabel .Op}}</span> <span class="op-id-value">{{.Op.OperationID}}</span></span> {{end}}
 	{{if .Op.Summary}}<span class="op-summary">{{.Op.Summary}}</span>{{end}}
 </li>

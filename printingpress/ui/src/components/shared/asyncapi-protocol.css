@@ -91,9 +91,12 @@ h1 {
     height: 1.55em;
 }
 
+/* Protocol names are written as their projects spell them; the theme's
+   text case decides whether they show in capitals. */
 .label {
     min-width: 0;
     overflow-wrap: anywhere;
+    text-transform: var(--pp-text-case);
 }
 
 .small {

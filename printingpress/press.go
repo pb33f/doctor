@@ -20,6 +20,7 @@ import (
 	. "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
 	slugpkg "github.com/pb33f/doctor/printingpress/slug"
+	"github.com/pb33f/doctor/printingpress/theme"
 	"github.com/pb33f/libasyncapi"
 	"github.com/pb33f/libopenapi/bundler"
 	"github.com/pb33f/libopenapi/renderer"
@@ -78,6 +79,8 @@ type pressEngineConfig struct {
 	// Theme and SiteLayouts select the theme that draws the pages.
 	Theme       string
 	SiteLayouts string
+	// AppURL is the product address shortcodes link into.
+	AppURL string
 }
 
 // SyntheticTagFallbackConfig controls when tagged operations should be treated as effectively untagged.
@@ -109,6 +112,8 @@ type PrintingPress struct {
 	asyncMediaArtifacts map[string]*MediaTypeInfo
 	warnings            []*BuildWarning
 	modelIndex          map[string]*ModelPage // keyed by "typeSlug/name" for O(1) ref resolution
+	contentTheme        *theme.Stack          // the theme whose shortcodes content pages use
+	operations          *operationIndex       // the API operations content pages embed
 	devOperationPages   []*developerOperationPage
 	devModelPages       []*developerModelPage
 	devPageIndex        *developerPageIndex
@@ -196,6 +201,7 @@ func (pp *PrintingPress) initEngine(config *pressEngineConfig) {
 		IncludedSpecs:      append([]*IncludedSpecAsset(nil), config.IncludedSpecs...),
 		Theme:              config.Theme,
 		SiteLayouts:        config.SiteLayouts,
+		AppURL:             config.AppURL,
 	}
 	pp.devOperationPages = nil
 	pp.devModelPages = nil
@@ -280,6 +286,7 @@ func (pp *PrintingPress) pressSite() (*Site, error) {
 	}
 
 	pp.buildCrossRefs()
+	pp.groupNavModelsByTags()
 	parallelLimit := printingPressParallelism()
 	var globalServers []*ServerInfo
 	var globalSecurityGroups []*SecurityRequirementGroup

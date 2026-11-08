@@ -10,12 +10,12 @@
     display: block;
 }
 
-sl-drawer::part(panel) {
+wa-drawer::part(dialog) {
     background: var(--background-color);
     border-top: var(--global-padding) solid var(--secondary-color);
 }
 
-sl-drawer::part(body) {
+wa-drawer::part(body) {
     padding: 0;
     display: flex;
     flex-direction: column;
@@ -31,6 +31,11 @@ sl-drawer::part(body) {
     border-bottom: 1px solid var(--hrcolor);
 }
 
+.close-btn {
+    color: var(--font-color-sub1);
+    font-size: 1rem;
+}
+
 .drawer-title {
     display: flex;
     align-items: center;
@@ -44,7 +49,7 @@ h3 {
     margin: 0;
     color: var(--primary-color);
     font-family: var(--font-stack-bold), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
 }
 
@@ -92,7 +97,7 @@ h3 {
 
 .problem-count .count-label {
     color: var(--font-color-sub1);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 

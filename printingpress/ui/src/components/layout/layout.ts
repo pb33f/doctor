@@ -4,7 +4,8 @@
 // The header, the navigation column, the divider and the main area are page
 // markup (the theme's engine-layout.html), so the page looks right before any
 // script runs. pp-layout draws nothing: it makes the divider resize the
-// navigation column, and wires the header's palette buttons.
+// navigation column, opens and closes the navigation drawer on narrow
+// screens, and wires the header's palette buttons.
 
 import '@awesome.me/webawesome/dist/components/icon/icon.js';
 import {bindThemeSwitches, syncThemeButtons} from '../../utils/theme.js';
@@ -55,6 +56,15 @@ export class PpLayout extends HTMLElement {
   private readonly onMouseDown = (event: MouseEvent) => this.startMouseDrag(event);
   private readonly onTouchStart = (event: TouchEvent) => this.startTouchDrag(event);
   private readonly onKeyDown = (event: KeyboardEvent) => this.moveByKey(event);
+  private navToggle: HTMLElement | null = null;
+  private readonly onToggleNav = () => this.setNavOpen(!this.hasAttribute('nav-open'));
+  private readonly onSplitClick = (event: MouseEvent) => this.closeNavFromOutside(event);
+  private readonly onDocumentKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && this.hasAttribute('nav-open')) {
+      this.setNavOpen(false);
+      this.navToggle?.focus();
+    }
+  };
 
   connectedCallback() {
     this.split = this.querySelector(':scope > .pp-split');
@@ -66,6 +76,10 @@ export class PpLayout extends HTMLElement {
     this.divider?.addEventListener('touchstart', this.onTouchStart, {passive: false});
     this.divider?.addEventListener('keydown', this.onKeyDown);
     this.divider?.setAttribute('data-pp-resize-ready', 'true');
+    this.navToggle = this.querySelector('[data-pp-nav-toggle]');
+    this.navToggle?.addEventListener('click', this.onToggleNav);
+    this.split?.addEventListener('click', this.onSplitClick);
+    document.addEventListener('keydown', this.onDocumentKey);
     bindThemeSwitches();
     syncThemeButtons(this);
   }
@@ -76,6 +90,10 @@ export class PpLayout extends HTMLElement {
     this.divider?.removeEventListener('touchstart', this.onTouchStart);
     this.divider?.removeEventListener('keydown', this.onKeyDown);
     this.divider?.removeAttribute('data-pp-resize-ready');
+    this.navToggle?.removeEventListener('click', this.onToggleNav);
+    this.split?.removeEventListener('click', this.onSplitClick);
+    document.removeEventListener('keydown', this.onDocumentKey);
+    this.navToggle = null;
     this.split = null;
     this.divider = null;
   }
@@ -183,6 +201,31 @@ export class PpLayout extends HTMLElement {
     document.addEventListener('touchend', onEnd);
     document.addEventListener('touchcancel', onEnd);
   }
+
+  /** setNavOpen opens or closes the navigation drawer of narrow screens. */
+  setNavOpen(open: boolean) {
+    this.toggleAttribute('nav-open', open);
+    this.navToggle?.setAttribute('aria-expanded', String(open));
+    this.navToggle?.setAttribute('aria-label', open ? 'Hide navigation' : 'Show navigation');
+    if (open) {
+      const panel = this.split?.querySelector<HTMLElement>(':scope > .nav-panel');
+      const active = panel?.querySelector<HTMLElement>('a.active, a[aria-current="page"]');
+      active?.scrollIntoView?.({block: 'center'});
+    }
+  }
+
+  private closeNavFromOutside(event: MouseEvent) {
+    if (!this.hasAttribute('nav-open')) return;
+    const panel = this.split?.querySelector(':scope > .nav-panel');
+    const target = event.target as Node | null;
+    if (target && panel?.contains(target)) {
+      // A link in the drawer that stays on this page closes it too.
+      if ((target as Element).closest?.('a[href^="#"]')) this.setNavOpen(false);
+      return;
+    }
+    this.setNavOpen(false);
+  }
+
 }
 
 if (!customElements.get('pp-layout')) {

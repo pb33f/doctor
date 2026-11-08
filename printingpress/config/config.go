@@ -92,6 +92,10 @@ type SiteConfig struct {
 	// Layouts is the site's own layouts folder, which wins over the theme.
 	// Empty uses layouts/ beside the content.
 	Layouts string `mapstructure:"layouts" yaml:"layouts"`
+	// AppURL is the address of the product the docs describe. Shortcodes link
+	// into it with AppLink (a Try it card's "open" action, for example).
+	// Empty leaves those actions without a link.
+	AppURL string `mapstructure:"appURL" yaml:"appURL"`
 }
 
 type ScanConfig struct {

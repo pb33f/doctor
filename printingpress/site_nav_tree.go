@@ -169,6 +169,7 @@ func (f *docsFolder) items(indexes map[string]*ppmodel.ContentPage) []*ppmodel.S
 		if index := indexes[child.path]; index != nil {
 			group.Href = index.Href
 			group.Description = index.Description
+			group.Icon = index.Icon
 		}
 		group.Children = child.items(indexes)
 		items = append(items, group)
@@ -201,6 +202,7 @@ func pageNavItem(page *ppmodel.ContentPage) *ppmodel.SiteNavItem {
 		Title:        catalogContentPageNavLabel(page),
 		Href:         page.Href,
 		Description:  page.Description,
+		Icon:         page.Icon,
 		MarkdownHref: page.MarkdownHref,
 		Audience:     page.Audience,
 	}

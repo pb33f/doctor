@@ -68,10 +68,10 @@ type securityFlowData struct {
 }
 
 var securityFlowNames = map[string]string{
-	"implicit":          "IMPLICIT",
-	"authorizationCode": "AUTHORIZATION CODE",
-	"clientCredentials": "CLIENT CREDENTIALS",
-	"password":          "PASSWORD",
+	"implicit":          "Implicit",
+	"authorizationCode": "Authorization code",
+	"clientCredentials": "Client credentials",
+	"password":          "Password",
 }
 
 func securitySchemeIcon(scheme *securitySchemeData) string {
@@ -123,7 +123,7 @@ func securityScheme(schemaJSON string) string {
 	w.WriteString(`<pp-security-scheme id="pp-model-security-scheme" data-pp-owner="page" data-pp-ssr><div class="scheme-properties">`)
 	if scheme.Type != "" {
 		w.WriteString(`<div class="property"><div class="prop-name-col"><span class="prop-name">type</span></div><div class="prop-type-col"><wa-icon name="` +
-			securitySchemeIcon(&scheme) + `" class="type-icon"></wa-icon><span class="prop-type">` + html.EscapeString(strings.ToUpper(scheme.Type)) + `</span></div></div>`)
+			securitySchemeIcon(&scheme) + `" class="type-icon"></wa-icon><span class="prop-type pp-caps">` + html.EscapeString(scheme.Type) + `</span></div></div>`)
 	}
 	for _, field := range [][2]string{{"name", scheme.Name}, {"in", scheme.In}, {"scheme", scheme.Scheme}, {"bearerFormat", scheme.BearerFormat}} {
 		if field[1] != "" {
@@ -141,7 +141,7 @@ func securityScheme(schemaJSON string) string {
 			}
 			heading := securityFlowNames[entry.Key]
 			if heading == "" {
-				heading = strings.ToUpper(entry.Key)
+				heading = entry.Key
 			}
 			w.WriteString(`<div class="flow-section"><div class="flow-heading">` + html.EscapeString(heading) + `</div>`)
 			for _, field := range [][2]string{{"authorizationUrl", flow.AuthorizationURL}, {"tokenUrl", flow.TokenURL}, {"refreshUrl", flow.RefreshURL}} {
@@ -150,7 +150,7 @@ func securityScheme(schemaJSON string) string {
 				}
 			}
 			if len(flow.Scopes) > 0 {
-				w.WriteString(`<div class="scopes-section"><div class="property scope-header"><div class="prop-name-col"><span class="scope-heading">SCOPES</span></div><div class="prop-type-col"></div></div>`)
+				w.WriteString(`<div class="scopes-section"><div class="property scope-header"><div class="prop-name-col"><span class="scope-heading">Scopes</span></div><div class="prop-type-col"></div></div>`)
 				for _, scope := range flow.Scopes {
 					var desc string
 					if json.Unmarshal(scope.Value, &desc) != nil {

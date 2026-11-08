@@ -10,5 +10,5 @@
     display: block;
     margin-top: var(--global-padding);
     padding-top: var(--global-padding);
-    border-top: 1px dashed var(--secondary-color-dimmer);
+    border-top: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
 }

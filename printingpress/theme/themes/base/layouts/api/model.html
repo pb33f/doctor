@@ -24,7 +24,7 @@
 	{{if .DescHTML}}<div class="pp-description">{{raw .DescHTML}}</div>{{end}}
 	{{if shouldRenderAsyncAPITraitProtocols .}}
 		<div class="pp-asyncapi-operation" id="section-protocols" data-nav-label="Protocols">
-			<h3>PROTOCOLS</h3>
+			<h3 class="pp-caps">Protocols</h3>
 			<div class="pp-security-scopes" aria-label="Protocols">
 				{{range .AsyncAPI.Bindings}}{{asyncAPIProtocol . "medium" false}}{{end}}
 			</div>
@@ -51,19 +51,19 @@
 		</wa-details>
 	{{end}}
 	{{raw .CrossRefsHTML}}
-	{{if or .MermaidDiagram .GraphJSON}}
+	{{/* The diagram and explorer frames are the server's copy of what the components draw, at their final size, so the page below them does not move when they load. */}}{{if or .MermaidDiagram .GraphJSON}}
 		<div class="pp-visualization-section">
 			{{if and .MermaidDiagram .GraphJSON}}
 				<wa-tab-group>
-					<wa-tab slot="nav" panel="class-diagram">CLASS DIAGRAM</wa-tab>
-					<wa-tab slot="nav" panel="focused-view">DEPENDENCY EXPLORER</wa-tab>
-					<wa-tab-panel name="class-diagram"><pp-class-diagram id="pp-model-diagram" name="{{.Name}}"></pp-class-diagram></wa-tab-panel>
-					<wa-tab-panel name="focused-view"><pp-focused-explorer id="pp-model-explorer" node-id="{{.GraphNodeID}}" name="{{.Name}}"></pp-focused-explorer></wa-tab-panel>
+					<wa-tab slot="nav" panel="class-diagram" class="pp-caps">Class diagram</wa-tab>
+					<wa-tab slot="nav" panel="focused-view" class="pp-caps">Dependency explorer</wa-tab>
+					<wa-tab-panel name="class-diagram"><pp-class-diagram id="pp-model-diagram" name="{{.Name}}" data-pp-owner="page" data-pp-ssr><div class="diagram-wrapper"><h2 class="pp-caps">Class diagram</h2><div class="toolbar"></div><div class="diagram-area"></div><div class="pp-diagram-source-pending"></div></div></pp-class-diagram></wa-tab-panel>
+					<wa-tab-panel name="focused-view"><pp-focused-explorer id="pp-model-explorer" node-id="{{.GraphNodeID}}" name="{{.Name}}" data-pp-owner="page" data-pp-ssr><div class="explorer-wrapper"><h2 class="pp-caps">Dependency explorer</h2><div class="toolbar"></div><div class="explorer-container"></div></div></pp-focused-explorer></wa-tab-panel>
 				</wa-tab-group>
 			{{else if .MermaidDiagram}}
-				<pp-class-diagram id="pp-model-diagram" name="{{.Name}}"></pp-class-diagram>
+				<pp-class-diagram id="pp-model-diagram" name="{{.Name}}" data-pp-owner="page" data-pp-ssr><div class="diagram-wrapper"><h2 class="pp-caps">Class diagram</h2><div class="toolbar"></div><div class="diagram-area"></div><div class="pp-diagram-source-pending"></div></div></pp-class-diagram>
 			{{else}}
-				<pp-focused-explorer id="pp-model-explorer" node-id="{{.GraphNodeID}}"></pp-focused-explorer>
+				<pp-focused-explorer id="pp-model-explorer" node-id="{{.GraphNodeID}}" data-pp-owner="page" data-pp-ssr><div class="explorer-wrapper"><h2 class="pp-caps">Dependency explorer</h2><div class="toolbar"></div><div class="explorer-container"></div></div></pp-focused-explorer>
 			{{end}}
 		</div>
 	{{end}}

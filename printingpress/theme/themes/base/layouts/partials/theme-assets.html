@@ -1,0 +1,9 @@
+{{/* The stylesheets and script modules theme.yaml lists, for the theme and
+     its parents, the furthest parent first. A theme head includes it after
+     the engine's own stylesheets. */}}
+{{range .Theme.CSS}}
+<link rel="stylesheet" href="{{$.Head.Asset .}}">
+{{end}}
+{{range .Theme.JS}}
+<script type="module" src="{{$.Head.Asset .}}"></script>
+{{end}}

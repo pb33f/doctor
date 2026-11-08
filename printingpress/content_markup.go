@@ -301,9 +301,9 @@ func (c *contentRenderer) schemaPropertiesBody(schema *contentSchema) string {
 	case target.AllOf != nil:
 		return c.composition(target, owner)
 	case target.OneOf != nil:
-		return c.variants(target.OneOf, "ONE OF", "", false, "polymorphic", owner)
+		return c.variants(target.OneOf, compositionOneOf, "", false, "polymorphic", owner)
 	case target.AnyOf != nil:
-		return c.variants(target.AnyOf, "ANY OF", "", false, "polymorphic", owner)
+		return c.variants(target.AnyOf, compositionAnyOf, "", false, "polymorphic", owner)
 	}
 	if len(target.Properties) == 0 {
 		label := deriveSchemaType(target)
@@ -440,6 +440,21 @@ func variantLabel(entry *contentSchema, index int) string {
 // variants draws a oneOf or anyOf: the property name, then every variant.
 // A tab rail and a select both choose the variant; a container query shows
 // the one that fits. Every panel is written; the first one shows.
+// compositionOneOf and compositionAnyOf name a schema's own oneOf or anyOf in
+// the property-name slot. They are headings, not property names, so they
+// take the theme's text case.
+const (
+	compositionOneOf = "One of"
+	compositionAnyOf = "Any of"
+)
+
+func compositionNameClass(propName string) string {
+	if propName == compositionOneOf || propName == compositionAnyOf {
+		return "prop-name pp-caps"
+	}
+	return "prop-name"
+}
+
 func (c *contentRenderer) variants(entries []*contentSchema, propName, propDesc string, required bool, label, owner string) string {
 	if len(entries) == 0 {
 		return ""
@@ -455,7 +470,7 @@ func (c *contentRenderer) variants(entries []*contentSchema, propName, propDesc 
 		if required {
 			badgeClass, hidden = "required-badge", "false"
 		}
-		w.WriteString(`<div class="oneof-prop-name"><span class="` + badgeClass + `" aria-hidden="` + hidden + `">req</span><span class="prop-name">` +
+		w.WriteString(`<div class="oneof-prop-name"><span class="` + badgeClass + `" aria-hidden="` + hidden + `">req</span><span class="` + compositionNameClass(propName) + `">` +
 			html.EscapeString(propName) + `</span>`)
 		if label != "" {
 			w.WriteString(`<div class="composition-label polymorphic">(` + html.EscapeString(label) + `)</div>`)

@@ -91,7 +91,7 @@ export class PpViolationStats extends LightElement {
         ${this.renderStat(counts.errors, 'err', 'exclamation-square', 'error')}
         ${this.renderStat(counts.warns, 'warn', 'exclamation-triangle', 'warning')}
         ${this.renderStat(counts.infos, 'info', 'info-square', 'info', 'infos')}
-        <button type="button" class="details-button" @click=${this.showDetails}>OPEN PROBLEMS</button>
+        <button type="button" class="details-button" @click=${this.showDetails}>Open problems</button>
       </div>
     `;
   }

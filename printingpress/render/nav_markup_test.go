@@ -34,9 +34,9 @@ func TestNavMarkupOpensTheGroupHoldingTheActivePage(t *testing.T) {
 	for _, expected := range []string{
 		`<pp-nav-tag data-pp-owner="pp-nav" data-pp-ssr><div class="tag-header active developer"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Burgers</span></span>`,
 		`<wa-badge class="violation-badge warn">1<span class="sr-only"> 1 warning</span></wa-badge>`,
-		`<a href="operations/create-burger.html" class="active developer"><span class="op-title">Create a new burger</span>`,
+		`<a href="operations/create-burger.html" class="active developer" title="Create a new burger` + "\n" + `POST /burgers"><span class="op-title">Create a new burger</span>`,
 		`<pp-http-method mode="nav-naked" method="POST" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="pp-http-method__naked post">POST</span></pp-http-method>`,
-		`<a href="operations/delete-burger.html" class="deprecated developer"><span class="op-title">/burgers/{id}</span>`,
+		`<a href="operations/delete-burger.html" class="deprecated developer" title="DELETE /burgers/{id}"><span class="op-title">/burgers/{id}</span>`,
 		`<span class="pp-http-method__naked delete">DEL</span>`,
 		// A closed group is its header only, as the component draws it.
 		`<div class="tag-header developer"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="tag-name"><span>dressing</span></span></div></pp-nav-tag>`,
@@ -65,7 +65,7 @@ func TestNavMarkupWritesEveryRowOfAnOpenModelGroup(t *testing.T) {
 	if got := strings.Count(html, `<li><a href="models/schemas/`); got != len(models) {
 		t.Fatalf("expected every row of the open group, got %d of %d", got, len(models))
 	}
-	if !strings.Contains(html, `<a href="models/schemas/`+active.Slug+`.html" class="active">`) {
+	if !strings.Contains(html, `<a href="models/schemas/`+active.Slug+`.html" class="active" title="`+active.Name+`">`) {
 		t.Fatalf("expected the active model marked")
 	}
 }
@@ -78,7 +78,7 @@ func TestNavMarkupAsyncAPIRows(t *testing.T) {
 		}}},
 	})
 	for _, expected := range []string{
-		`<pp-asyncapi-protocol protocol="kafka" size="nav" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="protocol nav"><span class="mark kafka" aria-hidden="true"></span><span class="label">KAFKA</span></span></pp-asyncapi-protocol>`,
+		`<pp-asyncapi-protocol protocol="kafka" size="nav" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="protocol nav"><span class="mark kafka" aria-hidden="true"></span><span class="label">Kafka</span></span></pp-asyncapi-protocol>`,
 		`<pp-asyncapi-action action="receive" size="small" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="action small receive" aria-label="Receive"><wa-icon name="arrow-left"></wa-icon><span>RCV</span></span></pp-asyncapi-action>`,
 	} {
 		if !strings.Contains(html, expected) {
@@ -131,5 +131,52 @@ func TestComponentMarkupWritesWhatTheComponentsRender(t *testing.T) {
 		if test.got != test.expected {
 			t.Fatalf("got\n%s\nwant\n%s", test.got, test.expected)
 		}
+	}
+}
+
+func TestNavMarkupWritesTheFilterBoxOnlyWhenThereAreRowsToFilter(t *testing.T) {
+	withRows := navMarkupForTest(NavMarkupParams{
+		Tags: []*ppmodel.NavTag{{Name: "burgers", Operations: []*ppmodel.NavOperation{{Method: "GET", Path: "/burgers", Slug: "list-burgers"}}}},
+	})
+	filter := strings.Index(withRows, navFilterMarkup)
+	operations := strings.Index(withRows, `<div class="nav-section nav-operations-section">`)
+	if filter < 0 || operations < 0 || filter > operations {
+		t.Fatalf("expected the filter box before the operations\n%s", withRows)
+	}
+	if empty := navMarkupForTest(NavMarkupParams{}); strings.Contains(empty, `nav-filter`) {
+		t.Fatalf("a navigation with no rows needs no filter box\n%s", empty)
+	}
+}
+
+func TestNavMarkupWritesAModelGroupAsItsTagTree(t *testing.T) {
+	model := func(name string) *ppmodel.NavModel {
+		return &ppmodel.NavModel{Name: name, Slug: name, TypeSlug: "schemas"}
+	}
+	html := navMarkupForTest(NavMarkupParams{
+		ActiveSlug: "schemas/claim",
+		ModelGroups: []*ppmodel.NavModelGroup{{
+			Name: "Schemas", TypeSlug: "schemas",
+			Models: []*ppmodel.NavModel{model("finding"), model("claim"), model("api-key")},
+			Tags: []*ppmodel.NavModelTag{
+				{Name: "Work", Slug: "work", Models: []*ppmodel.NavModel{model("finding")}, Children: []*ppmodel.NavModelTag{
+					{Name: "Accounts", Slug: "accounts", Models: []*ppmodel.NavModel{model("claim")}},
+				}},
+				{Name: "Admin", Summary: "Administration", Slug: "admin", Models: []*ppmodel.NavModel{model("api-key")}},
+			},
+		}},
+	})
+	for _, expected := range []string{
+		`<div class="group-body group-tags"><pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><div class="tag-header active"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Work</span></span></div><div class="tag-body"><ul><li><a href="models/schemas/finding.html"`,
+		`<div class="children"><pp-nav-model-tag data-pp-owner="pp-nav-model-tag" data-pp-ssr><div class="tag-header active">`,
+		`<a href="models/schemas/claim.html" class="active" title="claim">`,
+		// A tag that does not hold the page is its header only.
+		`<pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><div class="tag-header"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="tag-name"><span>Administration</span></span></div></pp-nav-model-tag>`,
+	} {
+		if !strings.Contains(html, expected) {
+			t.Fatalf("expected nav markup to contain %q\n%s", expected, html)
+		}
+	}
+	if strings.Contains(html, `api-key.html`) {
+		t.Fatalf("a closed tag must not write its rows")
 	}
 }

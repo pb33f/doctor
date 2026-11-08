@@ -22,40 +22,32 @@ h2 {
 
 .explorer-container {
     height: 600px;
-    border: 1px dashed var(--secondary-color);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color);
     overflow: hidden;
 }
 
 /* Toolbar — same styles as class-diagram */
 
+/* The toolbar has a fixed height, so the server's frame (an empty toolbar)
+   and the drawn toolbar (its buttons) take the same space. */
 .toolbar {
     display: flex;
     gap: var(--global-padding);
+    box-sizing: border-box;
+    height: calc(2 * var(--global-padding) + 32px);
     padding: var(--global-padding) 0 var(--global-padding) 0;
     align-items: center;
 }
 
-.toolbar sl-tooltip {
-    --sl-tooltip-background-color: var(--background-color);
-    --sl-tooltip-color: var(--font-color);
-    --sl-tooltip-border-radius: 0;
-    --sl-tooltip-font-family: var(--font-stack), monospace;
-    --sl-tooltip-font-size: inherit;
-    --sl-tooltip-padding: var(--global-padding);
-    --sl-tooltip-arrow-size: 6px;
+.toolbar wa-tooltip::part(body) {
+    padding: var(--global-padding);
 }
 
-.toolbar sl-tooltip::part(body) {
-    border: 1px dashed var(--secondary-color);
-    text-transform: uppercase;
-    letter-spacing: var(--label-spacing);
-}
-
-.toolbar sl-icon-button::part(base) {
+.toolbar wa-button::part(base) {
     color: var(--font-color-sub1);
 }
 
-.toolbar sl-icon-button::part(base):hover {
+.toolbar wa-button::part(base):hover {
     color: var(--primary-color);
 }
 
@@ -63,16 +55,3 @@ h2 {
     color: var(--error-color);
 }
 
-.toolbar sl-button::part(base) {
-    font-family: var(--font-stack);
-    color: var(--font-color-sub1);
-    gap: 0.35rem;
-}
-
-.toolbar sl-button::part(base):hover {
-    color: var(--primary-color);
-}
-
-.toolbar sl-button::part(label) {
-    padding: 0;
-}

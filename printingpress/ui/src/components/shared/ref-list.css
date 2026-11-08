@@ -19,9 +19,9 @@ h2 {
     font-size: var(--pp-section-heading-size, var(--h3-size));
     font-family: var(--font-stack-bold), monospace;
     font-weight: normal;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .toolbar {
@@ -42,7 +42,7 @@ h2 {
     color: var(--primary-color);
     font-family: var(--font-stack), monospace;
     font-size: 0.85rem;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 

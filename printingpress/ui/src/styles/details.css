@@ -28,7 +28,7 @@ wa-details.pp-details:not(:defined) > [slot="summary"] {
 
 wa-details.pp-details::part(base) {
     background: transparent;
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
     border-radius: 0;
 }
 
@@ -45,7 +45,7 @@ wa-details.pp-details::part(content) {
 }
 
 .pp-details-summary {
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     width: 100%;
 }

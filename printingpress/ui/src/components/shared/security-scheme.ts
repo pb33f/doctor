@@ -3,10 +3,10 @@ import {customElement, property, state} from 'lit/decorators.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 const flowDisplayNames: Record<string, string> = {
-    implicit: 'IMPLICIT',
-    authorizationCode: 'AUTHORIZATION CODE',
-    clientCredentials: 'CLIENT CREDENTIALS',
-    password: 'PASSWORD',
+    implicit: 'Implicit',
+    authorizationCode: 'Authorization code',
+    clientCredentials: 'Client credentials',
+    password: 'Password',
 };
 
 function schemeIcon(type: string, inLocation?: string, scheme?: string): string {
@@ -66,7 +66,7 @@ export class PpSecurityScheme extends LightElement {
                 <div class="prop-name-col"><span class="prop-name">type</span></div>
                 <div class="prop-type-col">
                     <wa-icon name=${iconName} class="type-icon"></wa-icon>
-                    <span class="prop-type">${type.toUpperCase()}</span>
+                    <span class="prop-type pp-caps">${type}</span>
                 </div>
             </div>
         `;
@@ -90,7 +90,7 @@ export class PpSecurityScheme extends LightElement {
         return html`
             <div class="scopes-section">
                 <div class="property scope-header">
-                    <div class="prop-name-col"><span class="scope-heading">SCOPES</span></div>
+                    <div class="prop-name-col"><span class="scope-heading">Scopes</span></div>
                     <div class="prop-type-col"></div>
                 </div>
                 ${entries.map(([name, desc]) => html`
@@ -106,7 +106,7 @@ export class PpSecurityScheme extends LightElement {
     private renderFlow(flowKey: string, flow: any) {
         if (!flow) return nothing;
 
-        const heading = flowDisplayNames[flowKey] || flowKey.toUpperCase();
+        const heading = flowDisplayNames[flowKey] || flowKey;
 
         return html`
             <div class="flow-section">

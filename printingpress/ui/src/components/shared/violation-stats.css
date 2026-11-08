@@ -38,7 +38,7 @@
 
 .stat span.violation {
     color: var(--font-color-sub1);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 
@@ -63,6 +63,7 @@ wa-icon {
 
 /* A native button, drawn on the first paint, at the size the Shoelace button had. */
 .details-button {
+    text-transform: var(--pp-text-case);
     align-self: center;
     display: inline-flex;
     align-items: center;

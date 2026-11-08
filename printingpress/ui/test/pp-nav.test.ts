@@ -40,6 +40,63 @@ describe('pp-nav', () => {
     expect(tag.querySelector('a.active .op-title')?.textContent).toBe('Create a new burger');
   });
 
+  it('filters every operation and model into one flat list, and clears on Escape', async () => {
+    document.body.innerHTML = '<pp-nav id="pp-nav" data-active="list-pets"></pp-nav>';
+    const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    el.setAttribute('data-nav', JSON.stringify([
+      {name: 'Pets', summary: 'Pets', children: null, isNavOnly: false, operations: [
+        {method: 'GET', path: '/pets', operationId: 'listPets', summary: 'List pets', slug: 'list-pets', deprecated: false},
+        {method: 'POST', path: '/pets', operationId: 'createPet', summary: 'Create a pet', slug: 'create-pet', deprecated: false},
+      ]},
+      {name: 'Stores', summary: 'Stores', isNavOnly: false, operations: null, children: [
+        {name: 'Orders', summary: 'Orders', children: null, isNavOnly: false, operations: [
+          {method: 'DELETE', path: '/stores/{id}/orders', operationId: 'cancelOrders', summary: 'Cancel every order', slug: 'cancel-orders', deprecated: false},
+        ]},
+      ]},
+    ]));
+    el.setAttribute('data-models', JSON.stringify([{name: 'Schemas', typeSlug: 'schemas', models: [{name: 'Pet', slug: 'pet', typeSlug: 'schemas'}, {name: 'Order', slug: 'order', typeSlug: 'schemas'}]}]));
+    await el.updateComplete;
+    const input = el.querySelector('.nav-filter-input') as HTMLInputElement;
+    expect(input).not.toBeNull();
+
+    const type = async (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    };
+    await type('pets get');
+    expect(el.querySelector('pp-nav-tag')).toBeNull();
+    expect([...el.querySelectorAll('.nav-filter-list .op-title')].map((n) => n.textContent)).toEqual(['List pets']);
+    expect(el.querySelector('.nav-filter-list a')?.getAttribute('title')).toBe('List pets\nGET /pets');
+    expect(el.querySelector('.nav-filter-list a')?.classList.contains('active')).toBe(true);
+
+    await type('ORDER');
+    expect([...el.querySelectorAll('.nav-filter-list .op-title')].map((n) => n.textContent)).toEqual(['Cancel every order']);
+    expect([...el.querySelectorAll('.nav-filter-list .model-name')].map((n) => n.textContent)).toEqual(['Order']);
+
+    await type('nothing-here');
+    expect(el.querySelector('.nav-filter-empty')?.textContent).toContain('nothing-here');
+
+    input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    await el.updateComplete;
+    expect(input.value).toBe('');
+    expect(el.querySelectorAll('pp-nav-tag').length).toBeGreaterThan(0);
+  });
+
+  it('keeps a held nav exactly as the server wrote it, even when nav data arrives', async () => {
+    document.body.innerHTML = '<pp-nav id="pp-nav" data-pp-preview-hold="true" data-pp-owner="page" data-pp-ssr>' +
+      '<pp-slot name="default" data-pp-owner="page"><div class="pp-nav-preview"><a class="nav-home" href="index.html">Home</a></div></pp-slot></pp-nav>';
+    const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    const slot = el.querySelector(':scope > pp-slot');
+    await el.updateComplete;
+    el.setAttribute('data-nav', JSON.stringify([{name: 'Pets', slug: 'pets', operations: []}]));
+    await el.updateComplete;
+
+    expect(el.querySelector(':scope > pp-slot')).toBe(slot);
+    expect(el.children).toHaveLength(1);
+    expect(el.querySelector('a.nav-home')?.textContent).toBe('Home');
+  });
+
   it('should render with nav data', async () => {
     const navData = [
       {
@@ -361,7 +418,7 @@ describe('pp-nav', () => {
     }));
     await el.updateComplete;
 
-    const checkboxes = Array.from(el.querySelectorAll('sl-checkbox') || []);
+    const checkboxes = Array.from(el.querySelectorAll('wa-checkbox') || []);
     const aiDocs = checkboxes.find((checkbox) => checkbox.textContent?.trim() === 'AI docs?') as
       | (HTMLElement & {checked: boolean})
       | undefined;
@@ -370,7 +427,7 @@ describe('pp-nav', () => {
       return;
     }
     aiDocs.checked = true;
-    aiDocs.dispatchEvent(new Event('sl-change'));
+    aiDocs.dispatchEvent(new Event('change'));
     await el.updateComplete;
 
     const postMessage = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
@@ -519,13 +576,13 @@ describe('pp-nav', () => {
     const title = el.querySelector('.host-archive-controls-title');
     expect(title?.textContent?.trim()).toBe('export documentation');
 
-    const tooltips = Array.from(el.querySelectorAll('sl-tooltip.archive-option-tooltip') || []);
-    expect(tooltips.map((tooltip) => tooltip.getAttribute('content'))).toEqual([
-      'INCLUDE QUALITY DIAGNOSTICS IN GENERATED DOCS',
+    const tooltips = Array.from(el.querySelectorAll('wa-tooltip.archive-option-tooltip') || []);
+    expect(tooltips.map((tooltip) => tooltip.textContent?.trim())).toEqual([
+      'Include quality diagnostics in generated docs',
       'INCLUDE llms.txt & AGENTIC READY VERSION OF DOCUMENTATION',
     ]);
 
-    const labels = Array.from(el.querySelectorAll('sl-checkbox') || [])
+    const labels = Array.from(el.querySelectorAll('wa-checkbox') || [])
       .map((checkbox) => checkbox.textContent?.trim());
     expect(labels).toEqual(['diagnostics?', 'AI docs?']);
   });
@@ -644,7 +701,7 @@ describe('pp-nav', () => {
     expect(el.querySelectorAll('.contract-local-navigation')).toHaveLength(1);
     const local = el.querySelector('.contract-link[aria-current="page"]')?.closest('li')?.querySelector('.contract-local-navigation');
     expect(local?.querySelector('.nav-home')?.textContent).toContain('API OVERVIEW');
-    expect(local?.textContent).toContain('DIAGNOSTICS');
+    expect(local?.textContent).toContain('Diagnostics');
     expect(local?.textContent).toContain('Guides');
     expect(local?.textContent).toContain('Operations');
     expect(local?.textContent).toContain('Models');
@@ -654,7 +711,7 @@ describe('pp-nav', () => {
     const links = Array.from(el.querySelectorAll('.contract-link') ?? []);
     expect(links[0]?.getAttribute('href')).toBe('http://localhost:3000/index.html');
     expect(links[1]?.getAttribute('href')).toBe('http://localhost:3000/v3/specs/admin-http/index.html');
-    const versionItems = Array.from(el.querySelectorAll('.contract-version-menu sl-menu-item') ?? []);
+    const versionItems = Array.from(el.querySelectorAll('.contract-version-dropdown wa-dropdown-item') ?? []);
     expect(versionItems.map((item) => item.getAttribute('value'))).toEqual([
       'http://localhost:3000/v2/specs/users-http/index.html',
       'http://localhost:3000/index.html',
@@ -759,7 +816,7 @@ describe('pp-nav', () => {
 
     const active = el.querySelector('.contract-link[aria-current="page"]') as HTMLAnchorElement | null;
     const trigger = el.querySelector('.contract-version-trigger') as HTMLElement | null;
-    expect(active?.querySelector('button, sl-button')).toBeNull();
+    expect(active?.querySelector('button, wa-button')).toBeNull();
     expect(active?.getAttribute('aria-current')).toBe('page');
     expect(trigger?.getAttribute('aria-label')).toBe('Select version for Users HTTP, current version v1');
     active?.focus();
@@ -770,15 +827,15 @@ describe('pp-nav', () => {
     expect(list?.getAttribute('aria-labelledby')).toBeTruthy();
   });
 
-  it('navigates to the exact selected contract version through Shoelace sl-select', async () => {
+  it('navigates to the exact selected contract version through wa-select', async () => {
     document.body.dataset.ppContracts = JSON.stringify(contractGroups);
     const el = document.createElement('pp-nav');
     el.setAttribute('data-nav', '[]');
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const menu = el.querySelector('.contract-version-menu');
-    const olderVersion = menu?.querySelector('sl-menu-item') as (HTMLElement & {value: string}) | null;
+    const menu = el.querySelector('.contract-version-dropdown');
+    const olderVersion = menu?.querySelector('wa-dropdown-item') as (HTMLElement & {value: string}) | null;
     const expectedTarget = 'http://localhost:3000/v2/specs/users-http/index.html';
     expect(menu).toBeTruthy();
     expect(olderVersion).toBeTruthy();
@@ -786,7 +843,7 @@ describe('pp-nav', () => {
     const navigationWindow = {location: {href: window.location.href}};
     try {
       vi.stubGlobal('window', navigationWindow);
-      menu!.dispatchEvent(new CustomEvent('sl-select', {
+      menu!.dispatchEvent(new CustomEvent('wa-select', {
         detail: {item: olderVersion},
         bubbles: true,
         composed: true,
@@ -816,6 +873,7 @@ describe('pp-nav', () => {
     expect(children[0]?.classList.contains('nav-home')).toBe(true);
     expect(children.slice(1).map((child) => child.className).filter(Boolean)).toEqual([
       'nav-section nav-pages-section',
+      'nav-filter',
       'nav-section nav-operations-section',
       'nav-section nav-models-section',
     ]);
@@ -854,7 +912,7 @@ describe('pp-nav', () => {
     await el.updateComplete;
 
     const trigger = el.querySelector('.contract-version-trigger');
-    const items = Array.from(el.querySelectorAll('.contract-version-menu sl-menu-item') ?? []);
+    const items = Array.from(el.querySelectorAll('.contract-version-dropdown wa-dropdown-item') ?? []);
     expect(trigger?.textContent?.trim()).toBe('v2');
     expect(items.map((item) => item.textContent?.trim())).toEqual(['v3', 'v2', 'v1']);
     expect(items.filter((item) => item.getAttribute('aria-current') === 'page')).toHaveLength(1);

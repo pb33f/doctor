@@ -76,15 +76,15 @@ func TestDocsSectionLandingPageListsItsPages(t *testing.T) {
 func TestDocsBreadcrumbsAndNeighboursFollowTheTree(t *testing.T) {
 	_, outputDir := buildDocsSiteFixture(t, writeDocsTreeFixture(t), nil)
 	configure := readOutput(t, outputDir, "getting-started/configure.html")
-	assert.Contains(t, configure, ">DOCUMENTATION<")
-	assert.Contains(t, configure, ">GUIDES<", "the tab is in the trail")
-	assert.Contains(t, configure, ">GETTING STARTED<", "the section is in the trail")
+	assert.Contains(t, configure, "pp-caps\" href=\"../index.html\">Documentation<")
+	assert.Contains(t, configure, ">Guides<", "the tab is in the trail")
+	assert.Contains(t, configure, ">Getting Started<", "the section is in the trail")
 	assert.Contains(t, configure, `rel="prev"`)
 	assert.Contains(t, configure, `href="install.html" class="pp-guide-card" rel="prev"`, "previous is the page before it in reading order")
 	assert.Contains(t, configure, `href="advanced/tuning.html" class="pp-guide-card" rel="next"`)
 
 	tuning := readOutput(t, outputDir, "getting-started/advanced/tuning.html")
-	assert.Contains(t, tuning, ">ADVANCED<")
+	assert.Contains(t, tuning, ">Advanced<")
 	assert.Contains(t, tuning, `href="../../tutorials/index.html" class="pp-guide-card" rel="next"`, "reading order runs on into the next section")
 
 	nav := readOutput(t, outputDir, "getting-started/install.html")
@@ -137,8 +137,8 @@ func TestDocsNavFileReplacesTheFolderNav(t *testing.T) {
 	assert.Equal(t, "https://status.example.com", apis[1].Href)
 
 	welcome := readOutput(t, outputDir, "welcome.html")
-	assert.Contains(t, welcome, ">LEARN<", "breadcrumbs follow nav.yaml")
-	assert.Contains(t, welcome, ">START<")
+	assert.Contains(t, welcome, ">Learn<", "breadcrumbs follow nav.yaml")
+	assert.Contains(t, welcome, ">Start<")
 	assert.Contains(t, welcome, `href="https://status.example.com"`, "links leave the site as written")
 }
 

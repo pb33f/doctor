@@ -47,6 +47,26 @@
 }
 
 /*
+ * Drawers, dialogs, menus and focus rings in the pb33f look: the backdrop,
+ * shadow, focus ring and corners its Shoelace theme gave them, dark and light.
+ */
+:root {
+  --wa-color-overlay-modal: hsl(0 0% 0% / 43%);
+  --wa-shadow-l: 0 4px 16px rgb(0 0 0 / 24%);
+  --wa-shadow-m: 0 2px 8px rgb(0 0 0 / 24%);
+  --wa-color-focus: var(--primary-color);
+  --wa-focus-ring-width: 3px;
+  --wa-focus-ring-offset: 1px;
+  --wa-form-control-border-radius: 0.25rem;
+}
+
+:root[theme="light"] {
+  --wa-color-overlay-modal: hsl(240 3.8% 46.1% / 33%);
+  --wa-shadow-l: 0 4px 16px hsl(240 3.8% 46.1% / 12%);
+  --wa-shadow-m: 0 2px 8px hsl(240 3.8% 46.1% / 12%);
+}
+
+/*
  * Web Awesome's icon sets --primary-color and --secondary-color on itself for
  * duotone icons. Those are pb33f palette names, so they are passed through.
  */
@@ -125,4 +145,42 @@ pp-attention-box wa-callout.error {
     border-color: var(--warn-300);
     box-shadow: 0 0 8px var(--warn-200);
   }
+}
+
+/*
+ * Diagrams in the pb33f look: neon lines on the page background, square
+ * corners, the terminal font. Light mode keeps its soft grey panels.
+ */
+:root {
+  --pp-diagram-node-fill-2: var(--background-color);
+  --pp-diagram-node-fill-3: var(--background-color);
+  --pp-diagram-note-border: var(--terminal-yellow);
+  --pp-diagram-series-1: var(--primary-color);
+  --pp-diagram-series-2: var(--secondary-color);
+  --pp-diagram-series-3: var(--terminal-text);
+  --pp-diagram-series-4: var(--terminal-yellow);
+  --pp-diagram-series-5: var(--tertiary-color);
+}
+
+:root[theme="light"] {
+  --pp-diagram-node-fill-2: #f8fafc;
+  --pp-diagram-node-fill-3: #e2e8f0;
+  --pp-diagram-node-border-3: var(--tertiary-color);
+  --pp-diagram-note-border: var(--warn-300);
+  --pp-diagram-series-3: var(--tertiary-color);
+  --pp-diagram-series-4: var(--warn-300);
+}
+
+/*
+ * The dependency explorer in the pb33f look. Most of it follows the
+ * --pp-color-* tokens above; these are the pb33f shades it used that have no
+ * --pp-color-* name.
+ */
+:root {
+  --pp-graph-node-active-color: var(--warn-400);
+  --pp-graph-node-active-glow: var(--warn-400-glow);
+  --pp-graph-node-row-rule: 1px dotted var(--secondary-color-dimmer);
+  --pp-graph-code-background: var(--secondary-color-very-lowalpha);
+  --pp-graph-poly-edge-color: var(--terminal-yellow);
+  --pp-graph-status-client: var(--warn-300);
 }

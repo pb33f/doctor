@@ -5,14 +5,14 @@
 	{{if eq .Kind "message"}}
 		{{if .Content}}
 			<div class="pp-request-body" id="section-message-content" data-nav-label="Content">
-				<h3>CONTENT</h3>
+				<h3 class="pp-caps">Content</h3>
 				{{raw .ContentHTML}}
 			</div>
 		{{end}}
 	{{else if eq .Kind "reply"}}
 		{{if or .Address .Channel .Messages}}
 			<div class="pp-asyncapi-operation pp-asyncapi-reply-model" id="section-reply" data-nav-label="Reply">
-				<h3>REPLY</h3>
+				<h3 class="pp-caps">Reply</h3>
 				{{with .Address}}
 					<div class="pp-asyncapi-meta-row">
 						<span class="pp-asyncapi-meta-label">Address</span><div class="pp-asyncapi-meta-value">{{operationPath . false}}</div>
@@ -44,7 +44,7 @@
 	{{else if eq .Kind "replyAddress"}}
 		{{with .Address}}
 			<div class="pp-asyncapi-operation pp-asyncapi-reply-address-model" id="section-reply-address" data-nav-label="Reply Address">
-				<h3>REPLY ADDRESS</h3>
+				<h3 class="pp-caps">Reply address</h3>
 				<div class="pp-asyncapi-meta-row">
 					<span class="pp-asyncapi-meta-label">Address</span><div class="pp-asyncapi-meta-value"><span class="pp-asyncapi-address-value">{{.}}</span></div>
 				</div>
@@ -53,7 +53,7 @@
 	{{else if eq .Kind "correlationId"}}
 		{{with .Address}}
 			<div class="pp-asyncapi-operation pp-asyncapi-correlation-id-model" id="section-correlation-id" data-nav-label="Correlation ID">
-				<h3>CORRELATION ID</h3>
+				<h3 class="pp-caps">Correlation ID</h3>
 				<div class="pp-asyncapi-meta-row">
 					<span class="pp-asyncapi-meta-label">Location</span><div class="pp-asyncapi-meta-value"><span class="pp-asyncapi-address-value">{{.}}</span></div>
 				</div>
@@ -88,7 +88,7 @@
 		{{end}}
 		{{if .Messages}}
 			<div class="pp-operations-overview">
-				<h3>MESSAGES</h3>
+				<h3 class="pp-caps">Messages</h3>
 				<ul class="pp-operation-list">
 					{{range .Messages}}
 						<li>
@@ -101,7 +101,7 @@
 		{{end}}
 		{{if .Schemas}}
 			<div class="pp-operations-overview">
-				<h3>SCHEMAS</h3>
+				<h3 class="pp-caps">Schemas</h3>
 				<ul class="pp-operation-list">
 					{{range .Schemas}}
 						<li>

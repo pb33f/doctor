@@ -1,0 +1,15 @@
+{{/* The rail: the brand row, the tabs as rows, the open tab's sections as
+     groups, nested pages as threads, the API navigation on API pages, and
+     the links out in the foot. */}}
+<aside class="corporate-rail" aria-label="Navigation">
+<div class="corporate-brand-row">{{template "partials/corporate-brand.html" .}}</div>
+<nav class="corporate-nav">
+{{with .Site.Nav}}{{range .Tabs}}{{$tab := .}}{{if .Href}}<a class="corporate-row{{if .Active}} is-on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{template "partials/corporate-icon.html" (or (and .IsHome "home") "book")}}<span class="corporate-row-label">{{if .IsHome}}Home{{else}}{{.Title}}{{end}}</span></a>{{end}}
+{{if and .Active .Sections}}{{range .Sections}}<div class="corporate-group">
+{{if ne .Title $tab.Title}}<div class="corporate-group-label">{{if .Href}}<a href="{{.Href}}">{{.Title}}</a>{{else}}<span>{{.Title}}</span>{{end}}</div>{{end}}
+<div class="corporate-group-items">{{range .Items}}{{template "partials/corporate-nav-item.html" .}}{{end}}</div>
+</div>{{end}}{{end}}{{end}}{{end}}
+{{if .IsAPI}}<div class="corporate-api-nav">{{.Engine.Nav}}</div>{{end}}
+</nav>
+{{template "partials/corporate-rail-foot.html" .}}
+</aside>

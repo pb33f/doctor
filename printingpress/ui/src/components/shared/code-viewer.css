@@ -17,8 +17,8 @@ pre {
     padding: var(--global-padding-double) var(--global-padding-double) var(--global-padding-double) 20px;
     overflow-x: auto;
     border-left: 5px solid var(--code-accent-color, var(--secondary-color));
-    border-top: 1px dashed var(--code-border-color, var(--secondary-color-dimmer));
-    border-bottom: 1px dashed var(--code-border-color, var(--secondary-color-dimmer));
+    border-top: 1px var(--pp-rule-dashed) var(--code-border-color, var(--secondary-color-dimmer));
+    border-bottom: 1px var(--pp-rule-dashed) var(--code-border-color, var(--secondary-color-dimmer));
     background-color: var(--background-color);
     background-image: linear-gradient(to right, var(--chroma-gradient-start), var(--background-color));
     color: var(--font-color);
@@ -283,4 +283,9 @@ pre.language-mermaid .token.text,
 .location.empty {
     color: transparent;
     user-select: none;
+}
+
+/* In a schema split the code box fills the height its pane gives it. */
+.schema-example-pane :scope pre {
+    flex: 1 0 auto;
 }

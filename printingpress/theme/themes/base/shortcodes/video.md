@@ -1,0 +1,1 @@
+[Video{{with .Get "title"}}: {{.}}{{end}}{{with .Get "seconds"}} ({{.}} seconds){{end}}]({{if .Has "youtube"}}https://www.youtube.com/watch?v={{.Get "youtube"}}{{else if .Has "vimeo"}}https://vimeo.com/{{.Get "vimeo"}}{{else}}{{or (.Get "src") (.Get "video")}}{{end}})

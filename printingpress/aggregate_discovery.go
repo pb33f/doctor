@@ -185,8 +185,10 @@ func (ap *AggregatePrintingPress) buildPlan(intent aggregatePlanIntent) (*aggreg
 	ap.finalizeCatalog(plan.catalog)
 	ap.applyAggregateNavigationFingerprints(plan.catalog, discovered)
 	plan.catalog.Warnings = append(plan.catalog.Warnings, discoveryWarnings...)
-	plan.catalog.ContentPages, plan.catalog.HomePage = ap.collectCatalogContentPages()
+	plan.catalog.ContentPages, plan.catalog.HomePage = ap.collectCatalogContentPages(plan.catalog)
 	ap.applySite(plan.catalog)
+	// The docs navigation exists now, and API pages carry it.
+	ap.applyAggregateNavigationFingerprints(plan.catalog, discovered)
 	for _, spec := range discovered {
 		if !spec.RenderSkipped && aggregateSpecSelectedOutputDirty(spec, intent.selection, ap.config.BuildMode) {
 			plan.changed = append(plan.changed, spec)
@@ -735,6 +737,7 @@ func (ap *AggregatePrintingPress) applyAggregateNavigationFingerprints(catalog *
 	if catalog == nil {
 		return
 	}
+	docsFingerprint := docsChromeFingerprint(catalog)
 	entriesByPath := make(map[string]*ppmodel.CatalogSpecEntry, len(discovered))
 	servicesByEntryPath := make(map[string]*ppmodel.CatalogService, len(discovered))
 	targetIdentityByHref := make(map[string]string, len(discovered))
@@ -844,6 +847,7 @@ func (ap *AggregatePrintingPress) applyAggregateNavigationFingerprints(catalog *
 		navigationFingerprint := strings.Join([]string{
 			fingerprintByService[service.Key],
 			aggregateExternalMessageHrefFingerprint(spec.externalMessageHrefs),
+			docsFingerprint,
 		}, "\x00")
 		spec.ConfigHash = aggregateEntryNavigationConfigHash(spec.EntryConfigHash, navigationFingerprint)
 		spec.HTMLCompletionHash = aggregateOutputCompletionHash(spec, "html")
@@ -1588,9 +1592,9 @@ var siteContractRoleOrder = []ppmodel.ContractRoleValue{
 
 func siteOverviewLabel(kind ppmodel.SpecKindValue) string {
 	if kind.IsAsyncAPI() {
-		return "EVENT OVERVIEW"
+		return "Event overview"
 	}
-	return "API OVERVIEW"
+	return "API overview"
 }
 
 type catalogNavigationView struct {

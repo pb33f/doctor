@@ -110,6 +110,10 @@ type PrintingPressConfig struct {
 	Theme string
 	// SiteLayouts is the site's own layouts folder, which wins over the theme.
 	SiteLayouts string
+	// AppURL is the address of the product the docs describe. Shortcodes link
+	// into it with AppLink (a Try it card's "open" action, for example).
+	// Empty leaves those actions without a link.
+	AppURL string
 
 	// mockSeed fixes the mock generators' random source. Package tests set it
 	// so golden output is byte-stable between builds; zero keeps random mocks.
@@ -434,6 +438,7 @@ func (pp *PrintingPress) prepareEngineConfig(job *activityJob) (*pressEngineConf
 		mockSeed:                           pp.config.mockSeed,
 		Theme:                              pp.config.Theme,
 		SiteLayouts:                        pp.config.SiteLayouts,
+		AppURL:                             pp.config.AppURL,
 		SyntheticTagFallback: &SyntheticTagFallbackConfig{
 			Enabled:         true,
 			MaxDistinctTags: 2,

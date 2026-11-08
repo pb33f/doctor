@@ -202,7 +202,7 @@ func TestLayoutPageDeveloperModeNavIncludesDiagnostics(t *testing.T) {
 	if !strings.Contains(html, `data-pp-developer-mode="true"`) {
 		t.Fatalf("expected developer mode body attribute in rendered layout")
 	}
-	if !strings.Contains(html, `<a class="nav-home diagnostics" href="diagnostics.html"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>DIAGNOSTICS</a>`) {
+	if !strings.Contains(html, `<a class="nav-home diagnostics" href="diagnostics.html"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>Diagnostics</a>`) {
 		t.Fatalf("expected the diagnostics link in the server-written nav")
 	}
 }
@@ -291,8 +291,8 @@ func TestLayoutPageArchiveExportURLAttribute(t *testing.T) {
 	for _, expected := range []string{
 		`<div class="host-archive-controls" aria-label="Documentation archive export">`,
 		`export documentation`,
-		`<sl-checkbox>diagnostics?</sl-checkbox>`,
-		`<sl-checkbox>AI docs?</sl-checkbox>`,
+		`<wa-checkbox id="pp-nav-archive-diagnostics" class="archive-option">diagnostics?</wa-checkbox>`,
+		`<wa-checkbox id="pp-nav-archive-ai-docs" class="archive-option">AI docs?</wa-checkbox>`,
 		`class="archive-download-button"`,
 	} {
 		if !strings.Contains(html, expected) {

@@ -1,7 +1,6 @@
 import {html, nothing} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
+import {elementID, iconButton} from '../../utils/icon-button.js';
 import './code-viewer.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
@@ -15,6 +14,7 @@ export class PpInlineCode extends LightElement {
   @property() location = '';
   @property({attribute: 'no-line-numbers', type: Boolean}) noLineNumbers = false;
   @state() private mode: 'json' | 'yaml' = 'yaml';
+  private readonly ids = elementID('pp-inline-code');
 
   connectedCallback() {
     super.connectedCallback();
@@ -48,13 +48,8 @@ export class PpInlineCode extends LightElement {
       </div>
       ` : nothing}
       <div class="code-container">
-        <sl-tooltip class="floating-copy" content="copy code to clipboard">
-          <sl-icon-button
-            name="copy"
-            label="Copy code to clipboard"
-            @click=${() => navigator.clipboard.writeText(code)}>
-          </sl-icon-button>
-        </sl-tooltip>
+        ${iconButton({id: `${this.ids}-copy`, icon: 'copy', label: 'Copy code to clipboard', tip: 'Copy code to clipboard',
+          className: 'floating-copy', onClick: () => void navigator.clipboard.writeText(code)})}
         <pp-code-viewer
           code=${code}
           language=${lang}

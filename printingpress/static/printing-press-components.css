@@ -36,6 +36,13 @@
   --pp-padding: 0.5rem;
   --pp-op-path-decoration: none;
 
+  /* Text case and rule style. Labels and headings take --pp-text-case; rules
+     take --pp-rule-dashed and --pp-rule-dotted. A terminal theme keeps them
+     uppercase, dashed and dotted; a product theme sets none and solid. */
+  --pp-text-case: uppercase;
+  --pp-rule-dashed: dashed;
+  --pp-rule-dotted: dotted;
+
   --pp-font-size-2xs: 0.6rem;
   --pp-font-size-xs: 0.7rem;
   --pp-font-size-sm: 0.8rem;
@@ -71,12 +78,13 @@
  * pp-base, so page, theme and component rules win over them.
  */
 @layer pp-base {
-  /* Icons draw in a 1em square: the Bootstrap icons the components name are square.
+  /* Icons draw in a 1em square that never shrinks in a flex row: the Bootstrap icons the components name are square.
      Callout and model icons keep the wider Web Awesome canvas, which their layouts expect. */
   wa-icon:not([slot="icon"], .pp-model-icon__icon) {
     display: inline-block;
     width: 1em;
     height: 1em;
+    flex-shrink: 0;
     min-width: 0;
     min-height: 0;
     vertical-align: baseline;
@@ -109,6 +117,11 @@
 
   /* A tooltip shows nothing until the script defines it. */
   wa-tooltip:not(:defined) {
+    display: none;
+  }
+
+  /* A dropdown shows only its trigger until the script defines it, so its items never flash on the page. */
+  wa-dropdown:not(:defined) > :not([slot="trigger"]) {
     display: none;
   }
 
@@ -237,7 +250,7 @@ pp-http-method .pp-http-method__tag.micro {
 pp-http-method .pp-http-method__naked {
   font-family: var(--pp-font-mono-bold);
   font-size: var(--pp-font-size-xs);
-  text-transform: uppercase;
+  text-transform: var(--pp-text-case);
   letter-spacing: 0.03em;
   white-space: nowrap;
   color: var(--pp-http-other);
@@ -325,7 +338,7 @@ pp-attention-box .pp-attention-box__frame.error { border-left-color: var(--pp-co
 
 pp-attention-box wa-callout {
   padding: 0;
-  border: 1px dashed var(--pp-color-border);
+  border: 1px var(--pp-rule-dashed) var(--pp-color-border);
   border-radius: 0;
   background-color: var(--pp-color-surface);
   color: var(--pp-color-text);
@@ -364,7 +377,7 @@ pp-attention-box wa-callout > strong {
   font-family: var(--pp-font-mono-bold);
   font-size: var(--pp-font-size-lg);
   font-weight: normal;
-  text-transform: uppercase;
+  text-transform: var(--pp-text-case);
   letter-spacing: 0.05em;
 }
 
@@ -377,7 +390,7 @@ pp-terminal-example {
   margin: 0;
   padding: 1rem 0;
   overflow-x: auto;
-  border: 1px dashed var(--pp-color-border);
+  border: 1px var(--pp-rule-dashed) var(--pp-color-border);
   background-color: var(--pp-color-surface);
   color: var(--pp-color-ok);
   text-shadow: 0 0 var(--pp-glow) var(--pp-color-ok);
@@ -411,7 +424,7 @@ pp-terminal-example .pp-terminal-example__copy {
   color: var(--pp-color-primary);
   font-family: var(--pp-font-mono);
   font-size: 0.8rem;
-  text-transform: uppercase;
+  text-transform: var(--pp-text-case);
   cursor: pointer;
 }
 
@@ -451,7 +464,7 @@ pp-paginator .location,
 pp-paginator .result-range {
   color: var(--pp-color-text-sub1);
   font-size: var(--pp-font-size-sm);
-  text-transform: uppercase;
+  text-transform: var(--pp-text-case);
   letter-spacing: 0.05em;
 }
 
@@ -471,4 +484,638 @@ pp-paginated-list {
 
 pp-paginated-list .pp-paginated-list__values {
   overflow-y: auto;
+}
+
+/* Narrow screens: long paths wrap, and page titles take less room. */
+@media (max-width: 800px) {
+  pp-render-operation-path .pp-render-operation-path__nowrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  pp-icon-title h1 {
+    font-size: 1.6rem;
+    line-height: 1.25;
+  }
+}
+
+/*
+ * Diagrams. Every colour, font and corner radius a diagram uses is one of
+ * these tokens: Mermaid draws with them, and so do the graph components. The
+ * defaults come from the --pp-color-* tokens; a theme sets any of them.
+ */
+:root {
+  --pp-diagram-font: var(--pp-font-mono);
+  --pp-diagram-font-size: 14px;
+  --pp-diagram-background: var(--pp-color-background);
+  --pp-diagram-node-fill: var(--pp-color-background);
+  --pp-diagram-node-fill-2: var(--pp-color-surface);
+  --pp-diagram-node-fill-3: var(--pp-color-surface);
+  --pp-diagram-node-border: var(--pp-color-secondary);
+  --pp-diagram-node-border-2: var(--pp-color-primary);
+  --pp-diagram-node-border-3: var(--pp-color-ok);
+  --pp-diagram-line: var(--pp-color-secondary);
+  --pp-diagram-text: var(--pp-color-primary);
+  --pp-diagram-text-2: var(--pp-color-tertiary);
+  --pp-diagram-class-text: var(--pp-color-text);
+  --pp-diagram-title: var(--pp-color-primary);
+  --pp-diagram-member: var(--pp-color-tertiary);
+  --pp-diagram-annotation: var(--pp-color-ok);
+  --pp-diagram-method: var(--pp-color-ok);
+  --pp-diagram-note-border: var(--pp-color-warn);
+  --pp-diagram-radius: 0px;
+  --pp-diagram-series-1: var(--pp-color-primary);
+  --pp-diagram-series-2: var(--pp-color-secondary);
+  --pp-diagram-series-3: var(--pp-color-ok);
+  --pp-diagram-series-4: var(--pp-color-warn);
+  --pp-diagram-series-5: var(--pp-color-tertiary);
+}
+
+pp-mermaid-renderer {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  font-family: var(--pp-diagram-font);
+}
+
+.pp-mermaid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--pp-diagram-background);
+  color: var(--pp-color-text);
+}
+
+.pp-mermaid__canvas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pp-diagram-background);
+  cursor: grab;
+  user-select: none;
+}
+
+.pp-mermaid__canvas:active {
+  cursor: grabbing;
+}
+
+.pp-mermaid__canvas svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pp-mermaid__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pp-space);
+  padding: calc(var(--pp-space) * 1.5);
+  color: var(--pp-color-secondary);
+}
+
+.pp-mermaid__loading wa-spinner {
+  font-size: 2rem;
+  --track-width: 3px;
+  --indicator-color: var(--pp-color-primary);
+}
+
+.pp-mermaid__error {
+  display: flex;
+  align-items: center;
+  gap: var(--pp-padding);
+  padding: var(--pp-space);
+  border: 1px solid var(--pp-color-error);
+  background: var(--pp-color-error-soft);
+  color: var(--pp-color-error);
+}
+
+/*
+ * The dependency explorer (pp-explorer). Every colour, border, radius, font,
+ * shadow and animation it draws is one of these tokens, so a theme can give
+ * it its own look: a canvas pattern, card shapes, quiet edges. The defaults
+ * come from the --pp-color-* tokens and draw the pb33f explorer.
+ *
+ * Two tokens are read by the script when the graph is drawn, not by CSS:
+ * --pp-graph-canvas-pattern (none or dots) and --pp-graph-edge-curve
+ * (bundle, rounded or straight).
+ */
+:root {
+  /* The canvas behind the graph. With the dots pattern, it draws a dot grid. */
+  --pp-graph-canvas-background: transparent;
+  --pp-graph-canvas-pattern: none;
+  --pp-graph-canvas-dot-color: var(--pp-color-border);
+  --pp-graph-canvas-dot-size: 1px;
+  --pp-graph-canvas-dot-gap: 16px;
+
+  /* Type. */
+  --pp-graph-font: var(--pp-font-mono);
+  --pp-graph-font-size: 0.9rem;
+  --pp-graph-title-font: var(--pp-font-mono-bold);
+  --pp-graph-title-weight: normal;
+  --pp-graph-code-font: var(--pp-font-mono);
+  --pp-graph-badge-font: var(--pp-font-mono-bold);
+  --pp-graph-text-case: none;
+
+  /* Node cards. */
+  --pp-graph-node-fill: var(--pp-color-background);
+  --pp-graph-node-border-color: var(--pp-color-primary);
+  --pp-graph-node-border-width: 1px;
+  --pp-graph-node-border-style: solid;
+  --pp-graph-node-radius: 0px;
+  --pp-graph-node-shadow: none;
+  /* Hover colours the top and bottom of a card; the sides take their own token. */
+  --pp-graph-node-hover-color: var(--pp-color-secondary);
+  --pp-graph-node-hover-side-color: var(--pp-graph-node-border-color);
+  --pp-graph-node-header-fill: transparent;
+  --pp-graph-node-header-rule: var(--pp-graph-node-border-width) solid var(--pp-graph-node-border-color);
+  --pp-graph-node-row-rule: 1px var(--pp-rule-dotted) var(--pp-color-secondary-soft);
+  --pp-graph-node-text: var(--pp-color-text);
+  --pp-graph-node-text-secondary: var(--pp-color-text-sub1);
+  --pp-graph-node-text-muted: var(--pp-color-text-sub2);
+  --pp-graph-icon-color: var(--pp-color-secondary);
+  --pp-graph-row-icon-color: var(--pp-color-primary);
+  --pp-graph-chevron-color: var(--pp-color-secondary);
+  --pp-graph-control-color: var(--pp-color-text-sub1);
+  --pp-graph-dependent-opacity: 0.4;
+  --pp-graph-embedded-rule: 1px var(--pp-rule-dashed) var(--pp-color-secondary);
+
+  /* The active (selected) node. */
+  --pp-graph-node-active-color: var(--pp-color-warn);
+  --pp-graph-node-active-rule-width: 8px;
+  --pp-graph-node-active-glow: var(--pp-color-warn-soft);
+  --pp-graph-node-active-animation: pp-graph-pulse 1.7s infinite;
+  --pp-graph-node-active-shadow: var(--pp-graph-node-shadow);
+  --pp-graph-pov-icon-color: var(--pp-color-primary);
+  --pp-graph-pov-icon-hover-color: var(--pp-color-secondary);
+
+  /* Code values and count badges inside a card. */
+  --pp-graph-code-color: var(--pp-color-secondary);
+  --pp-graph-code-background: color-mix(in srgb, var(--pp-color-secondary) 6%, transparent);
+  --pp-graph-code-border: 1px solid var(--pp-color-secondary-soft);
+  --pp-graph-code-radius: 0px;
+  --pp-graph-badge-color: var(--pp-color-primary);
+  --pp-graph-badge-background: var(--pp-color-background);
+  --pp-graph-badge-border: 1px var(--pp-rule-dotted) var(--pp-color-primary);
+  --pp-graph-badge-radius: 0px;
+  --pp-graph-badge-required-color: var(--pp-color-error);
+
+  /* Marks inside a card. */
+  --pp-graph-slash-color: var(--pp-color-primary);
+  --pp-graph-required-color: var(--pp-color-error);
+  --pp-graph-deprecated-color: var(--pp-color-warn);
+  --pp-graph-poly-color: var(--pp-color-warn);
+  --pp-graph-status-ok: var(--pp-graph-node-text);
+  --pp-graph-status-client: var(--pp-color-warn);
+  --pp-graph-status-server: var(--pp-color-error);
+
+  /* Edges. A leaf edge ends at a model that points nowhere; a reference edge
+     follows a $ref; a polymorphic edge follows allOf, oneOf or anyOf. */
+  /* bundle: smooth curves; rounded: straight runs with round corners; straight: sharp corners. */
+  --pp-graph-edge-curve: bundle;
+  --pp-graph-edge-color: var(--pp-color-secondary);
+  --pp-graph-edge-width: 2px;
+  --pp-graph-edge-dash: 5;
+  --pp-graph-edge-linecap: butt;
+  --pp-graph-edge-linejoin: bevel;
+  --pp-graph-edge-animation: pp-graph-dash 1500ms linear infinite;
+  --pp-graph-leaf-edge-color: var(--pp-color-primary);
+  --pp-graph-leaf-edge-dash: none;
+  --pp-graph-ref-edge-color: var(--pp-color-ok);
+  --pp-graph-ref-edge-dash: 1 5;
+  --pp-graph-ref-edge-linecap: round;
+  --pp-graph-ref-edge-animation: pp-graph-dash-fast 1200ms linear infinite;
+  --pp-graph-poly-edge-color: var(--pp-color-warn);
+
+  --pp-graph-loading-color: var(--pp-color-primary);
+}
+
+pp-explorer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+pp-explorer .pp-graph-canvas {
+  width: 100%;
+  height: 100%;
+  background-color: var(--pp-graph-canvas-background);
+  cursor: grab;
+}
+
+pp-explorer .pp-graph-canvas--page {
+  height: calc(100vh - 170px);
+}
+
+pp-explorer .pp-graph-canvas--dragging {
+  cursor: grabbing;
+}
+
+pp-explorer .pp-graph-canvas--dots {
+  background-image: radial-gradient(circle, var(--pp-graph-canvas-dot-color) var(--pp-graph-canvas-dot-size), transparent calc(var(--pp-graph-canvas-dot-size) + 0.5px));
+  background-size: var(--pp-graph-canvas-dot-gap) var(--pp-graph-canvas-dot-gap);
+}
+
+pp-explorer .pp-graph-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+pp-explorer .pp-graph-loading {
+  display: inline-block;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 60px;
+  padding: 20px;
+}
+
+pp-explorer .pp-graph-loading__spinner {
+  display: inline-block;
+  position: relative;
+  width: 35px;
+  height: 25px;
+}
+
+pp-explorer .pp-graph-loading__spinner::after {
+  content: " ";
+  display: block;
+  box-sizing: border-box;
+  width: 0;
+  height: 0;
+  margin: 8px;
+  border: 10px solid var(--pp-graph-loading-color);
+  border-color: var(--pp-graph-loading-color) transparent var(--pp-graph-loading-color) transparent;
+  border-radius: 50%;
+  animation: pp-graph-spinner 1.2s infinite;
+}
+
+/* Edges and their tips. */
+
+pp-explorer .pp-graph-edge {
+  fill: none;
+  stroke: var(--pp-graph-edge-color);
+  stroke-width: var(--pp-graph-edge-width);
+  stroke-dasharray: var(--pp-graph-edge-dash);
+  stroke-linecap: var(--pp-graph-edge-linecap);
+  stroke-linejoin: var(--pp-graph-edge-linejoin);
+  animation: var(--pp-graph-edge-animation);
+}
+
+pp-explorer .pp-graph-edge--leaf {
+  stroke: var(--pp-graph-leaf-edge-color);
+  stroke-dasharray: var(--pp-graph-leaf-edge-dash);
+  animation: none;
+}
+
+pp-explorer .pp-graph-edge--ref {
+  stroke: var(--pp-graph-ref-edge-color);
+  stroke-dasharray: var(--pp-graph-ref-edge-dash);
+  stroke-miterlimit: 1;
+  stroke-linecap: var(--pp-graph-ref-edge-linecap);
+  stroke-linejoin: round;
+  animation: var(--pp-graph-ref-edge-animation);
+}
+
+pp-explorer .pp-graph-edge--poly {
+  stroke: var(--pp-graph-poly-edge-color);
+}
+
+pp-explorer .pp-graph-edge--dim {
+  opacity: var(--pp-graph-dependent-opacity);
+}
+
+pp-explorer .pp-graph-edge.pp-graph-edge--still {
+  animation: none;
+}
+
+pp-explorer .pp-graph-marker--arrow { fill: var(--pp-graph-edge-color); }
+pp-explorer .pp-graph-marker--ref,
+pp-explorer .pp-graph-marker--leaf-ref { fill: var(--pp-graph-ref-edge-color); }
+pp-explorer .pp-graph-marker--poly,
+pp-explorer .pp-graph-marker--leaf-poly { fill: var(--pp-graph-poly-edge-color); }
+pp-explorer .pp-graph-marker--leaf { fill: var(--pp-graph-leaf-edge-color); }
+
+/* Node cards. The object and body place a card; the card draws it. */
+
+pp-explorer .pp-graph-node-object {
+  overflow: visible;
+  user-select: none;
+}
+
+pp-explorer .pp-graph-node-body {
+  position: relative;
+  overflow: visible;
+  font-size: var(--pp-graph-font-size);
+}
+
+pp-explorer .pp-graph-node {
+  position: relative;
+  box-sizing: content-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: var(--pp-graph-node-border-width) var(--pp-graph-node-border-style) var(--pp-graph-node-border-color);
+  border-radius: var(--pp-graph-node-radius);
+  background: var(--pp-graph-node-fill);
+  box-shadow: var(--pp-graph-node-shadow);
+  color: var(--pp-graph-node-text);
+  font-family: var(--pp-graph-font);
+  text-align: left;
+}
+
+pp-explorer .pp-graph-node:hover {
+  cursor: pointer;
+  border-color: var(--pp-graph-node-hover-color) var(--pp-graph-node-hover-side-color);
+}
+
+pp-explorer .pp-graph-node:active {
+  border-color: var(--pp-graph-node-active-color);
+}
+
+pp-explorer .pp-graph-node--active,
+pp-explorer .pp-graph-node--active:hover {
+  border-color: var(--pp-graph-node-active-color);
+  border-bottom: var(--pp-graph-node-active-rule-width) solid var(--pp-graph-node-active-color);
+  box-shadow: var(--pp-graph-node-active-shadow);
+  animation: var(--pp-graph-node-active-animation);
+}
+
+pp-explorer .pp-graph-node--dependent {
+  opacity: var(--pp-graph-dependent-opacity);
+}
+
+pp-explorer .pp-graph-node__content {
+  width: 100%;
+  height: 100%;
+}
+
+pp-explorer .pp-graph-node__row {
+  box-sizing: content-box;
+  height: 22px;
+  margin: 0;
+  padding: 2px 0 0 2px;
+  border-bottom: var(--pp-graph-node-row-rule);
+  color: var(--pp-graph-node-text-secondary);
+  text-transform: var(--pp-graph-text-case);
+}
+
+pp-explorer .pp-graph-node__header {
+  padding-left: 25px;
+  border-bottom: var(--pp-graph-node-header-rule);
+  background: var(--pp-graph-node-header-fill);
+  color: var(--pp-graph-node-text);
+  font-family: var(--pp-graph-title-font);
+  font-weight: var(--pp-graph-title-weight);
+  text-align: left;
+}
+
+pp-explorer .pp-graph-node__header:last-child {
+  border-bottom: none;
+}
+
+/* An active card rules its header in the active colour, even a header with no rows under it. */
+pp-explorer .pp-graph-node--active .pp-graph-node__header {
+  border-bottom: var(--pp-graph-node-border-width) solid var(--pp-graph-node-active-color);
+}
+
+pp-explorer .pp-graph-node__header > .pp-graph-node__icon {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+}
+
+pp-explorer .pp-graph-node__title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The compact header of a kind with no template: icon, title and count in one row. */
+pp-explorer .pp-graph-node__header--compact {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 25px;
+  padding: 0;
+  border-bottom: none;
+  font-family: var(--pp-graph-font);
+  font-weight: normal;
+}
+
+pp-explorer .pp-graph-node__header--compact > .pp-graph-node__icon {
+  position: static;
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+}
+
+pp-explorer .pp-graph-node__header--compact > .pp-graph-node__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+pp-explorer .pp-graph-node__header--compact > :is(.pp-graph-badge, .pp-graph-node__toggle) {
+  flex: 0 0 auto;
+  float: none;
+  margin-top: 0;
+}
+
+pp-explorer pp-model-icon.pp-graph-node__icon .pp-model-icon__icon {
+  color: var(--pp-graph-icon-color);
+}
+
+pp-explorer pp-model-icon.pp-graph-node__row-icon[color="primary"] .pp-model-icon__icon {
+  color: var(--pp-graph-row-icon-color);
+}
+
+pp-explorer .pp-graph-node__chevron {
+  color: var(--pp-graph-chevron-color);
+}
+
+pp-explorer .pp-graph-node__embedded {
+  margin-left: 11px;
+  padding-left: 10px;
+  border-left: var(--pp-graph-embedded-rule);
+}
+
+pp-explorer .pp-graph-code {
+  display: inline-block;
+  margin: 0 0 2px 0;
+  padding: 0 2px 1px 2px;
+  border: var(--pp-graph-code-border);
+  border-radius: var(--pp-graph-code-radius);
+  background-color: var(--pp-graph-code-background);
+  color: var(--pp-graph-code-color);
+  font-family: var(--pp-graph-code-font);
+  font-size: 0.8rem;
+  font-weight: normal;
+  line-height: inherit;
+  vertical-align: top;
+  text-transform: none;
+}
+
+pp-explorer .pp-graph-badge {
+  display: inline-flex;
+  align-items: center;
+  float: right;
+  margin: 2px 5px 0 0;
+  padding: 1px 5px;
+  border: var(--pp-graph-badge-border);
+  border-radius: var(--pp-graph-badge-radius);
+  background-color: var(--pp-graph-badge-background);
+  color: var(--pp-graph-badge-color);
+  font-family: var(--pp-graph-badge-font);
+  font-size: max(12px, 0.75em);
+  font-weight: normal;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+pp-explorer .pp-graph-badge--required {
+  border-color: var(--pp-graph-badge-required-color);
+  color: var(--pp-graph-badge-required-color);
+}
+
+pp-explorer .pp-graph-node__slash { color: var(--pp-graph-slash-color); }
+pp-explorer .pp-graph-node__name { color: var(--pp-graph-code-color); }
+pp-explorer .pp-graph-node__poly { color: var(--pp-graph-poly-color); }
+pp-explorer .pp-graph-node__required { color: var(--pp-graph-required-color); }
+pp-explorer .pp-graph-node__deprecated { color: var(--pp-graph-deprecated-color); }
+pp-explorer .pp-graph-node__required-icon { color: var(--pp-graph-required-color); vertical-align: middle; }
+pp-explorer .pp-graph-node__warn-icon { color: var(--pp-graph-deprecated-color); vertical-align: middle; }
+pp-explorer .pp-graph-status--ok { color: var(--pp-graph-status-ok); }
+pp-explorer .pp-graph-status--client { color: var(--pp-graph-status-client); }
+pp-explorer .pp-graph-status--server { color: var(--pp-graph-status-server); }
+
+pp-explorer .pp-graph-node__link {
+  color: var(--pp-color-primary);
+  font-family: var(--pp-graph-title-font);
+  font-weight: normal;
+  text-decoration: none;
+}
+
+pp-explorer .pp-graph-node__link:hover {
+  text-decoration: underline;
+}
+
+/* Buttons inside the graph draw only their icon. */
+pp-explorer .pp-graph-icon-button,
+pp-explorer .pp-graph-node__load-more {
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+pp-explorer .pp-graph-node__toggle {
+  float: right;
+  padding: 2px 4px 0 0;
+  color: var(--pp-graph-control-color);
+  font-size: 1rem;
+  line-height: 0;
+}
+
+/* The marks under a card. */
+
+pp-explorer .pp-graph-node__array-type {
+  position: absolute;
+  right: 0;
+  bottom: -19px;
+  color: var(--pp-graph-node-text-secondary);
+  font-size: 0.7rem;
+}
+
+pp-explorer .pp-graph-node__pov {
+  position: absolute;
+  bottom: -31px;
+  left: 2px;
+  padding: 0.5rem;
+  color: var(--pp-graph-pov-icon-color);
+  font-size: 16px;
+  line-height: 0;
+}
+
+pp-explorer .pp-graph-node__pov:hover {
+  color: var(--pp-graph-pov-icon-hover-color);
+}
+
+pp-explorer .pp-graph-node__load-more {
+  position: absolute;
+  right: 0;
+  bottom: -28px;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  color: var(--pp-graph-pov-icon-color);
+  font-size: 11px;
+}
+
+pp-explorer .pp-graph-node__load-more:hover {
+  color: var(--pp-graph-pov-icon-hover-color);
+}
+
+pp-explorer .pp-graph-node__load-more wa-icon {
+  margin-right: 3px;
+  font-size: 14px;
+  vertical-align: bottom;
+}
+
+pp-explorer .pp-graph-node__active-icon {
+  position: absolute;
+  right: calc(50% - 10px);
+  bottom: -28px;
+  color: var(--pp-graph-node-active-color);
+  font-size: 1.5rem;
+}
+
+pp-explorer .pp-graph-violations {
+  position: absolute;
+  right: 6px;
+  bottom: -24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 20px;
+  white-space: nowrap;
+}
+
+pp-explorer .pp-graph-violations__sep { color: var(--pp-graph-node-text-muted); }
+pp-explorer .pp-graph-violations__count--error { color: var(--pp-color-error); }
+pp-explorer .pp-graph-violations__count--warning { color: var(--pp-color-warn); }
+pp-explorer .pp-graph-violations__count--info { color: var(--pp-color-primary); }
+
+@keyframes pp-graph-dash {
+  from { stroke-dashoffset: 10; }
+}
+
+@keyframes pp-graph-dash-fast {
+  from { stroke-dashoffset: 30; }
+}
+
+@keyframes pp-graph-pulse {
+  0% { box-shadow: 0 0 0 0 var(--pp-graph-node-active-glow); }
+  100% { box-shadow: 0 0 20px 20px rgb(0 0 0 / 0%); }
+}
+
+@keyframes pp-graph-spinner {
+  0% { transform: rotate(0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); }
+  50% { transform: rotate(900deg); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
+  100% { transform: rotate(1800deg); }
 }

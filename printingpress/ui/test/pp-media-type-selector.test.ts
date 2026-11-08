@@ -60,7 +60,7 @@ describe('pp-media-type-selector', () => {
         const el = create(JSON.stringify([jsonMT]));
         await el.updateComplete;
 
-        const dropdown = el.querySelector('sl-dropdown');
+        const dropdown = el.querySelector('wa-dropdown');
         expect(dropdown).toBeNull();
 
         const schemaProps = el.querySelector('pp-schema-properties');
@@ -113,7 +113,7 @@ describe('pp-media-type-selector', () => {
         const el = create(JSON.stringify([jsonMT, xmlMT]));
         await el.updateComplete;
 
-        const dropdown = el.querySelector('sl-dropdown');
+        const dropdown = el.querySelector('wa-dropdown');
         expect(dropdown).toBeTruthy();
     });
 
@@ -141,7 +141,7 @@ describe('pp-media-type-selector', () => {
         await el.updateComplete;
 
         // Should select jsonMT (index 1) as default
-        const button = el.querySelector('sl-button');
+        const button = el.querySelector('wa-button');
         expect(button?.textContent?.trim()).toBe('application/json');
     });
 
@@ -151,7 +151,7 @@ describe('pp-media-type-selector', () => {
 
         // No meaningful content (no schema-properties, no dropdown)
         const schemaProps = el.querySelector('pp-schema-properties');
-        const dropdown = el.querySelector('sl-dropdown');
+        const dropdown = el.querySelector('wa-dropdown');
         expect(schemaProps).toBeNull();
         expect(dropdown).toBeNull();
     });

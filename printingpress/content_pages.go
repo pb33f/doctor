@@ -18,10 +18,10 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/pb33f/doctor/printingpress/content"
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	slugpkg "github.com/pb33f/doctor/printingpress/slug"
-	"github.com/pb33f/go-yaml"
 )
 
 const (
@@ -90,6 +90,40 @@ var supportedContentImageExtensions = map[string]struct{}{
 	".svg":  {},
 }
 
+// supportedContentMediaExtensions are video and audio files a page can link
+// or embed. They are copied like images, with a larger limit.
+var supportedContentMediaExtensions = map[string]struct{}{
+	".mp4": {}, ".webm": {}, ".mov": {}, ".m4v": {},
+	".mp3": {}, ".m4a": {}, ".ogg": {}, ".oga": {}, ".wav": {},
+}
+
+// supportedContentDownloadExtensions are documents and downloads a page can
+// link. They are copied like images.
+var supportedContentDownloadExtensions = map[string]struct{}{
+	".pdf": {}, ".zip": {},
+}
+
+const (
+	contentMediaAssetReadLimit    int64 = 100 * 1024 * 1024
+	contentDownloadAssetReadLimit int64 = 20 * 1024 * 1024
+)
+
+// contentAssetReadLimit is the size limit for a file a page links or embeds,
+// by its extension. ok is false for a file the engine does not copy.
+func contentAssetReadLimit(ext string) (limit int64, ok bool) {
+	ext = strings.ToLower(ext)
+	if _, found := supportedContentImageExtensions[ext]; found {
+		return contentImageAssetReadLimit, true
+	}
+	if _, found := supportedContentMediaExtensions[ext]; found {
+		return contentMediaAssetReadLimit, true
+	}
+	if _, found := supportedContentDownloadExtensions[ext]; found {
+		return contentDownloadAssetReadLimit, true
+	}
+	return 0, false
+}
+
 type contentPageDraft struct {
 	convention    conventionalContentPage
 	hasConvention bool
@@ -116,22 +150,8 @@ type contentPageSource struct {
 	fromDocs bool
 }
 
-type contentPageFrontMatter struct {
-	Title       string `yaml:"title"`
-	Label       string `yaml:"label"`
-	Slug        string `yaml:"slug"`
-	Order       *int   `yaml:"order"`
-	Description string `yaml:"description"`
-	Hidden      bool   `yaml:"hidden"`
-	// Tab names the top-level tab a section belongs to (on _index.md).
-	Tab string `yaml:"tab"`
-	// Icon is a short icon name a theme may draw beside the page or section.
-	Icon string `yaml:"icon"`
-	// Draft keeps the page out of the build.
-	Draft bool `yaml:"draft"`
-	// Audience is all (the default), agents or humans.
-	Audience string `yaml:"audience"`
-}
+// contentPageFrontMatter is the shared front matter type (package content).
+type contentPageFrontMatter = content.FrontMatter
 
 type contentPageContext struct {
 	root       string
@@ -141,6 +161,29 @@ type contentPageContext struct {
 	// markdownByPath maps a page's source to its page.md href.
 	markdownByPath        map[string]string
 	unresolvedAssetByPath map[string]struct{}
+	// embedLinks are the links operation embeds wrote into page.md, by page.
+	// They already point at API pages, so the page.md pass leaves them.
+	embedLinks map[string]struct{}
+}
+
+// markEmbedLink records a link an operation embed wrote into a page.
+func (ctx *contentPageContext) markEmbedLink(page *ppmodel.ContentPage, href string) {
+	if ctx == nil || page == nil {
+		return
+	}
+	if ctx.embedLinks == nil {
+		ctx.embedLinks = make(map[string]struct{})
+	}
+	ctx.embedLinks[page.Href+"\x00"+href] = struct{}{}
+}
+
+// isEmbedLink reports whether an operation embed wrote this link on the page.
+func (ctx *contentPageContext) isEmbedLink(page *ppmodel.ContentPage, href string) bool {
+	if ctx == nil || page == nil || ctx.embedLinks == nil {
+		return false
+	}
+	_, ok := ctx.embedLinks[page.Href+"\x00"+href]
+	return ok
 }
 
 func (pp *PrintingPress) collectContentPages() {
@@ -538,22 +581,22 @@ func (pp *PrintingPress) renderContentPage(ctx *contentPageContext, page *ppmode
 		return
 	}
 	body := pp.expandContentPartials(ctx, page, page.Body)
-	if page.Audience.ForAgents() {
-		page.Markdown = pp.renderContentPageMarkdown(ctx, page, applyAudienceBlocks(body, true))
-	}
-	if !page.Audience.ForHumans() {
-		return
-	}
-	body = applyAudienceBlocks(body, false)
 	extension := &contentRewriteExtension{
 		rewriteLink: func(raw string) (string, bool) {
 			return pp.rewriteContentPageLink(ctx, page, raw)
 		},
 		rewriteImage: func(raw string) (string, bool) {
-			return pp.rewriteContentPageImage(ctx, page, raw)
+			return pp.rewriteContentPageAsset(ctx, page, raw)
 		},
 	}
-	page.BodyHTML = renderMarkdownWithExtensions(body, pp.engineConfig.NoMermaid, extension)
+	shortcodes := pp.newShortcodeExpander(ctx, page, extension)
+	if page.Audience.ForAgents() {
+		page.Markdown = pp.renderContentPageMarkdown(ctx, page, shortcodes.Markdown(applyAudienceBlocks(body, true)))
+	}
+	if !page.Audience.ForHumans() {
+		return
+	}
+	page.BodyHTML = shortcodes.HTML(applyAudienceBlocks(body, false))
 }
 
 type contentPartialExpansionState struct {
@@ -722,7 +765,11 @@ func (pp *PrintingPress) rewriteContentPageLink(ctx *contentPageContext, page *p
 	if strings.TrimSpace(target) == "" {
 		return "", false
 	}
-	if strings.ToLower(path.Ext(target)) != pppaths.ExtMarkdown {
+	if ext := strings.ToLower(path.Ext(target)); ext != pppaths.ExtMarkdown {
+		// A linked video, audio file or download is copied like an image.
+		if _, ok := contentAssetReadLimit(ext); ok {
+			return pp.rewriteContentPageAsset(ctx, page, raw)
+		}
 		return "", false
 	}
 	resolved, err := ctx.loader.Resolve(page.SourceDir, target)
@@ -738,13 +785,16 @@ func (pp *PrintingPress) rewriteContentPageLink(ctx *contentPageContext, page *p
 	return relativeContentHref(page.Href, href) + fragment, true
 }
 
-func (pp *PrintingPress) rewriteContentPageImage(ctx *contentPageContext, page *ppmodel.ContentPage, raw string) (string, bool) {
+// rewriteContentPageAsset copies a file a page links or embeds (an image, a
+// video, an audio file, a download) into the output, and returns its href
+// from the page.
+func (pp *PrintingPress) rewriteContentPageAsset(ctx *contentPageContext, page *ppmodel.ContentPage, raw string) (string, bool) {
 	if shouldSkipContentHref(raw) {
 		return "", false
 	}
 	target, fragment := splitMarkdownHref(raw)
-	ext := strings.ToLower(path.Ext(target))
-	if _, ok := supportedContentImageExtensions[ext]; !ok {
+	limit, ok := contentAssetReadLimit(path.Ext(target))
+	if !ok {
 		return "", false
 	}
 	resolved, err := ctx.loader.Resolve(page.SourceDir, target)
@@ -752,13 +802,13 @@ func (pp *PrintingPress) rewriteContentPageImage(ctx *contentPageContext, page *
 		pp.warnContentPage("custom page image could not be resolved", raw, err)
 		return "", false
 	}
-	data, result, err := ctx.loader.Read(resolved, contentImageAssetReadLimit)
+	data, result, err := ctx.loader.Read(resolved, limit)
 	if err != nil {
 		if isContentNotFound(err, result) || errors.Is(err, errContentSizeLimit) {
 			ctx.recordUnresolvedContentAsset(contentLoadResultPath(resolved, result))
 		}
 		if errors.Is(err, errContentSizeLimit) {
-			pp.warnContentPage("custom page image exceeds 5 MB; leaving original link", raw, err)
+			pp.warnContentPage(fmt.Sprintf("custom page file exceeds %d MB; leaving original link", limit/(1024*1024)), raw, err)
 		} else {
 			pp.warnContentPage("custom page image could not be copied; leaving original link", raw, err)
 		}
@@ -816,57 +866,7 @@ func (ctx *contentPageContext) unresolvedContentAssets() []string {
 }
 
 func parseContentFrontMatter(raw string) (body string, meta contentPageFrontMatter, hasMeta bool, err error) {
-	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
-	if !strings.HasPrefix(normalized, "---\n") {
-		return raw, meta, false, nil
-	}
-	rest := normalized[len("---\n"):]
-	end, delimiterLen := findContentFrontMatterClose(rest)
-	if end < 0 {
-		return raw, meta, false, fmt.Errorf("front matter close delimiter not found")
-	}
-	fm := rest[:end]
-	bodyStart := end + delimiterLen
-	body = rest[bodyStart:]
-	if err := yaml.Unmarshal([]byte(fm), &meta); err != nil {
-		return raw, contentPageFrontMatter{}, true, err
-	}
-	if strings.TrimSpace(fm) != "" && !contentFrontMatterHasRecognizedKey(meta) {
-		return raw, contentPageFrontMatter{}, true, fmt.Errorf("front matter did not contain recognized keys")
-	}
-	return body, meta, true, nil
-}
-
-func contentFrontMatterHasRecognizedKey(meta contentPageFrontMatter) bool {
-	return strings.TrimSpace(meta.Title) != "" ||
-		strings.TrimSpace(meta.Label) != "" ||
-		strings.TrimSpace(meta.Slug) != "" ||
-		meta.Order != nil ||
-		strings.TrimSpace(meta.Description) != "" ||
-		meta.Hidden ||
-		strings.TrimSpace(meta.Tab) != "" ||
-		strings.TrimSpace(meta.Icon) != "" ||
-		meta.Draft ||
-		strings.TrimSpace(meta.Audience) != ""
-}
-
-func findContentFrontMatterClose(rest string) (int, int) {
-	offset := 0
-	for len(rest) > 0 {
-		line := rest
-		advance := len(rest)
-		if idx := strings.IndexByte(rest, '\n'); idx >= 0 {
-			line = rest[:idx]
-			advance = idx + 1
-		}
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "---" {
-			return offset, advance
-		}
-		offset += advance
-		rest = rest[advance:]
-	}
-	return -1, 0
+	return content.ParseFrontMatter(raw)
 }
 
 func contentDraftOrder(draft *contentPageDraft) int {

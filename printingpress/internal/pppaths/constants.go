@@ -19,11 +19,10 @@ const (
 	// DirStatic are global to a build (JS bundle, CSS, fonts, icons) and are
 	// served by the host at a single URL prefix; they are never written per
 	// artifact.
-	DirStatic   = "static"
-	DirFonts    = "fonts"
-	DirShoelace = "shoelace"
-	DirAssets   = "assets"
-	DirIcons    = "icons"
+	DirStatic = "static"
+	DirFonts  = "fonts"
+	DirAssets = "assets"
+	DirIcons  = "icons"
 
 	DirOperations = "operations"
 	DirModels     = "models"
@@ -59,7 +58,6 @@ const (
 	// build wrote, so the next build removes those it no longer has.
 	FileCatalogAgentContentStateJSON = ".printingpress-catalog-agent-content.json"
 
-	FileShoelaceDarkCSS           = "shoelace-dark.css"
 	FilePrintingPressCSS          = "printing-press.css"
 	FileChromaCSS                 = "chroma.css"
 	FilePrintingPressIndexCSS     = "printing-press-index.css"
@@ -89,12 +87,13 @@ func StaticFontsDir() string {
 	return path.Join(DirStatic, DirFonts)
 }
 
-func StaticShoelaceIconsDir() string {
-	return path.Join(DirStatic, DirShoelace, DirAssets, DirIcons)
+// StaticIconsDir holds the Bootstrap icon files the components load by name.
+func StaticIconsDir() string {
+	return path.Join(DirStatic, DirIcons)
 }
 
 func StaticDirs() []string {
-	return []string{DirStatic, StaticFontsDir(), StaticShoelaceIconsDir()}
+	return []string{DirStatic, StaticFontsDir(), StaticIconsDir()}
 }
 
 // NavCacheBase is the per-artifact path (no extension) for the navigation and

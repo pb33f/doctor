@@ -126,6 +126,10 @@ type AggregatePrintingPressConfig struct {
 	// SiteLayouts is the site's own layouts folder, which wins over the
 	// theme. Empty uses layouts/ under the scan root.
 	SiteLayouts string
+	// AppURL is the address of the product the docs describe. Shortcodes link
+	// into it with AppLink (a Try it card's "open" action, for example).
+	// Empty leaves those actions without a link.
+	AppURL string
 	// NavPath is the docs site's nav.yaml. Empty looks for docs/nav.yaml,
 	// then nav.yaml, under the scan root.
 	NavPath string

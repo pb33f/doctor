@@ -22,9 +22,9 @@ h2 {
     font-size: var(--pp-section-heading-size, var(--h3-size));
     font-family: var(--font-stack-bold), monospace;
     font-weight: normal;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 pre {
@@ -46,7 +46,7 @@ code {
 .property {
     margin-bottom: 0;
     padding: 0.5rem 0.75rem;
-    border-top: 1px dotted var(--secondary-color-dimmer);
+    border-top: 1px var(--pp-rule-dotted) var(--secondary-color-dimmer);
 }
 
 .prop-name {
@@ -75,7 +75,7 @@ code {
     color: var(--error-color);
     font-family: var(--font-stack-bold);
     margin-left: 0.5rem;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 
@@ -95,7 +95,7 @@ code {
 }
 
 .property-grid {
-    border: 1px dashed var(--hrcolor);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
     margin-top: var(--global-padding-double);
     margin-bottom: var(--global-padding-double);
 }
@@ -105,7 +105,7 @@ code {
     grid-template-columns: 150px 1fr;
     gap: 0 1rem;
     padding: var(--global-padding);
-    border-top: 1px dotted var(--hrcolor);
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .property-grid-entry:first-child {
@@ -136,13 +136,13 @@ code {
     align-items: baseline;
     gap: 1rem;
     padding: var(--global-padding);
-    border-top: 1px dotted var(--hrcolor);
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .example-object {
     margin-bottom: 1rem;
     padding: var(--global-padding);
-    border-bottom: 1px dotted var(--secondary-color-dimmer);
+    border-bottom: 1px var(--pp-rule-dotted) var(--secondary-color-dimmer);
 }
 
 .example-object:last-child {
@@ -241,36 +241,14 @@ a.ref-type-link:hover {
     overflow: hidden;
 }
 
-.example-restore-tooltip {
-    --sl-tooltip-background-color: var(--background-color);
-    --sl-tooltip-color: var(--font-color);
-    --sl-tooltip-border-radius: 0;
-    --sl-tooltip-font-family: var(--font-stack), monospace;
-    --sl-tooltip-font-size: inherit;
-    --sl-tooltip-padding: var(--global-padding);
-    --sl-tooltip-arrow-size: 6px;
-}
-
-.example-restore-tooltip::part(body) {
-    border: 1px dashed var(--secondary-color);
-    text-transform: uppercase;
-    letter-spacing: var(--label-spacing);
-}
-
-.example-restore::part(base) {
-    color: var(--font-color-sub1);
-    font-size: 1rem;
-    padding: var(--global-padding-half);
-}
-
-.example-restore::part(base):hover {
-    color: var(--primary-color);
+.example-restore + wa-tooltip::part(body) {
+    padding: var(--global-padding);
 }
 
 .model-skeleton,
     .model-skeleton-split {
     margin-top: var(--global-padding-double);
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
     background: transparent;
     padding: var(--global-padding);
 }
@@ -297,7 +275,7 @@ a.ref-type-link:hover {
     .skeleton-example-header,
     .skeleton-example-block {
     background: var(--card-background-color);
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .skeleton-heading {

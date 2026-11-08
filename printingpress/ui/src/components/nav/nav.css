@@ -13,6 +13,7 @@
 }
 
 .nav-home {
+    text-transform: var(--pp-text-case);
     display: flex;
     align-items: center;
     padding: var(--global-padding) 0 var(--global-padding) 0;
@@ -34,7 +35,7 @@
     color: var(--warning-color);
     font-family: var(--font-stack), monospace;
     line-height: 1.2;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     white-space: normal;
     overflow-wrap: break-word;
 }
@@ -86,11 +87,13 @@
     color: var(--font-color);
     font-family: var(--font-stack), monospace;
     line-height: 1;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: 0.05em;
 }
 
+/* The dropdown host is display: contents; here it is a box, so it takes its grid cell. */
 .archive-format-dropdown {
+    display: block;
     padding-top: 4px;
 }
 
@@ -105,38 +108,65 @@
     margin-left: 0;
 }
 
-.host-archive-controls .archive-option-tooltip {
-    display: block;
-    width: 100%;
-    min-width: 0;
+.host-archive-controls .archive-option-tooltip::part(body) {
+    text-transform: var(--pp-text-case);
 }
 
-.host-archive-controls .archive-option-tooltip sl-checkbox,
-    .host-archive-controls > sl-checkbox {
+.host-archive-controls wa-checkbox {
     color: var(--font-color);
     width: 100%;
-    text-transform: uppercase;
+    min-width: 0;
+    text-transform: var(--pp-text-case);
 }
 
-.host-archive-controls sl-checkbox::part(base) {
+/* The box: the size, edge and fill the Shoelace checkbox had. */
+.host-archive-controls wa-checkbox::part(control) {
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1px solid var(--secondary-color);
+    border-radius: 2px;
+    background: var(--background-color);
+}
+
+.host-archive-controls wa-checkbox:state(checked)::part(control) {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: var(--background-color);
+}
+
+.host-archive-controls wa-checkbox::part(base) {
     align-items: center;
 }
 
-.host-archive-controls sl-checkbox::part(label) {
+.host-archive-controls wa-checkbox::part(label) {
     font-family: var(--font-stack), monospace;
     line-height: 1;
     white-space: normal;
     overflow-wrap: anywhere;
 }
 
+.host-archive-controls .archive-format-trigger,
+    .host-archive-controls .archive-download-button {
+    font-size: 0.75rem;
+}
+
+.host-archive-controls .archive-format-trigger::part(base) {
+    height: 1.875rem;
+}
+
+.host-archive-controls .archive-download-button::part(base) {
+    height: 2.5rem;
+}
+
 .host-archive-controls .archive-format-trigger::part(base),
     .host-archive-controls .archive-download-button::part(base) {
     width: 100%;
+    border: 1px solid;
     padding: 0 var(--global-padding);
     border-radius: 0;
     background: var(--background-color);
     font-family: var(--font-stack), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
 }
 
 .host-archive-controls .archive-format-trigger::part(base) {
@@ -170,34 +200,35 @@
     --indicator-color: var(--background-color);
 }
 
-.host-archive-controls sl-menu {
+.host-archive-controls wa-dropdown::part(menu) {
+    padding: 0.5rem 0;
     border: 1px solid var(--primary-color);
     border-radius: 0;
     background: var(--background-color);
 }
 
-.host-archive-controls sl-menu::part(base) {
+.host-archive-controls wa-dropdown-item {
+    padding: 0.25rem 1.75rem;
     border-radius: 0;
-    background: var(--background-color);
-}
-
-.host-archive-controls sl-menu-item::part(base) {
     color: var(--primary-color);
     font-family: var(--font-stack), monospace;
     line-height: 1.1;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: 0.05em;
-    --sl-color-neutral-100: var(--secondary-color-lowalpha);
-    --sl-color-neutral-200: var(--secondary-color-lowalpha);
 }
 
-.host-archive-controls sl-menu-item::part(checked-icon) {
+.host-archive-controls wa-dropdown-item:hover,
+    .host-archive-controls wa-dropdown-item:focus-visible {
+    background: var(--secondary-color-lowalpha);
+}
+
+.host-archive-controls wa-dropdown-item::part(checkmark) {
     color: var(--primary-color);
 }
 
-.host-archive-controls sl-button::part(label) {
+.host-archive-controls wa-button::part(label) {
     font-family: var(--font-stack), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: 0.05em;
 }
 
@@ -322,7 +353,13 @@
     padding-right: var(--global-padding);
 }
 
+.contract-version-trigger {
+    font-size: 0.75rem;
+}
+
 .contract-version-trigger::part(base) {
+    height: 1.875rem;
+    border: 1px solid;
     min-width: 0;
     padding: 0 var(--global-padding);
     border-color: var(--primary-color);
@@ -338,32 +375,33 @@
     color: var(--background-color);
 }
 
-.contract-version-menu {
+.contract-version-dropdown::part(menu) {
+    padding: 0.5rem 0;
     border: 1px solid var(--primary-color);
     border-radius: 0;
     background: var(--background-color);
 }
 
-.contract-version-menu::part(base) {
+.contract-version-item {
+    padding: 0.25rem 1.75rem;
     border-radius: 0;
-    background: var(--background-color);
-}
-
-.contract-version-menu sl-menu-item::part(base) {
     color: var(--primary-color);
     font-family: var(--font-stack), monospace;
-    --sl-color-neutral-100: var(--secondary-color-lowalpha);
-    --sl-color-neutral-200: var(--secondary-color-lowalpha);
 }
 
-.contract-version-menu sl-menu-item::part(checked-icon) {
+.contract-version-item:hover,
+    .contract-version-item:focus-visible {
+    background: var(--secondary-color-lowalpha);
+}
+
+.contract-version-item::part(checkmark) {
     color: var(--primary-color);
 }
 
 .contract-local-navigation {
     min-width: 0;
     margin-left: var(--global-padding);
-    border-left: 1px dashed var(--primary-color-lowalpha);
+    border-left: 1px var(--pp-rule-dashed) var(--primary-color-lowalpha);
     padding-left: var(--global-padding);
 }
 
@@ -372,13 +410,13 @@
 }
 
 h4 {
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     color: var(--primary-color);
     font-family: var(--font-stack-bold), monospace;
     margin: 0 0 var(--global-padding) 0;
     padding-bottom: var(--global-padding);
-    border-bottom: 1px dashed var(--primary-color-lowalpha);
+    border-bottom: 1px var(--pp-rule-dashed) var(--primary-color-lowalpha);
 }
 
 .nav-pages-section,
@@ -439,6 +477,7 @@ h4 {
 }
 
 .pp-nav-fallback-home {
+    text-transform: var(--pp-text-case);
     padding: var(--global-padding) 0;
     color: var(--font-color);
     letter-spacing: var(--label-spacing);
@@ -456,7 +495,7 @@ h4 {
 .pp-nav-fallback-row {
     height: 1rem;
     background: var(--card-background-color);
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .nav-operations-section {
@@ -474,4 +513,73 @@ h4 {
     background: var(--primary-color-verylowalpha);
     color: var(--primary-color);
     text-decoration: none;
+}
+
+/* The filter box, and the flat list of rows that match it. */
+.nav-filter {
+    display: flex;
+    align-items: center;
+    gap: var(--global-padding);
+    margin: var(--global-padding) 0;
+    padding: 0 var(--global-padding);
+    border: 1px solid var(--secondary-color-dimmer);
+    color: var(--font-color-sub1);
+}
+
+.nav-filter:focus-within {
+    border-color: var(--primary-color);
+}
+
+.nav-filter-input {
+    flex: 1;
+    min-width: 0;
+    padding: var(--global-padding) 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--font-color);
+    font: inherit;
+    font-family: var(--font-stack), monospace;
+}
+
+.nav-filter-empty {
+    margin: var(--global-padding) 0;
+    padding: 0 var(--global-padding);
+    color: var(--font-color-sub1);
+    font-family: var(--font-stack), monospace;
+}
+
+.nav-filter-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.nav-filter-list li a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: baseline;
+    column-gap: var(--global-padding);
+    padding: var(--global-padding);
+    border-left: 2px solid transparent;
+    color: var(--font-color);
+    text-decoration: none;
+}
+
+.nav-filter-list li a:hover {
+    background: var(--primary-color-verylowalpha);
+    border-left-color: var(--secondary-color);
+}
+
+.nav-filter-list li a.active {
+    background: var(--primary-color-verylowalpha);
+    border-left-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.nav-filter-list .op-title,
+.nav-filter-list .model-name {
+    min-width: 0;
+    font-family: var(--font-stack), monospace;
+    overflow-wrap: anywhere;
 }

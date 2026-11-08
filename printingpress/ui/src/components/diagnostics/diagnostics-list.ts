@@ -4,10 +4,9 @@ import {getPageDeveloperPayload, type PageDeveloperPayload, type PageProblem, ty
 import {docHref} from '../../utils/doc-links.js';
 import {pluralLabel, problemSeverityClass, problemSeverityIcon, problemSeverityLabel} from '../../utils/violations.js';
 import {renderMarkdown} from '../../utils/markdown.js';
-import '@shoelace-style/shoelace/dist/components/dropdown/dropdown.js';
-import '@shoelace-style/shoelace/dist/components/menu/menu.js';
-import '@shoelace-style/shoelace/dist/components/menu-item/menu-item.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
 import '@awesome.me/webawesome/dist/components/tab-group/tab-group.js';
 import '@awesome.me/webawesome/dist/components/tab/tab.js';
 import '@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js';
@@ -335,16 +334,14 @@ export class PpDiagnosticsList extends LightElement {
     return html`
       <div class="sort-filter">
         <span class="sort-label">Sort:</span>
-        <sl-dropdown skidding="5" distance="5">
-          <sl-button slot="trigger" caret size="small">${selectedSort}</sl-button>
-          <sl-menu @sl-select=${onSelect}>
-            ${SORT_OPTIONS.map((value) => html`
-              <sl-menu-item value=${value} type="checkbox" .checked=${selectedSort === value}>
-                ${value}
-              </sl-menu-item>
-            `)}
-          </sl-menu>
-        </sl-dropdown>
+        <wa-dropdown skidding="5" distance="5" @wa-select=${onSelect}>
+          <wa-button slot="trigger" with-caret>${selectedSort}</wa-button>
+          ${SORT_OPTIONS.map((value) => html`
+            <wa-dropdown-item value=${value} type="checkbox" .checked=${selectedSort === value}>
+              ${value}
+            </wa-dropdown-item>
+          `)}
+        </wa-dropdown>
       </div>
     `;
   }
