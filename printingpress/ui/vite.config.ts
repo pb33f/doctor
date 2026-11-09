@@ -172,7 +172,7 @@ function writeComponentStyles() {
 
 const isLite = !!process.env.VITE_BUNDLE_LITE;
 
-// In lite builds, stub out visualization components (class-diagram, mermaid,
+// In lite builds, stub out visualization components (class-diagram, class graph, mermaid,
 // explorer, ELK) to produce a smaller bundle.
 function stubVisualizationsInLite(): Plugin | null {
   if (!isLite) return null;
@@ -184,7 +184,8 @@ function stubVisualizationsInLite(): Plugin | null {
           || source.includes('mermaid-renderer')
           || source.includes('focused-explorer') || source.includes('elk-layout-worker')
           || source.includes('graph-dependent-worker')
-          || source.includes('printing-press-components/explorer/')) {
+          || source.includes('printing-press-components/explorer/')
+          || source.includes('printing-press-components/class-graph/')) {
         return '\0stub-visualizations';
       }
     },

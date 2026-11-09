@@ -163,26 +163,14 @@ func (mt *MermaidTardis) visitSchemaInternal(ctx context.Context, drSchema any, 
 			// determine property type using shared helper
 			typeResult := mt.determinePropertyType(propSchemaProxy, propSchema, propName, requiredMap)
 
-			visibility := string(mt.propertyAnalyzer.DetermineVisibility(propName, propSchema, requiredMap))
-
-			// build property name with potential annotations
-			displayName := propName
-
 			// check if this is a discriminator property (unique to visitSchemaInternal)
+			discriminator := false
 			if s, ok := drSchema.(*v3.Schema); ok {
-				if discInfo := mt.discriminatorAnalyzer.GetDiscriminatorForProperty(s, propName, mt.getClassID); discInfo != nil {
-					displayName += " (discriminator)"
-				}
+				discriminator = mt.discriminatorAnalyzer.GetDiscriminatorForProperty(s, propName, mt.getClassID) != nil
 			}
 
-			// add common property annotations (enum, readOnly/writeOnly/deprecated, format)
-			displayName = mt.buildPropertyDisplayName(displayName, propSchema)
-
-			class.AddProperty(&MermaidMember{
-				Name:       displayName,
-				Type:       typeResult.Type,
-				Visibility: visibility,
-			})
+			// the row carries the annotated name and the same facts as data
+			class.AddProperty(mt.propertyMember(propName, propSchema, typeResult, requiredMap, discriminator))
 			count++
 
 			// create property relationships using shared helper
@@ -316,14 +304,7 @@ func (mt *MermaidTardis) createCircularRefClass(schemaName string, schema *v3.Sc
 
 			propSchema := propSchemaProxy.Schema()
 			typeResult := mt.determinePropertyType(propSchemaProxy, propSchema, propName, requiredMap)
-			displayName := mt.buildPropertyDisplayName(propName, propSchema)
-			visibility := mt.propertyAnalyzer.DetermineVisibility(propName, propSchema, requiredMap)
-
-			class.AddProperty(&MermaidMember{
-				Name:       displayName,
-				Type:       typeResult.Type,
-				Visibility: string(visibility),
-			})
+			class.AddProperty(mt.propertyMember(propName, propSchema, typeResult, requiredMap, false))
 
 			count++
 		}

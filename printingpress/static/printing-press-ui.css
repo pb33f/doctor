@@ -552,7 +552,7 @@
     :where(a, abbr, address, article, aside, b, blockquote, br, button, caption, code, dd, del, details, dfn, div, dl, dt, em, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, i, img, input, ins, kbd, label, legend, li, main, mark, nav, ol, p, pre, q, s, samp, section, select, small, span, strong, sub, summary, sup, table, tbody, td, textarea, tfoot, th, thead, time, tr, u, ul, var)::before,
     :where(a, abbr, address, article, aside, b, blockquote, br, button, caption, code, dd, del, details, dfn, div, dl, dt, em, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, i, img, input, ins, kbd, label, legend, li, main, mark, nav, ol, p, pre, q, s, samp, section, select, small, span, strong, sub, summary, sup, table, tbody, td, textarea, tfoot, th, thead, time, tr, u, ul, var)::after,
     :where(a, abbr, address, article, aside, b, blockquote, br, button, caption, code, dd, del, details, dfn, div, dl, dt, em, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, i, img, input, ins, kbd, label, legend, li, main, mark, nav, ol, p, pre, q, s, samp, section, select, small, span, strong, sub, summary, sup, table, tbody, td, textarea, tfoot, th, thead, time, tr, u, ul, var)::marker,
-    :where(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats, pp-attention-box, pp-explorer, pp-http-method, pp-model-icon, pp-paginated-list, pp-paginator, pp-render-operation-path, pp-terminal-example) {
+    :where(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats, pp-attention-box, pp-class-graph, pp-explorer, pp-http-method, pp-model-icon, pp-paginated-list, pp-paginator, pp-render-operation-path, pp-terminal-example) {
       all: revert;
     }
   }
@@ -1359,7 +1359,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-area pp-mermaid-renderer {
+.diagram-area :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 
@@ -1438,7 +1438,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-view pp-mermaid-renderer {
+.diagram-view :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 
@@ -1484,7 +1484,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-full pp-mermaid-renderer {
+.diagram-full :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 
@@ -3664,7 +3664,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-area pp-mermaid-renderer {
+.diagram-area :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 
@@ -3743,7 +3743,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-view pp-mermaid-renderer {
+.diagram-view :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 
@@ -3789,7 +3789,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-full pp-mermaid-renderer {
+.diagram-full :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 

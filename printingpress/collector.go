@@ -971,7 +971,7 @@ func (pp *PrintingPress) collectSchemaComponents(schemas *orderedmap.Map[string,
 				if mermaidCfg != nil {
 					diagram := diagramatron.Mermaidify(context.Background(), sp, mermaidCfg)
 					if len(diagram.Relationships) > 0 {
-						page.MermaidDiagram = diagram.Render()
+						page.MermaidDiagram, page.ClassDiagram = renderClassDiagram(diagram)
 					}
 				}
 			}

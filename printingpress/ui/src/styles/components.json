@@ -1,6 +1,7 @@
 {
   "nested": [
     "pp-attention-box",
+    "pp-class-graph",
     "pp-explorer",
     "pp-http-method",
     "pp-model-icon",

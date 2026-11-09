@@ -60,6 +60,15 @@ func (md *MermaidDiagram) AddRelationship(rel *MermaidRelationship) {
 	md.Relationships = append(md.Relationships, rel)
 }
 
+// OrderedClasses gives the classes in the order they were added, the order Render writes them.
+func (md *MermaidDiagram) OrderedClasses() []*MermaidClass {
+	classes := make([]*MermaidClass, 0, len(md.classOrder))
+	for _, id := range md.classOrder {
+		classes = append(classes, md.Classes[id])
+	}
+	return classes
+}
+
 // Render generates the mermaid diagram syntax
 func (md *MermaidDiagram) Render() string {
 	var sb strings.Builder
@@ -172,6 +181,53 @@ type MermaidMember struct {
 	Static     bool
 	Abstract   bool
 	Parameters string // for methods
+
+	// The fields below hold, as data, what Name, Type and Visibility pack
+	// into strings. Render does not read them, so the Mermaid text stays
+	// the same. They are set for schema properties only. Presence is empty
+	// for any other row, such as "... +3 more" or a method.
+
+	// BaseName is the property name, with no annotations.
+	BaseName string
+	// BaseType is the type with no optional mark.
+	BaseType string
+	// Presence says if the schema requires the property.
+	Presence MemberPresence
+	// Nullable is true when the schema allows null: nullable: true, or a
+	// type list that holds "null".
+	Nullable bool
+	// Format is the schema format, such as date-time.
+	Format string
+	// Enum holds every enum value, in schema order.
+	Enum          []string
+	ReadOnly      bool
+	WriteOnly     bool
+	Deprecated    bool
+	Discriminator bool
+	// Array is true when the property is an array.
+	Array bool
+	// RefClass is the ID of the class the type names, if any. It matches
+	// the target of a relation in the same diagram.
+	RefClass string
+	// Variants are the members of a oneOf or anyOf union type, in the order
+	// the type writes them.
+	Variants []MemberVariant
+}
+
+// MemberPresence says if a schema requires a property.
+type MemberPresence string
+
+const (
+	PresenceRequired MemberPresence = "required"
+	PresenceOptional MemberPresence = "optional"
+)
+
+// MemberVariant is one member of a union type.
+type MemberVariant struct {
+	// Type is the variant as the union type writes it.
+	Type string
+	// RefClass is the ID of the class the variant names, if any.
+	RefClass string
 }
 
 // MermaidRelationship represents a relationship between classes
@@ -195,6 +251,16 @@ const (
 	RelationRealization RelationType = "..|>" // realization
 	RelationNegation    RelationType = "-.x"  // negation (A is NOT B)
 )
+
+// SourceID is the class ID of the source, as Render writes it.
+func (mr *MermaidRelationship) SourceID() string {
+	return sanitizeID(mr.Source)
+}
+
+// TargetID is the class ID of the target, as Render writes it.
+func (mr *MermaidRelationship) TargetID() string {
+	return sanitizeID(mr.Target)
+}
 
 // Render generates the mermaid syntax for this relationship
 func (mr *MermaidRelationship) Render() string {

@@ -1,4 +1,5 @@
 import {modelHref} from './doc-links.js';
+import type {ClassGraphData} from '@pb33f/printing-press-components/class-graph/model.js';
 
 export const TYPE_SLUG_PATH_ITEMS = 'path-items';
 
@@ -28,6 +29,8 @@ export interface MediaTypeData {
   mediaType: string;
   schemaJson: string;
   mermaidDiagram?: string;
+  /** The same diagram as data, for the card renderer. */
+  classDiagram?: ClassGraphData;
   schemaFormat?: string;
   rawSchemaJson?: string;
   rawSchemaYaml?: string;

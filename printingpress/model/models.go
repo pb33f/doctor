@@ -546,6 +546,7 @@ type MediaTypeInfo struct {
 	SchemaJSON            string            `json:"schemaJson"`
 	SchemaHighlightedHTML string            `json:"-"` // chroma output, for the page template
 	MermaidDiagram        string            `json:"mermaidDiagram,omitempty"`
+	ClassDiagram          *ClassDiagram     `json:"classDiagram,omitempty"` // the same diagram as data, for the card renderer
 	SchemaFormat          string            `json:"schemaFormat,omitempty"`
 	RawSchemaJSON         string            `json:"rawSchemaJson,omitempty"`
 	RawSchemaYAML         string            `json:"rawSchemaYaml,omitempty"`
@@ -650,17 +651,18 @@ type ModelPage struct {
 	Extensions               []*ExtensionEntry
 	ExtensionsJSON           string `json:"-"`
 	CrossRefs                *ModelCrossRefs
-	CrossRefsJSON            string `json:"-"`
-	MermaidDiagram           string `json:"-"` // mermaid class diagram DSL; empty if no relationships
-	GraphJSON                string `json:"-"` // pre-filtered dependency subgraph for explorer
-	GraphNodeID              string `json:"-"` // exact JSONPath node ID for POV focus
-	LayoutMode               string `json:"-"` // simple, stacked, or split
-	EstimatedBodyHeight      int    `json:"-"`
-	EstimatedSplitHeight     int    `json:"-"`
-	EstimatedCrossRefsHeight int    `json:"-"`
-	PropertyCount            int    `json:"-"`
-	RequiredCount            int    `json:"-"`
-	HasExamplePayload        bool   `json:"-"`
+	CrossRefsJSON            string        `json:"-"`
+	MermaidDiagram           string        `json:"-"` // mermaid class diagram DSL; empty if no relationships
+	ClassDiagram             *ClassDiagram `json:"-"` // the same diagram as data, for the card renderer
+	GraphJSON                string        `json:"-"` // pre-filtered dependency subgraph for explorer
+	GraphNodeID              string        `json:"-"` // exact JSONPath node ID for POV focus
+	LayoutMode               string        `json:"-"` // simple, stacked, or split
+	EstimatedBodyHeight      int           `json:"-"`
+	EstimatedSplitHeight     int           `json:"-"`
+	EstimatedCrossRefsHeight int           `json:"-"`
+	PropertyCount            int           `json:"-"`
+	RequiredCount            int           `json:"-"`
+	HasExamplePayload        bool          `json:"-"`
 	Counts                   ViolationCounts
 	Problems                 []*PageProblem
 	Slices                   map[string]*YamlSlice

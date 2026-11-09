@@ -1143,6 +1143,8 @@ body.corporate {
 /* ---------------------------------------------------------------- diagrams */
 /* Diagrams: every colour, the font and the corner radius the renderer uses. */
 :root {
+  /* Class diagrams draw as cards, like the workflow canvas, not as Mermaid. */
+  --pp-class-diagram: cards;
   --pp-diagram-node-fill: var(--corporate-card);
   --pp-diagram-node-border: var(--corporate-line-control);
   --pp-diagram-line: var(--corporate-ink3);
@@ -1182,7 +1184,8 @@ body.corporate {
   background: var(--corporate-card);
   color: var(--corporate-ink3);
 }
-.corporate :is(pp-class-diagram, pp-focused-explorer) :is(.code-view, .explorer-container) { border-color: var(--corporate-line-card); border-radius: var(--corporate-radius); overflow: hidden; }
+/* The diagram frames are the app's canvas stage: a hairline, 12px corners. */
+.corporate :is(pp-class-diagram, pp-focused-explorer) :is(.code-view, .explorer-container, .diagram-area) { border: 1px solid var(--corporate-line-row); border-radius: 12px; overflow: hidden; }
 .corporate pp-class-diagram .code-header { border-color: var(--corporate-line-row); color: var(--corporate-ink3); font: 500 12.5px/1 var(--corporate-font-ui); letter-spacing: 0; }
 
 /* ----------------------------------------------------------- web awesome */
@@ -1285,15 +1288,17 @@ body.corporate {
 .corporate wa-button.pp-icon-button::part(base):hover { color: var(--corporate-ink); background: var(--corporate-surface2); }
 
 /* ---------------------------------------------------------------- explorer */
-/* The dependency explorer as a product canvas: a dot grid on paper, white
-   cards with soft corners and a hairline edge, the UI font for titles and the
-   mono font for code, and quiet, still edges with rounded corners. */
-.corporate pp-explorer {
+/* The dependency explorer and the class diagram cards as a product canvas: a
+   dot grid on paper, white cards with soft corners and a hairline edge, the
+   UI font for titles and the mono font for code, and quiet, still edges with
+   rounded corners. */
+.corporate :is(pp-explorer, pp-class-graph) {
   --pp-graph-canvas-background: var(--corporate-paper);
   --pp-graph-canvas-pattern: dots;
-  --pp-graph-canvas-dot-color: var(--corporate-line-control);
+  --pp-graph-canvas-dot-color: var(--corporate-line);
   --pp-graph-canvas-dot-size: 1px;
-  --pp-graph-canvas-dot-gap: 16px;
+  --pp-graph-canvas-dot-gap: 18px;
+  --pp-graph-canvas-dot-fade: 0.2px;
 
   --pp-graph-font: var(--corporate-font-ui);
   --pp-graph-font-size: 13px;
@@ -1303,14 +1308,14 @@ body.corporate {
   --pp-graph-badge-font: var(--corporate-font-ui);
   --pp-graph-text-case: none;
 
-  --pp-graph-node-fill: var(--corporate-card);
-  --pp-graph-node-border-color: var(--corporate-line-control);
+  --pp-graph-node-fill: color-mix(in srgb, var(--corporate-surface2) 32%, var(--corporate-card));
+  --pp-graph-node-border-color: var(--corporate-line);
   --pp-graph-node-border-width: 1px;
   --pp-graph-node-border-style: solid;
-  --pp-graph-node-radius: var(--corporate-card-radius);
-  --pp-graph-node-shadow: var(--corporate-glass-shadow);
-  --pp-graph-node-hover-color: var(--corporate-accent-line-hover);
-  --pp-graph-node-hover-side-color: var(--corporate-accent-line-hover);
+  --pp-graph-node-radius: 12px;
+  --pp-graph-node-shadow: var(--corporate-graph-shadow);
+  --pp-graph-node-hover-color: color-mix(in srgb, var(--corporate-ink3) 45%, var(--corporate-line));
+  --pp-graph-node-hover-side-color: color-mix(in srgb, var(--corporate-ink3) 45%, var(--corporate-line));
   --pp-graph-node-header-fill: transparent;
   --pp-graph-node-header-rule: 1px solid var(--corporate-line-row);
   --pp-graph-node-row-rule: 1px solid var(--corporate-line-row);
@@ -1327,7 +1332,7 @@ body.corporate {
   --pp-graph-node-active-color: var(--corporate-accent);
   --pp-graph-node-active-rule-width: 1px;
   --pp-graph-node-active-animation: none;
-  --pp-graph-node-active-shadow: 0 0 0 3px var(--corporate-accent-soft), var(--corporate-glass-shadow);
+  --pp-graph-node-active-shadow: 0 0 0 2px color-mix(in srgb, var(--corporate-accent) 28%, transparent);
   --pp-graph-pov-icon-color: var(--corporate-ink3);
   --pp-graph-pov-icon-hover-color: var(--corporate-accent);
 
@@ -1350,15 +1355,15 @@ body.corporate {
   --pp-graph-status-server: var(--corporate-crit);
 
   --pp-graph-edge-curve: rounded;
-  --pp-graph-edge-color: var(--corporate-ink3);
+  --pp-graph-edge-color: color-mix(in srgb, var(--corporate-ink3) 35%, transparent);
   --pp-graph-edge-width: 1.25px;
   --pp-graph-edge-dash: none;
   --pp-graph-edge-linecap: round;
   --pp-graph-edge-linejoin: round;
   --pp-graph-edge-animation: none;
-  --pp-graph-leaf-edge-color: var(--corporate-ink3);
+  --pp-graph-leaf-edge-color: color-mix(in srgb, var(--corporate-ink3) 35%, transparent);
   --pp-graph-leaf-edge-dash: none;
-  --pp-graph-ref-edge-color: var(--corporate-ink3);
+  --pp-graph-ref-edge-color: color-mix(in srgb, var(--corporate-ink3) 35%, transparent);
   --pp-graph-ref-edge-dash: none;
   --pp-graph-ref-edge-linecap: round;
   --pp-graph-ref-edge-animation: none;
@@ -1366,6 +1371,83 @@ body.corporate {
 
   --pp-graph-loading-color: var(--corporate-accent);
 }
+/* Cards lift off the canvas with a soft shadow: barely there in light,
+   a deeper fall in dark, as on the app's workflow canvas. */
+:root { --corporate-graph-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
+@media (prefers-color-scheme: dark) { :root { --corporate-graph-shadow: 0 2px 6px rgb(0 0 0 / 30%); } }
+:root[data-theme="dark"] { --corporate-graph-shadow: 0 2px 6px rgb(0 0 0 / 30%); }
+:root[data-theme="light"] { --corporate-graph-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
+
+/* Class cards are the app's workflow cards (diagram.css): a 5px frame,
+   the kind on a quiet top line, then the name and the rows, all on one
+   card fill that stands off the darker canvas. Lines and labels match the workflow canvas too. */
+.corporate pp-class-graph {
+  --pp-diagram-annotation: var(--corporate-ink2);
+  --pp-class-card-min-width: 180px;
+  --pp-class-card-padding: 5px;
+  --pp-class-card-top-height: 22px;
+  --pp-class-card-top-padding: 0 5px;
+  --pp-class-card-annotation-font: var(--corporate-font-ui);
+  --pp-class-card-annotation-size: 12.5px;
+  --pp-class-card-annotation-weight: 500;
+  --pp-class-card-annotation-case: capitalize;
+  --pp-class-card-annotation-open: "";
+  --pp-class-card-annotation-close: "";
+  --pp-class-card-body-fill: transparent;
+  --pp-class-card-body-radius: 8px;
+  --pp-class-card-body-padding: 7px 9px;
+  --pp-class-card-body-gap: 3px;
+  --pp-class-card-name-padding: 0 0 2px;
+  --pp-class-card-name-gap: 0px;
+  --pp-class-card-name-rule: none;
+  --pp-class-card-title-size: 13.5px;
+  --pp-class-card-title-line-height: 1.32;
+  --pp-class-card-row-padding: 1px 0;
+  --pp-class-card-row-rule: none;
+  --pp-class-card-section-rule: 1px solid var(--corporate-line-row);
+  --pp-class-card-member-font: var(--corporate-font-mono);
+  --pp-class-card-member-size: 12px;
+  --pp-class-card-member-color: var(--corporate-ink2);
+  --pp-class-card-type-color: var(--corporate-ink3);
+  --pp-class-card-visibility-color: var(--corporate-ink-placeholder);
+  --pp-class-graph-dash: 6 4;
+  --pp-class-graph-marker-hollow: var(--corporate-card);
+  --pp-class-graph-label-font: var(--corporate-font-ui);
+  --pp-class-graph-label-size: 10.5px;
+  --pp-class-graph-label-weight: 500;
+  --pp-class-graph-label-line-height: 14px;
+  --pp-class-graph-label-color: var(--corporate-ink2);
+  --pp-class-graph-label-background: var(--corporate-card);
+  --pp-class-graph-label-border: 1px solid var(--corporate-line);
+  --pp-class-graph-label-radius: 999px;
+
+  /* Property rows: a filled accent dot and full ink for a required
+     property, a quiet ring and softer ink for an optional one. Chips are
+     the app's pills, small and quiet. A type that names another class is
+     the accent ink, with an arrow. */
+  --pp-class-card-required-color: var(--corporate-accent);
+  --pp-class-card-optional-color: var(--corporate-ink-placeholder);
+  --pp-class-card-required-name-color: var(--corporate-ink);
+  --pp-class-card-optional-name-color: var(--corporate-ink2);
+  --pp-class-card-deprecated-color: var(--corporate-warn);
+  --pp-class-card-chip-background: var(--corporate-surface2);
+  --pp-class-card-chip-color: var(--corporate-ink3);
+  --pp-class-card-chip-border: none;
+  --pp-class-card-chip-radius: 999px;
+  --pp-class-card-chip-font: var(--corporate-font-ui);
+  --pp-class-card-chip-font-size: 10.5px;
+  --pp-class-card-chip-weight: 500;
+  --pp-class-card-chip-line-height: 15px;
+  --pp-class-card-chip-padding: 0 6px;
+  --pp-class-card-link-color: var(--corporate-accent-ink);
+  --pp-class-card-highlight-color: var(--corporate-accent);
+  --pp-class-card-highlight-shadow: inset 0 0 0 1px var(--corporate-accent), 0 0 0 3px color-mix(in srgb, var(--corporate-accent) 22%, transparent);
+  --pp-class-graph-legend-color: var(--corporate-ink3);
+  --pp-class-graph-legend-size: 10.5px;
+  --pp-class-graph-legend-line-height: 16px;
+}
+/* Between the properties and the methods, a little air above the rule. */
+.corporate pp-class-graph .pp-class-card__section + .pp-class-card__section { margin-top: 3px; padding-top: 4px; }
 
 /* ---------------------------------------------------------------- tabs */
 /* Web Awesome tabs take the page's inks: quiet when idle, ink when chosen. */

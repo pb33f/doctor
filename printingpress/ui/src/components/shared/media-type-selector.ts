@@ -287,7 +287,7 @@ export class PpMediaTypeSelector extends LightElement {
 
     private renderDiagram(mt: MediaTypeData) {
         if (!mt.mermaidDiagram) return nothing;
-        return html`<pp-class-diagram name=${mt.mediaType} .diagram=${mt.mermaidDiagram}></pp-class-diagram>`;
+        return html`<pp-class-diagram name=${mt.mediaType} .diagram=${mt.mermaidDiagram} .classData=${mt.classDiagram ?? null}></pp-class-diagram>`;
     }
 
     private renderRawSchema(mt: MediaTypeData) {
