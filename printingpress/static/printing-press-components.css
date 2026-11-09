@@ -720,7 +720,7 @@ pp-explorer .pp-graph-canvas--dragging {
 }
 
 pp-explorer .pp-graph-canvas--dots {
-  background-image: radial-gradient(circle, var(--pp-graph-canvas-dot-color) var(--pp-graph-canvas-dot-size), transparent calc(var(--pp-graph-canvas-dot-size) + 0.5px));
+  background-image: radial-gradient(circle, var(--pp-graph-canvas-dot-color) var(--pp-graph-canvas-dot-size), transparent calc(var(--pp-graph-canvas-dot-size) + var(--pp-graph-canvas-dot-fade, 0.5px)));
   background-size: var(--pp-graph-canvas-dot-gap) var(--pp-graph-canvas-dot-gap);
 }
 
@@ -1118,4 +1118,499 @@ pp-explorer .pp-graph-violations__count--info { color: var(--pp-color-primary); 
   0% { transform: rotate(0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); }
   50% { transform: rotate(900deg); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
   100% { transform: rotate(1800deg); }
+}
+
+/*
+ * Class graphs (pp-class-graph): a class diagram drawn as cards, laid out by
+ * ELK. The cards take the --pp-graph-* shape tokens the explorer uses, and the
+ * --pp-diagram-* text tokens Mermaid uses, so one set of tokens styles every
+ * diagram. The tokens below are only the ones a class card needs and the
+ * explorer has no use for.
+ *
+ * --pp-class-diagram chooses the class diagram renderer: mermaid (Mermaid's
+ * SVG, the default) or cards (this graph). A host reads it when the diagram
+ * first draws.
+ *
+ * Some class tokens default to a graph or diagram token. Those defaults are
+ * fallbacks in the rules, not values here, so they follow a theme that sets
+ * the graph tokens on the element and not on :root:
+ *   --pp-class-card-title-size        (--pp-graph-font-size)
+ *   --pp-class-card-annotation-font   (--pp-graph-font)
+ *   --pp-class-card-member-font       (--pp-diagram-font)
+ *   --pp-class-card-member-size       (--pp-diagram-font-size)
+ *   --pp-class-card-type-color        (--pp-graph-node-text-muted)
+ *   --pp-class-card-visibility-color  (--pp-graph-node-text-muted)
+ *   --pp-class-graph-marker-hollow    (--pp-graph-node-fill) the inside of a hollow marker
+ *   --pp-class-graph-label-font       (--pp-graph-font)
+ *   --pp-class-graph-label-color      (--pp-graph-node-text-muted)
+ *   --pp-class-graph-label-background (--pp-diagram-background)
+ *   --pp-class-graph-label-border     (1px solid --pp-graph-node-border-color)
+ *   --pp-class-graph-label-radius     (--pp-graph-badge-radius)
+ *
+ * Property rows. A row starts with a dot: filled when the schema requires
+ * the property, a ring when it is optional. Quiet chips after the name hold
+ * the format, enum values and flags. A type that names another class is a
+ * link, in the link colour with an arrow. One font per row: the name, the
+ * type and a linked type all take the member font, size and line height;
+ * only the chips are a smaller pill.
+ *   --pp-class-card-required-color      (--pp-color-primary) the filled dot
+ *   --pp-class-card-optional-color      (--pp-graph-node-text-muted) the ring
+ *   --pp-class-card-required-name-color (--pp-graph-node-text)
+ *   --pp-class-card-optional-name-color (--pp-class-card-member-color)
+ *   --pp-class-card-deprecated-color    (--pp-graph-deprecated-color) name struck through
+ *   --pp-class-card-chip-background     (--pp-graph-badge-background)
+ *   --pp-class-card-chip-color          (--pp-graph-node-text-muted)
+ *   --pp-class-card-chip-border         (none)
+ *   --pp-class-card-chip-radius         (--pp-graph-badge-radius)
+ *   --pp-class-card-chip-font           (--pp-graph-badge-font)
+ *   --pp-class-card-link-color          (--pp-color-primary)
+ *   --pp-class-card-highlight-color     (--pp-graph-node-active-color) the card a link panned to
+ *   --pp-class-card-highlight-shadow    (an inset ring in the highlight colour)
+ *   --pp-class-graph-legend-*           (the relation label tokens) the legend at the foot
+ */
+:root {
+  --pp-class-diagram: mermaid;
+
+  /* Cards. */
+  --pp-class-card-min-width: 160px;
+  --pp-class-card-max-width: 360px;
+  --pp-class-card-header-padding: 8px 12px;
+  --pp-class-card-row-padding: 4px 12px;
+  --pp-class-card-annotation-size: 11px;
+  --pp-class-card-member-line-height: 1.35;
+  --pp-class-card-presence-size: 6px;
+  --pp-class-card-presence-ring-width: 1px;
+  --pp-class-card-chip-font-size: 10.5px;
+  --pp-class-card-chip-line-height: 1.35;
+  --pp-class-card-chip-padding: 0 6px;
+  --pp-class-card-chip-gap: 3px;
+  --pp-class-card-chip-max-width: 20ch;
+
+  /* Relation lines. Dashed kinds (realization, dependency, negation) take the dash. */
+  --pp-class-graph-dash: 5 4;
+
+  /* Relation labels and cardinalities. */
+  --pp-class-graph-label-size: 11px;
+
+  /* The legend at the foot of the graph. */
+  --pp-class-graph-legend-size: 11px;
+  --pp-class-graph-legend-line-height: 16px;
+  --pp-class-graph-legend-padding: 3px 10px;
+  --pp-class-graph-legend-gap: 12px;
+  --pp-class-graph-legend-inset: 10px;
+}
+
+pp-class-graph {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+pp-class-graph .pp-class-graph__canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--pp-graph-canvas-background);
+  cursor: grab;
+  user-select: none;
+}
+
+pp-class-graph .pp-class-graph__canvas--dragging {
+  cursor: grabbing;
+}
+
+pp-class-graph .pp-class-graph__canvas--dots {
+  background-image: radial-gradient(circle, var(--pp-graph-canvas-dot-color) var(--pp-graph-canvas-dot-size), transparent calc(var(--pp-graph-canvas-dot-size) + var(--pp-graph-canvas-dot-fade, 0.5px)));
+  background-size: var(--pp-graph-canvas-dot-gap) var(--pp-graph-canvas-dot-gap);
+}
+
+pp-class-graph .pp-class-graph__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Cards and labels are measured here, out of sight, before the layout. */
+pp-class-graph .pp-class-graph__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+
+pp-class-graph :is(.pp-class-graph__measure-card, .pp-class-graph__measure-label) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+}
+
+pp-class-graph :is(.pp-class-graph__node, .pp-class-graph__label-object) {
+  overflow: visible;
+}
+
+pp-class-graph .pp-class-graph__node-body > .pp-class-card {
+  width: 100%;
+  height: 100%;
+}
+
+pp-class-graph .pp-class-graph__error {
+  padding: var(--pp-space);
+  border: 1px solid var(--pp-color-error);
+  background: var(--pp-color-error-soft);
+  color: var(--pp-color-error);
+}
+
+/* Relation lines and their UML markers. */
+
+pp-class-graph .pp-class-graph__edge {
+  fill: none;
+  stroke: var(--pp-graph-edge-color);
+  stroke-width: var(--pp-graph-edge-width);
+  stroke-linecap: var(--pp-graph-edge-linecap);
+  stroke-linejoin: var(--pp-graph-edge-linejoin);
+}
+
+pp-class-graph .pp-class-graph__edge--dashed {
+  stroke-dasharray: var(--pp-class-graph-dash);
+}
+
+pp-class-graph .pp-class-graph__marker path {
+  stroke: var(--pp-graph-edge-color);
+  stroke-width: var(--pp-graph-edge-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+pp-class-graph :is(.pp-class-graph__marker--triangle, .pp-class-graph__marker--diamond-hollow) path {
+  fill: var(--pp-class-graph-marker-hollow, var(--pp-graph-node-fill));
+}
+
+pp-class-graph .pp-class-graph__marker--diamond-filled path {
+  fill: var(--pp-graph-edge-color);
+}
+
+pp-class-graph :is(.pp-class-graph__marker--arrow, .pp-class-graph__marker--cross) path {
+  fill: none;
+}
+
+pp-class-graph .pp-class-graph__label-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+pp-class-graph .pp-class-graph__label {
+  box-sizing: border-box;
+  padding: 1px 7px;
+  border: var(--pp-class-graph-label-border, 1px solid var(--pp-graph-node-border-color));
+  border-radius: var(--pp-class-graph-label-radius, var(--pp-graph-badge-radius));
+  background: var(--pp-class-graph-label-background, var(--pp-diagram-background));
+  color: var(--pp-class-graph-label-color, var(--pp-graph-node-text-muted));
+  font-family: var(--pp-class-graph-label-font, var(--pp-graph-font));
+  font-size: var(--pp-class-graph-label-size);
+  font-weight: var(--pp-class-graph-label-weight, normal);
+  line-height: var(--pp-class-graph-label-line-height, 16px);
+  white-space: nowrap;
+}
+
+pp-class-graph .pp-class-graph__label--cardinality {
+  padding: 0 2px;
+  border-color: transparent;
+  background: none;
+}
+
+/* Class cards. */
+
+pp-class-graph .pp-class-card {
+  box-sizing: border-box;
+  padding: var(--pp-class-card-padding, 0);
+  min-width: var(--pp-class-card-min-width);
+  max-width: var(--pp-class-card-max-width);
+  overflow: hidden;
+  border: var(--pp-graph-node-border-width) var(--pp-graph-node-border-style) var(--pp-graph-node-border-color);
+  border-radius: var(--pp-graph-node-radius);
+  background: var(--pp-graph-node-fill);
+  box-shadow: var(--pp-graph-node-shadow);
+  color: var(--pp-graph-node-text);
+  font-family: var(--pp-graph-font);
+  font-size: var(--pp-graph-font-size);
+  line-height: 1.35;
+  text-align: left;
+  text-transform: var(--pp-graph-text-case);
+}
+
+/* The top line: the annotations, such as object. Themes set the marks
+   around them and their case. */
+pp-class-graph .pp-class-card__top {
+  display: flex;
+  min-height: var(--pp-class-card-top-height, auto);
+  align-items: center;
+  gap: 6px;
+  padding: var(--pp-class-card-top-padding, 8px 12px 0);
+  color: var(--pp-diagram-annotation);
+  font-family: var(--pp-class-card-annotation-font, var(--pp-graph-font));
+  font-size: var(--pp-class-card-annotation-size);
+  font-weight: var(--pp-class-card-annotation-weight, normal);
+  line-height: 1.3;
+  text-transform: var(--pp-class-card-annotation-case, none);
+}
+
+pp-class-graph .pp-class-card__annotation::before {
+  content: var(--pp-class-card-annotation-open, "«");
+}
+
+pp-class-graph .pp-class-card__annotation::after {
+  content: var(--pp-class-card-annotation-close, "»");
+}
+
+/* The body holds the name and the rows. A theme can give it a fill and
+   corners, so it reads as a well inside the card. */
+pp-class-graph .pp-class-card__body {
+  display: grid;
+  gap: var(--pp-class-card-body-gap, 0);
+  padding: var(--pp-class-card-body-padding, 0);
+  border-radius: var(--pp-class-card-body-radius, 0);
+  background: var(--pp-class-card-body-fill, transparent);
+}
+
+pp-class-graph .pp-class-card__name {
+  overflow: hidden;
+  padding: var(--pp-class-card-name-padding, var(--pp-class-card-header-padding));
+  border-bottom: var(--pp-class-card-name-rule, var(--pp-graph-node-header-rule));
+  color: var(--pp-diagram-title);
+  font-family: var(--pp-graph-title-font);
+  font-size: var(--pp-class-card-title-size, var(--pp-graph-font-size));
+  font-weight: var(--pp-graph-title-weight);
+  line-height: var(--pp-class-card-title-line-height, 1.35);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__top + .pp-class-card__body .pp-class-card__name {
+  padding-top: var(--pp-class-card-name-gap, 2px);
+}
+
+pp-class-graph .pp-class-card__name:last-child {
+  border-bottom: none;
+}
+
+pp-class-graph .pp-class-card__section + .pp-class-card__section {
+  border-top: var(--pp-class-card-section-rule, var(--pp-graph-node-header-rule));
+}
+
+pp-class-graph :is(.pp-class-card__member, .pp-class-card__more) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: var(--pp-class-card-row-padding);
+  border-bottom: var(--pp-class-card-row-rule, var(--pp-graph-node-row-rule));
+  font-family: var(--pp-class-card-member-font, var(--pp-diagram-font));
+  font-size: var(--pp-class-card-member-size, var(--pp-diagram-font-size));
+  line-height: var(--pp-class-card-member-line-height);
+  white-space: nowrap;
+}
+
+pp-class-graph :is(.pp-class-card__member, .pp-class-card__more):last-child {
+  border-bottom: none;
+}
+
+pp-class-graph .pp-class-card__member--property { color: var(--pp-class-card-member-color, var(--pp-diagram-member)); }
+pp-class-graph .pp-class-card__member--method { color: var(--pp-diagram-method); }
+pp-class-graph .pp-class-card__member--static .pp-class-card__member-name { text-decoration: underline; }
+pp-class-graph .pp-class-card__member--abstract .pp-class-card__member-name { font-style: italic; }
+
+pp-class-graph .pp-class-card__visibility {
+  flex: 0 0 auto;
+  width: 1ch;
+  color: var(--pp-class-card-visibility-color, var(--pp-graph-node-text-muted));
+}
+
+pp-class-graph .pp-class-card__member-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__member-type {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  padding-left: 12px;
+  overflow: hidden;
+  color: var(--pp-class-card-type-color, var(--pp-graph-node-text-muted));
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__more {
+  color: var(--pp-graph-node-text-muted);
+  font-style: italic;
+}
+
+/* The dot before a property: filled when required, a ring when optional.
+   The legend draws the same dot. */
+pp-class-graph .pp-class-card__presence {
+  flex: 0 0 auto;
+  align-self: center;
+  box-sizing: border-box;
+  width: var(--pp-class-card-presence-size);
+  height: var(--pp-class-card-presence-size);
+  border-radius: 50%;
+}
+
+pp-class-graph .pp-class-card__presence--required {
+  background: var(--pp-class-card-required-color, var(--pp-color-primary));
+}
+
+pp-class-graph .pp-class-card__presence--optional {
+  border: var(--pp-class-card-presence-ring-width) solid var(--pp-class-card-optional-color, var(--pp-graph-node-text-muted));
+}
+
+pp-class-graph .pp-class-card__member--required .pp-class-card__member-name {
+  color: var(--pp-class-card-required-name-color, var(--pp-graph-node-text));
+}
+
+pp-class-graph .pp-class-card__member--optional .pp-class-card__member-name {
+  color: var(--pp-class-card-optional-name-color, var(--pp-class-card-member-color, var(--pp-diagram-member)));
+}
+
+pp-class-graph .pp-class-card__member--deprecated .pp-class-card__member-name {
+  color: var(--pp-class-card-deprecated-color, var(--pp-graph-deprecated-color));
+  text-decoration: line-through;
+}
+
+/* Chips: the format, enum values and flags, as small quiet pills. */
+pp-class-graph .pp-class-card__chips {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-self: center;
+  gap: var(--pp-class-card-chip-gap);
+  overflow: hidden;
+}
+
+pp-class-graph .pp-class-card__chip {
+  flex: 0 0 auto;
+  padding: var(--pp-class-card-chip-padding);
+  border: var(--pp-class-card-chip-border, none);
+  border-radius: var(--pp-class-card-chip-radius, var(--pp-graph-badge-radius));
+  background: var(--pp-class-card-chip-background, var(--pp-graph-badge-background));
+  color: var(--pp-class-card-chip-color, var(--pp-graph-node-text-muted));
+  font-family: var(--pp-class-card-chip-font, var(--pp-graph-badge-font));
+  font-size: var(--pp-class-card-chip-font-size);
+  font-weight: var(--pp-class-card-chip-weight, normal);
+  line-height: var(--pp-class-card-chip-line-height);
+  text-transform: none;
+  white-space: nowrap;
+}
+
+pp-class-graph .pp-class-card__chip--enum {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: var(--pp-class-card-chip-max-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__chip--deprecated {
+  color: var(--pp-class-card-deprecated-color, var(--pp-graph-deprecated-color));
+}
+
+/* A type that names another class is a button that looks like a link. */
+pp-class-graph .pp-class-card__member-type--linked {
+  color: var(--pp-class-card-link-color, var(--pp-color-primary));
+}
+
+pp-class-graph .pp-class-card__type-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pp-class-card-link-focus-radius, 2px);
+  background: none;
+  color: var(--pp-class-card-link-color, var(--pp-color-primary));
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+pp-class-graph .pp-class-card__type-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+pp-class-graph .pp-class-card__type-link:focus-visible {
+  outline: var(--pp-class-card-link-focus-outline, 1px solid currentColor);
+  outline-offset: 1px;
+}
+
+pp-class-graph .pp-class-card__link-arrow {
+  margin-left: var(--pp-class-card-link-arrow-gap, 0.3ch);
+}
+
+pp-class-graph :is(.pp-class-card__type-sep, .pp-class-card__type-part) {
+  color: var(--pp-class-card-type-color, var(--pp-graph-node-text-muted));
+}
+
+/* One font per row. The name, the type, a linked type and its arrow set
+   the same family, size, weight and line height here, by name, so a button
+   or a theme rule cannot give one of them another size. */
+pp-class-graph :is(.pp-class-card__visibility, .pp-class-card__member-name, .pp-class-card__member-type,
+  .pp-class-card__type-link, .pp-class-card__link-arrow, .pp-class-card__type-sep, .pp-class-card__type-part) {
+  font-family: var(--pp-class-card-member-font, var(--pp-diagram-font));
+  font-size: var(--pp-class-card-member-size, var(--pp-diagram-font-size));
+  font-weight: var(--pp-class-card-member-weight, normal);
+  line-height: var(--pp-class-card-member-line-height);
+}
+
+/* The card a link panned to. Programmatic focus lands on its body; the
+   highlight is the focus mark. */
+pp-class-graph .pp-class-graph__node-body:focus {
+  outline: none;
+}
+
+pp-class-graph .pp-class-graph__node-body--highlighted > .pp-class-card {
+  border-color: var(--pp-class-card-highlight-color, var(--pp-graph-node-active-color));
+  box-shadow: var(--pp-class-card-highlight-shadow, inset 0 0 0 1px var(--pp-class-card-highlight-color, var(--pp-graph-node-active-color)));
+}
+
+/* The legend: one line at the foot of the graph that explains the row marks.
+   It does not catch the mouse, so a drag can start under it. */
+pp-class-graph .pp-class-graph__legend {
+  position: absolute;
+  bottom: var(--pp-class-graph-legend-inset);
+  left: var(--pp-class-graph-legend-inset);
+  display: flex;
+  align-items: center;
+  gap: var(--pp-class-graph-legend-gap);
+  padding: var(--pp-class-graph-legend-padding);
+  border: var(--pp-class-graph-legend-border, var(--pp-class-graph-label-border, 1px solid var(--pp-graph-node-border-color)));
+  border-radius: var(--pp-class-graph-legend-radius, var(--pp-class-graph-label-radius, var(--pp-graph-badge-radius)));
+  background: var(--pp-class-graph-legend-background, var(--pp-class-graph-label-background, var(--pp-diagram-background)));
+  color: var(--pp-class-graph-legend-color, var(--pp-graph-node-text-muted));
+  font-family: var(--pp-class-graph-legend-font, var(--pp-class-graph-label-font, var(--pp-graph-font)));
+  font-size: var(--pp-class-graph-legend-size);
+  line-height: var(--pp-class-graph-legend-line-height);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+pp-class-graph .pp-class-graph__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+pp-class-graph .pp-class-graph__legend-link {
+  color: var(--pp-class-card-link-color, var(--pp-color-primary));
 }

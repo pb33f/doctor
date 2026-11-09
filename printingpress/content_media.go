@@ -287,7 +287,11 @@ func (c *contentRenderer) mediaTypeBlock(mt, propsFrom *ppmodel.MediaTypeInfo, c
 	}
 	if mt.MermaidDiagram != "" {
 		w.WriteString(`<pp-class-diagram name="` + html.EscapeString(mt.MediaType) + `" data-pp-owner="` + owner + `"><script type="text/plain" class="pp-mermaid-data">` +
-			strings.ReplaceAll(mt.MermaidDiagram, "</", `<\/`) + `</script></pp-class-diagram>`)
+			strings.ReplaceAll(mt.MermaidDiagram, "</", `<\/`) + `</script>`)
+		if data := classDiagramJSON(mt.ClassDiagram); data != "" {
+			w.WriteString(`<script type="application/json" class="` + classDiagramDataClass + `">` + data + `</script>`)
+		}
+		w.WriteString(`</pp-class-diagram>`)
 	}
 	if len(mt.Extensions) > 0 {
 		w.WriteString(`<div class="media-type-extensions"><h4>` + html.EscapeString(mt.MediaType) + ` Extensions</h4>` + c.extensions(mt.Extensions, owner) + `</div>`)

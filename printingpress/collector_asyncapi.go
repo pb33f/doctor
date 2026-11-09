@@ -309,7 +309,7 @@ func (pp *PrintingPress) collectAsyncAPISchemaModel(name string, proxy *highbase
 					},
 				}, diagramatron.DefaultMermaidConfig())
 				if len(diagram.Relationships) > 0 {
-					page.MermaidDiagram = diagram.Render()
+					page.MermaidDiagram, page.ClassDiagram = renderClassDiagram(diagram)
 				}
 			}
 		}
@@ -719,7 +719,7 @@ func (pp *PrintingPress) asyncMessageMediaType(key string, msg *highasync.Messag
 					},
 				}, diagramatron.DefaultMermaidConfig())
 				if len(diagram.Relationships) > 0 {
-					mt.MermaidDiagram = diagram.Render()
+					mt.MermaidDiagram, mt.ClassDiagram = renderClassDiagram(diagram)
 				}
 			}
 		}

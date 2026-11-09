@@ -13,7 +13,6 @@
 0952c576e47d3f4e56dba489d409b4fbea2a60884e42b892012d57be2f10d14e  manifest.json
 09bfa070ec1825581d0ae7d9c5505c3dbb465fbefd4fb1eeda1be0f5e5b9c7e4  services/burgers/versions/1-2/specs/burger-shop/models/schemas/error.md
 09f44b17bb782ace0d913a7b95434b33bc5a028750101eec33b96766499858f5  services/trains/versions/1-2-1/specs/train-travel-api/operations/get-bookings.json
-0be352d6ebd1e865574552bd5f35cce51ea7df00416d6dcf76fdb7e696c30a2a  static/printing-press-ui.css
 0c484bc756a3dd213a77d25efbf81604109669e52e8ab8488cf2ef11eacd8b4d  services/trains/versions/1-2-1/specs/train-travel-api/models/headers/cache-control.md
 0c8507ad5a645f1ecb59f02bba9de351be94a4e6fabcaf5332515bbca68e2690  services/trains/versions/1-2-1/specs/train-travel-api/operations/new-booking.html
 0e004d6b4697e2c1200f2bda21c0dfa095a8769ff52de1ffba453130806a6cbe  services/burgers/versions/1-2/specs/burger-shop/operations/list-burger-dressings.html
@@ -24,7 +23,6 @@
 154569979c907a12ed7158eeb571fbe172b6f41ba73750c91f6712e43185d86a  services/trains/versions/1-2-1/specs/train-travel-api/models/parameters/limit.html
 158a19696117a8981397de24fa656cb08499979529739427aceb2c84ce6e1546  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/booking-payment.html
 159351b052ee1fd60731155e9612066ec290ef1b4f24cc3841956883b516306b  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/operations/create-booking.js
-18750225c8b389451be8959d74f227348adbad58a7663292e5bd64996934658f  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/fries-diagram.js
 193b4f40882f73ca840ed374ca27e2d7112e0cba9470c8976f7ef3da3156bd42  services/burgers/versions/1-2/specs/burger-shop/data/pages/models/parameters/burger-header.js
 1b25f109138eb5377c5aee0c4c96406543febfdeac4edf8c55b311491d88612c  services/burgers/versions/1-2/specs/burger-shop/models/examples/quarter-pounder.html
 1b277c935c2bd37e9f3219f57f08dc94d9c6a5b09cef1fbf109b83edc7067505  services/burgers/versions/1-2/specs/burger-shop/models/schemas/error.json
@@ -100,13 +98,14 @@
 46a8e6473727c551a569ae566d35fae3053e8690d2301c6e27563c757cf77e84  services/trains/versions/1-2-1/specs/train-travel-api/operations/get-trips.md
 46ec4b54a1f5bb0ae2e92d52eb71237279a7f2f58f475ab2850f868a584d7168  services/burgers/versions/1-2/llms.txt
 477045f4700a5daff8f3c5d740a00e1bb94a717241a3d267907a8f417e74a61d  services/burgers/versions/1-2/specs/burger-shop/models/schemas/dressing.json
+48f9127223fd31f4dc1b1e56cdd21da5343cf1c85794d974f6ab06d0b28d61b0  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/fries-diagram.js
 4c73cabbabb68ce82126d0fd5e81764f91ba45d4e0044a4f518ae90c74b35206  services/burgers/versions/1-2/specs/burger-shop/models/security/apikey-scheme.json
 4c7c8f1cba1866a7f983e1e857c6aec14e43da3a208980b22026840d74575f77  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/links-pagination.html
 4c9785f7acec4cea7882c1d28beaf8231768a9760abc3bf8272e0194a649454c  services/trains/versions/1-2-1/specs/train-travel-api/operations/create-booking-payment.json
 4ce26f5f968eaedefa9740bcc30c3ed2b4f9682c0d078e9795faa66c73e98fbb  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/operations/get-trips.js
 4d5490e45418c97a116e79c8bdd63c64288388827f13ddf392e1b3df22d6c05f  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/links-pagination.md
 4dd1d4bb5dbc88c7114ee75b75998752709177be11d62a616e4eb5b2f24d6bb9  guides.html
-4ec09815cff86e235275a18bbd4e89e8dd3d58e514ca004912427fb9d1d11a6d  services/trains/versions/1-2-1/specs/train-travel-api/data/viz/models/schemas/booking-payment-diagram.js
+4de3290c265baf75fdd691851b6f827bb00ed0dc66f17a59fc0a8632085b8b7d  services/trains/versions/1-2-1/specs/train-travel-api/data/viz/models/schemas/booking-payment-diagram.js
 50a1f0ef428f87aa06aaf66db53e9c44a32ccfc0c2282b47eb71956e0326a752  services/burgers/versions/1-2/specs/burger-shop/AGENTS.md
 51b9c4168b12b378acde3131234ffe2b2fa5ed3c80a944a7dc864bb515b469cf  static/icons/chevron-right.svg
 52821dde0be208d39cb5275308d787d0341516a25983ad859f75086490b49b22  services/trains/versions/1-2-1/specs/train-travel-api/models/responses/bad-request.json
@@ -130,6 +129,7 @@
 653c026664aaca7e89e314b55fbbabb54af37b839cbb08fb2975fb3a33c2d4e6  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/operations/get-bookings.js
 67d8b2c3f35f18e005b7c799703236459e167c4254a2dd6c14d490a0ff628dba  services/burgers/versions/1-2/specs/burger-shop/models/examples/quarter-pounder.json
 685774867b58ebf81993f3af3e3b3c7cb1ee0b2628343fbf31dfe8fb7c3817b4  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/models/headers/rate-limit.js
+69b49516b1d151bf3db6b5f0382174b1ea4fe7b7fe11941f0c791e59d5c947b9  static/printing-press-ui.css
 6ad59fac1cccb6fe887bf22a02f03091406e6ebb137e60904ee56b485709a1db  services/burgers/versions/1-2/specs/burger-shop/index.html
 6ba508353821c2f9dda161ceb763eb870c521b5f1c03ff597b1b46f0cb45d612  services/trains/versions/1-2-1/specs/train-travel-api/models/responses/too-many-requests.md
 6c4336b1cece1ff7b3c87032818b498eaf3ad6af76b048083be529f42fccedaa  services/trains/versions/1-2-1/specs/train-travel-api/models/responses/not-found.json
@@ -144,7 +144,6 @@
 71cdf7d11c6957c33c6e302835f2da73ea12ff0c51543422d88a3d569b033e15  services/trains/versions/1-2-1/specs/train-travel-api/models/headers/retry-after.html
 723661228a9669aa9023c666aa553f55c90943c4569e55b2557ef4e1eecdd01b  services/trains/versions/1-2-1/specs/train-travel-api/llms-operations.txt
 72be1ffbedea58a5cf68b136627439b42c26643765f230fc807496998ed2141d  static/icons/sun.svg
-731f9b47b1f540387c548a7536c27f824f5fa0ecdda5d1b87a7d0e451fddad10  static/printing-press-components.css
 7329cb5547ca87eeda9d203ad50a9a95370e31a52b1451188d9a533142be2d9c  services/burgers/versions/1-2/specs/burger-shop/models/links/index.html
 738c3d4119e3c8298b39b9881fa1a193255b7c0b715b6289ccca24dcf4bf3577  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/models/responses/not-found.js
 746b8ea358d1cc663b0f644da44e12a7e67faa9e8fa470362dc60b4e4e6b0e9f  static/fonts/BerkeleyMono-Italic.woff2
@@ -155,14 +154,11 @@
 760bef7ac4c475440b4c20373bacd784be16defd5c675dd16e008eb0c8763afa  services/burgers/versions/1-2/specs/burger-shop/data/pages/models/links/another-locate-burger.js
 7674cc6b37ae10025923507134c88bf66f8f361698f5ac053d3563e709ca32de  services/trains/versions/1-2-1/specs/train-travel-api/operations/create-booking-payment.html
 772a8b246f426315468e405770c5b3011855026371a6af25ffbf62ab6bdb24cc  services/burgers/versions/1-2/specs/burger-shop/models/request-bodies/index.html
-779ee7b097700539c28a70ec2c4ca5fe04befd0566a30992ca84f2f50220810b  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/some-payload-diagram.js
 78028773c42bb82e220abd6bec7d638b0a8d763dc8399d51d72931b39fd2f7e8  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/booking.json
 781bb206c565bfe8333b03aa3736ee9443566d9dc772f40afb4fce3ded351e7b  services/trains/versions/1-2-1/specs/train-travel-api/models/responses/unauthorized.json
 7a103d9d163e890b1a6e1704bfe194a8ecd98de2769256022961d4c176084fa2  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/links-origin.md
-7bc704681ef311d11627aad45947bc4be56f785343d078b550d6bd57f382c2ff  static/printing-press-lite.js
 7c57f7cb2b52e1fa1a9fabd95934b41ac0cf6b0fe3069b027fee1942f0999d8b  services/trains/versions/1-2-1/specs/train-travel-api/llms-models.txt
 7c8d92e32ad97d76c3132e2ff185383b25337f918228d564c3fec76935ea8efc  services/burgers/versions/1-2/specs/burger-shop/models/schemas/dressing.md
-7d77d3790d21d0fbfbc0619885e7cd954d2de4dd86fd464c078479ad8aa09e05  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/burger-diagram.js
 7ef7f90621b2ff1256a6e891a3b7351866ecddfbbc44564c6e4ba9b0e6e083d2  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/models/responses/conflict.js
 7f223e6803aa51e8ad347ef7c37cae7554a44d752afad54c25e5dc84a6ef8df8  services/trains/versions/1-2-1/specs/train-travel-api/llms-models-0001.txt
 7fdc5f75af6224decce1b21bb5368d8e0d2b8ab05a8586f570560b9c920fdbc9  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/problem.json
@@ -176,6 +172,7 @@
 84208d8395d7218ad87bfda5e9565a521f7c094a4d725308b969b8dd9ee3467a  static/webawesome.css
 84c72c7bc78460f764a46708d2b085009d5eed3b8138b02d4947cfb3b058179a  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/models/schemas/links-pagination.js
 84f60661111a0ce03a599739d0201dd0192640e14773b288f3480840a355205a  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/links-booking.md
+85a3ee5a25f1bfc732ad05c284840ace44875ab284ac6b56aca85d716bcdb4d4  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/some-payload-diagram.js
 85a7a900d3ead9797eea89df33f9147dc21b1f3e6faec9a6275bf29fe061d7b1  services/burgers/versions/1-2/specs/burger-shop/models/responses/dressing-response.html
 8681f351d624171f9f64e24eb7d8fbc4f157e68f0b1a8ebb1fbb1505de3d2b7b  static/fonts/BerkeleyMono-Regular.woff2
 87933813b1a18341a2cdad3947ad7a56d906a0212bdbf789888f6802bbb38831  services/trains/versions/1-2-1/specs/train-travel-api/data/viz/models/schemas/links-origin-graph.js
@@ -224,12 +221,12 @@ a0ca0771cc3b2fa5b8a26d075b6469303a80719c5df83c5fc9044576f9bb3efe  services/train
 a18a78dababab7462e5b18e4514ab538c44ca46883eb8ab94c125220432a7b84  services/trains/versions/1-2-1/specs/train-travel-api/operations/get-stations.json
 a223445c12585a9c84ea6fe9cee1330e2508a605a1955196a9b57ef0a805902c  services/burgers/versions/1-2/specs/burger-shop/data/pages/models/security/jwtscheme.js
 a32b3c562bc9a92583689d82e257c29da138b3215e563462f26da867e9648d9f  services/burgers/versions/1-2/specs/burger-shop/operations/get-dressing.json
+a44cd51b2eccd78a047f7aff098ee5c95d3f1f459faa4acd5497ec981b0912d7  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/burger-diagram.js
 a7434d75b74f1e7259377a29117ac00cb9daf810c0784ad9e0203aa347100e20  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/models/schemas/booking.js
 a7720dafa19ee9783697b98fe85fc15bb1e8a06ae90d1dd17ae66b09c4f1f809  services/burgers/versions/1-2/specs/burger-shop/data/pages/models/request-bodies/burger-request.js
 aacaf98401882dedeba4056fd5c91626b4720718012b359fdc8bd12a56bb8391  services/trains/versions/1-2-1/specs/train-travel-api/models/responses/not-found.md
 aaf3a98e8d5e7e6cef307c8191910297a131fc95aa1c457c7001be14d04fe083  guide.md
 ab41d7c6e0f90ae23eb75243f1507bb99bb0956f01fea4d38cbacab3c55266df  services/trains/versions/1-2-1/specs/train-travel-api/data/viz/models/schemas/problem-graph.js
-ab69b8f7edd2902248ceb320670726790310ba1778ec8d56fdeee552f52db806  static/printing-press.js
 abbe22f2216557720a343a6fef9710893987e5381e18e02e8b9f49893f844512  services/trains/versions/1-2-1/specs/train-travel-api/tags/bookings.html
 ac465e1a462cbebd59ba4de791042a117847a043bf36d2cf54e30007eaf252f7  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/fries-graph.js
 ac8638aed107b377447d2c5056d77a6d31f88ed16dfdb29a512dc0be939b6584  services/burgers/versions/1-2/specs/burger-shop/models/request-bodies/burger-request.json
@@ -246,6 +243,7 @@ b512bb1479aea5e8d14e8e93fdd3fe6853c0e1e81c4cf41a4755274e761e7464  index.json
 b548a1b92393d0c76ef7f7b45efa6510dd03c15ff4a5fd2d6821f4f512967209  static/themes/pb33f/tokens.css
 b58fdd5db30b12f7f52365c1192f474d3a939121d988ee2180becef81ed300a7  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/links-booking.json
 b5bea9878ec3ec6d8bc38a1a7323d2f3decabc2ff7e285d2fd18a12fed2bb42d  services/trains/versions/1-2-1/specs/train-travel-api/models/parameters/limit.json
+b7c120c717c34068d9f3d28fc7fc266899a16c550ebb9351f445de29622e627f  static/printing-press-components.css
 b819352754ccf99a06f822f23291f1ac83a02e23ba911b2da276ec0a363b1585  services/burgers/versions/1-2/specs/burger-shop/llms-operations.txt
 b8fd39ff8acec0a1f588f8498b7928e9a37f77e6d621072c99707509b79b5cac  services/trains/versions/1-2-1/specs/train-travel-api/models/parameters/page.md
 b94ab19ecb5c7715e84a0d20bb7d7ac3914c910d7c8ee070da1f6c43be4f4ea7  static/icons/grip-vertical.svg
@@ -293,7 +291,6 @@ d9c4c232d4855485389246b74cda0f6c8fc7821b8751754ccc67b5b6e5b4c242  services/burge
 d9f6140ce293a865c3592d8935a333144ab7bf33fee6cc898431c9e42a03899a  services/trains/versions/1-2-1/specs/train-travel-api/tags/payments.html
 dba4b01fbca03a2a5244cfd43554ea667c5215ec326c96df8451873618006a09  services/burgers/versions/1-2/specs/burger-shop/models/examples/quarter-pounder.md
 dc598030123103ff0eda865f5d84716e434503185db2475b97c98d3d1ba39ead  .printingpress-catalog-agent-content.json
-dd401fab089eededf316686edc43e3476bd44b0ba48ff8490066d7162116c808  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/dressing-diagram.js
 dd6c82c2cb0fe6ce65a0ada946914a05a31d475b0c449dbbe6f0e639177d2dba  services/trains/versions/1-2-1/specs/train-travel-api/operations/new-booking.json
 ddbf0bd40660dbced9e32ee7adbc7a7b8e90c301aadd3beaa08028f270475b05  services/burgers/versions/1-2/specs/burger-shop/models/schemas/fries.html
 de4aad1cc211de9276b0b14c9933bd7e82796d429782837b4479971f6ed5353c  services/burgers/versions/1-2/specs/burger-shop/tags/burgers.html
@@ -319,11 +316,13 @@ ecc9a388f1b88f36eeae43b89e061aefe39240d237b7dc30d0d91c7a91371cd5  services/burge
 ecf08357b40663871d61aab656dd495d652c3edc0d07e46fe1ff0f06cb1a7e79  services/trains/versions/1-2-1/specs/train-travel-api/operations/new-booking.md
 ee40cb82643b58fce52c31e6d67a2589e177c9881a78d1937ed2cdba262267f7  services/burgers/versions/1-2/specs/burger-shop/models/headers/use-oil.md
 ee88198e9bcba6f48a749af0637f0daa73c116875ba814b73054018a118843df  services/burgers/versions/1-2/specs/burger-shop/models/parameters/burger-header.md
+eeeec5235bd399aa34142b1d50610f2d609cb547e974def0fbb63d96a32a3449  static/printing-press-lite.js
 f05d2f0e25c97627c516a23f46b83e76c105491ae9bbbe88a976d15fa5230ed9  services/burgers/versions/1-2/specs/burger-shop/models/links/another-locate-burger.json
 f16e88a5929872c3fb058a3f130d64fda2630baf7bc36b960919a2b0011f2c0f  services/burgers/versions/1-2/specs/burger-shop/models/schemas/burger.md
 f286457f1614289b4b324407cc47fd5848f158e97613f3335eeccc594b5bf939  services/burgers/versions/1-2/specs/burger-shop/models/links/another-locate-burger.md
 f28ef5ccae53610d7a1c0c60ce043ee330072000b648f43e314f64211342f928  services/burgers/versions/1-2/specs/burger-shop/llms-operations-0001.txt
 f2f7c09e991e18c5363d54d1027910efba3ca9c42eca8dee2ee68d4e2145b9c5  services/burgers/versions/1-2/specs/burger-shop/data/pages/models/schemas/drink.js
+f3921f7c03147d8cea36e3d5c52e339b9b0e6ab91b141dee8b4fa00b88d7ec03  static/printing-press.js
 f454fda16d2949036b0a3b266439e5013a6c7c87d68c6c1baefb966150744710  services/trains/versions/1-2-1/specs/train-travel-api/data/pages/models/headers/retry-after.js
 f4d7dc86891a52fc552fdd79b9d420ef7ac1ab2855b92ae29495167d09217a65  services/burgers/versions/1-2/specs/burger-shop/models/security/apikey-scheme.md
 f53798d39cf411d6e925df0e204ccd26e3bc4500d628dec4bd4a3d1cabaa7fc8  services/trains/versions/1-2-1/specs/train-travel-api/models/schemas/wrapper-collection.json
@@ -338,6 +337,7 @@ fa7ccfe99a4180c41d51125a9fda3c20406dcff7fd82d3862d11e0e4a296b606  services/burge
 fad2b9e13efcee046e86ca0d4ddbdfdba2968bf72ab041f2ce496a1c0a5f6012  services/burgers/versions/1-2/specs/burger-shop/models/security/oauth-scheme.html
 faff2658ce54722e5141b1333d9d094bb7c34ca2a122232877d407191f68ffcb  services/burgers/versions/1-2/specs/burger-shop/operations/get-all-dressings.md
 fc319356bc70aa659002a86313a154b8fd19f01dc249e6b4f6013fe46e59f066  services/burgers/versions/1-2/specs/burger-shop/models/schemas/error.html
+fc513d5169b4f1a15576f7aef13353e0bbaea5b81ab1ed733406ca247aefe586  services/burgers/versions/1-2/specs/burger-shop/data/viz/models/schemas/dressing-diagram.js
 fe0cb91ef1202632503146404fd059b6f3b0283bbe682865b7ffa1ae60170d54  services/burgers/versions/1-2/specs/burger-shop/models/responses/dressing-response.json
 fe348aac083d81505ecdfc58ac2b75bfad31a75f7cc84fa34c2ce22b25a7191f  services/trains/versions/1-2-1/specs/train-travel-api/operations/create-booking.json
 fe506ae2b0b2adb88e00863e6e1f8f556c83fec6966832e0d8b387e6688972b2  services/burgers/versions/1-2/specs/burger-shop/models/schemas/drink.json

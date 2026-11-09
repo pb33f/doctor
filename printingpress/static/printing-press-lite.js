@@ -4427,7 +4427,7 @@ Please report this to https://github.com/markedjs/marked.`,e){let e=`<p>An error
                 <h4>${e.mediaType} Extensions</h4>
                 <pp-extensions extensions-json=${JSON.stringify(e.extensions)}></pp-extensions>
             </div>
-        `:k}renderDiagram(e){return e.mermaidDiagram?O`<pp-class-diagram name=${e.mediaType} .diagram=${e.mermaidDiagram}></pp-class-diagram>`:k}renderRawSchema(e){let t=e.rawSchemaJson||e.rawSchemaYaml||``;if(!t)return k;let n=e.rawSchemaJson?`json`:`yaml`;return O`
+        `:k}renderDiagram(e){return e.mermaidDiagram?O`<pp-class-diagram name=${e.mediaType} .diagram=${e.mermaidDiagram} .classData=${e.classDiagram??null}></pp-class-diagram>`:k}renderRawSchema(e){let t=e.rawSchemaJson||e.rawSchemaYaml||``;if(!t)return k;let n=e.rawSchemaJson?`json`:`yaml`;return O`
             <div class="multi-format-schema">
                 ${e.schemaFormat?O`<div class="schema-format-label">${e.schemaFormat}</div>`:k}
                 <pp-code-viewer .code=${t} .language=${n} ?pretty=${n===`json`}></pp-code-viewer>

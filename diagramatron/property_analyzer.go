@@ -104,28 +104,57 @@ func (pa *PropertyAnalyzer) DetermineVisibility(propertyName string, schema *bas
 
 // GenerateTypeString creates a type string with cardinality and optionality markers
 func (pa *PropertyAnalyzer) GenerateTypeString(schema *base.Schema, propertyName string, requiredMap map[string]bool) string {
+	baseType := pa.BaseTypeString(schema)
+	if pa.marksOptional(schema, requiredMap[propertyName]) {
+		baseType += "?"
+	}
+	return baseType
+}
+
+// BaseTypeString is the type GenerateTypeString writes, with no "?" mark.
+func (pa *PropertyAnalyzer) BaseTypeString(schema *base.Schema) string {
 	if schema == nil {
 		return "any"
 	}
-
-	baseType := "any"
-	if len(schema.Type) > 0 {
-		baseType = schema.Type[0]
-	}
-
-	if baseType == "array" {
+	if len(schema.Type) > 0 && schema.Type[0] == "array" {
 		itemType := pa.extractItemType(schema)
 		cardinality := pa.extractArrayCardinality(schema)
 		return fmt.Sprintf("%s%s[]", itemType, cardinality)
 	}
+	if len(schema.Type) > 0 {
+		return schema.Type[0]
+	}
+	return "any"
+}
 
-	if !requiredMap[propertyName] {
-		if schema.Nullable == nil || !*schema.Nullable {
-			baseType += "?"
+// marksOptional says if GenerateTypeString adds "?". It does for an optional
+// scalar, but not for an array, and not when nullable: true is set. So "?"
+// is not a full record of optional. MermaidMember.Presence is.
+func (pa *PropertyAnalyzer) marksOptional(schema *base.Schema, required bool) bool {
+	if schema == nil || required {
+		return false
+	}
+	if len(schema.Type) > 0 && schema.Type[0] == "array" {
+		return false
+	}
+	return schema.Nullable == nil || !*schema.Nullable
+}
+
+// schemaNullable says if a schema allows null: nullable: true (OpenAPI 3.0),
+// or a type list that holds "null" (OpenAPI 3.1).
+func schemaNullable(schema *base.Schema) bool {
+	if schema == nil {
+		return false
+	}
+	if schema.Nullable != nil && *schema.Nullable {
+		return true
+	}
+	for _, t := range schema.Type {
+		if t == "null" {
+			return true
 		}
 	}
-
-	return baseType
+	return false
 }
 
 func (pa *PropertyAnalyzer) extractItemType(schema *base.Schema) string {

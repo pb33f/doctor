@@ -29,7 +29,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-area pp-mermaid-renderer {
+.diagram-area :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 
@@ -108,7 +108,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-view pp-mermaid-renderer {
+.diagram-view :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 
@@ -154,7 +154,7 @@ h2 {
     overflow: hidden;
 }
 
-.diagram-full pp-mermaid-renderer {
+.diagram-full :is(pp-mermaid-renderer, pp-class-graph) {
     height: 100%;
 }
 

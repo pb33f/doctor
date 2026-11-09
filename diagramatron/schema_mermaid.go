@@ -149,18 +149,21 @@ func (w *schemaMermaidWalker) addProperties(ctx context.Context, class *MermaidC
 			continue
 		}
 		propertySchema := proxy.Schema()
-		typeName, target, cardinality := "", SchemaIdentity{}, ""
+		var pt walkerPropertyType
 		if !proxy.IsReference() && propertySchema != nil && (len(propertySchema.OneOf) > 0 || len(propertySchema.AnyOf) > 0 || len(propertySchema.AllOf) > 0) {
-			typeName = w.propertyComposition(ctx, parent, name, propertySchema, required[name])
+			pt = w.propertyComposition(ctx, parent, name, propertySchema, required[name])
 		} else {
-			typeName, target, cardinality = w.propertyType(ctx, parent, name, proxy, propertySchema, required[name])
+			pt = w.classifyPropertyType(ctx, parent, name, proxy, propertySchema, required[name])
 		}
 		displayName := name
-		if schema.Discriminator != nil && schema.Discriminator.PropertyName == name {
+		discriminator := schema.Discriminator != nil && schema.Discriminator.PropertyName == name
+		if discriminator {
 			displayName += " (discriminator)"
 		}
+		var enum *EnumInfo
 		if propertySchema != nil {
-			if enum := w.enums.AnalyzeEnum(propertySchema, name); enum != nil {
+			enum = w.enums.AnalyzeEnum(propertySchema, name)
+			if enum != nil {
 				if value := w.enums.FormatEnumForInline(enum); value != "" {
 					displayName += fmt.Sprintf(" (enum:%s)", value)
 				}
@@ -169,25 +172,54 @@ func (w *schemaMermaidWalker) addProperties(ctx context.Context, class *MermaidC
 				displayName += fmt.Sprintf(" (format:%s)", propertySchema.Format)
 			}
 		}
-		class.AddProperty(&MermaidMember{
+		member := &MermaidMember{
 			Name:       displayName,
-			Type:       typeName,
+			Type:       pt.typeString(),
 			Visibility: string(w.properties.DetermineVisibility(name, propertySchema, required)),
-		})
+			BaseType:   pt.base,
+			RefClass:   pt.target.ClassID,
+			Variants:   pt.variants,
+			Array:      pt.array,
+		}
+		if pt.target.Name == "" {
+			member.RefClass = ""
+		}
+		setPropertyFacts(member, name, propertySchema, required[name], enum)
+		member.Discriminator = discriminator
+		class.AddProperty(member)
 		count++
-		if target.Name != "" {
+		if pt.target.Name != "" {
 			w.addRelationship(&MermaidRelationship{
 				Source:      parent.ClassID,
-				Target:      target.ClassID,
+				Target:      pt.target.ClassID,
 				Type:        RelationComposition,
 				Label:       name,
-				Cardinality: cardinality,
+				Cardinality: pt.cardinality,
 			})
 		}
 	}
 }
 
-func (w *schemaMermaidWalker) propertyComposition(ctx context.Context, parent SchemaIdentity, propertyName string, schema *base.Schema, required bool) string {
+// walkerPropertyType is a property type as data: the base type, the "?"
+// mark, and the class it names, if any.
+type walkerPropertyType struct {
+	base        string
+	mark        bool
+	target      SchemaIdentity
+	cardinality string
+	array       bool
+	variants    []MemberVariant
+}
+
+// typeString is the type as the Mermaid text writes it.
+func (t walkerPropertyType) typeString() string {
+	if t.mark {
+		return t.base + "?"
+	}
+	return t.base
+}
+
+func (w *schemaMermaidWalker) propertyComposition(ctx context.Context, parent SchemaIdentity, propertyName string, schema *base.Schema, required bool) walkerPropertyType {
 	variants, relation, role := schema.OneOf, RelationAssociation, "oneOf"
 	if len(variants) == 0 {
 		variants, role = schema.AnyOf, "anyOf"
@@ -195,7 +227,7 @@ func (w *schemaMermaidWalker) propertyComposition(ctx context.Context, parent Sc
 	if len(variants) == 0 {
 		variants, relation, role = schema.AllOf, RelationComposition, "allOf"
 	}
-	types := make([]string, 0, len(variants))
+	members := make([]MemberVariant, 0, len(variants))
 	for i, proxy := range variants {
 		if w.traversalBudgetReached(ctx) {
 			break
@@ -208,56 +240,62 @@ func (w *schemaMermaidWalker) propertyComposition(ctx context.Context, parent Sc
 			if variant := proxy.Schema(); variant != nil && len(variant.Type) > 0 {
 				typeName = variant.Type[0]
 			}
-			types = append(types, typeName)
+			members = append(members, MemberVariant{Type: typeName})
 			continue
 		}
 		fallback := childIdentity(parent, fmt.Sprintf("%s_%s%d", propertyName, role, i+1), referenceName(proxy.GetReference()))
 		target := w.visit(ctx, proxy, fallback)
 		if target.Name == "" {
-			types = append(types, sanitizeID(fallback.Name))
+			members = append(members, MemberVariant{Type: sanitizeID(fallback.Name)})
 			break
 		}
-		types = append(types, sanitizeID(target.Name))
+		members = append(members, MemberVariant{Type: sanitizeID(target.Name), RefClass: target.ClassID})
 		w.addRelationship(&MermaidRelationship{Source: parent.ClassID, Target: target.ClassID, Type: relation, Label: propertyName})
 	}
-	if len(types) == 0 {
-		types = append(types, "any")
-	}
-	result := strings.Join(types, " | ")
-	if !required {
-		result += "?"
-	}
-	return result
+	return walkerPropertyType{base: unionTypeString(members), mark: !required, variants: members}
 }
 
+// propertyType gives the type string, the class it names and the
+// collection cardinality.
 func (w *schemaMermaidWalker) propertyType(ctx context.Context, parent SchemaIdentity, name string, proxy *base.SchemaProxy, schema *base.Schema, required bool) (string, SchemaIdentity, string) {
-	optional := ""
-	if !required {
-		optional = "?"
-	}
+	pt := w.classifyPropertyType(ctx, parent, name, proxy, schema, required)
+	return pt.typeString(), pt.target, pt.cardinality
+}
+
+func (w *schemaMermaidWalker) classifyPropertyType(ctx context.Context, parent SchemaIdentity, name string, proxy *base.SchemaProxy, schema *base.Schema, required bool) walkerPropertyType {
+	optional := !required
 	if proxy.IsReference() {
 		fallback := childIdentity(parent, name, referenceName(proxy.GetReference()))
 		target := w.visit(ctx, proxy, fallback)
-		return sanitizeID(firstNonEmptyString(target.Name, fallback.Name, "any")) + optional, target, ""
+		return walkerPropertyType{base: sanitizeID(firstNonEmptyString(target.Name, fallback.Name, "any")), mark: optional, target: target}
 	}
 	if schema == nil {
-		return "any" + optional, SchemaIdentity{}, ""
+		return walkerPropertyType{base: "any", mark: optional}
 	}
 	if schema.Items != nil && schema.Items.IsA() && schema.Items.A != nil {
 		item := schema.Items.A
 		if item.IsReference() || isRelationalSchema(item.Schema()) {
 			fallback := childIdentity(parent, name+"Item", referenceName(item.GetReference()))
 			target := w.visit(ctx, item, fallback)
-			return sanitizeID(firstNonEmptyString(target.Name, fallback.Name, "any")) + "[]" + optional, target, w.collectionCardinality(schema)
+			return walkerPropertyType{
+				base:        sanitizeID(firstNonEmptyString(target.Name, fallback.Name, "any")) + "[]",
+				mark:        optional,
+				target:      target,
+				cardinality: w.collectionCardinality(schema),
+				array:       true,
+			}
 		}
 	}
 	if isRelationalSchema(schema) && schema.Properties != nil && schema.Properties.Len() > 0 {
 		fallback := childIdentity(parent, name, firstNonEmptyString(schema.Title, parent.Name+"_"+name))
 		target := w.visit(ctx, proxy, fallback)
-		return sanitizeID(firstNonEmptyString(target.Name, fallback.Name, "any")) + optional, target, ""
+		return walkerPropertyType{base: sanitizeID(firstNonEmptyString(target.Name, fallback.Name, "any")), mark: optional, target: target}
 	}
-	typeName := w.properties.GenerateTypeString(schema, name, map[string]bool{name: required})
-	return typeName, SchemaIdentity{}, ""
+	return walkerPropertyType{
+		base:  w.properties.BaseTypeString(schema),
+		mark:  w.properties.marksOptional(schema, required),
+		array: len(schema.Type) > 0 && schema.Type[0] == "array",
+	}
 }
 
 func (w *schemaMermaidWalker) addComposition(ctx context.Context, parent SchemaIdentity, schema *base.Schema) {

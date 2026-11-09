@@ -91,17 +91,22 @@ func buildModelDiagramVisualizationPayload(page *ppmodel.ModelPage) *htmlHydrati
 	if page == nil || page.MermaidDiagram == "" {
 		return nil
 	}
+	children := []htmlHydrationChild{{
+		Tag:   "script",
+		Type:  "text/plain",
+		Class: "pp-mermaid-data",
+		Text:  page.MermaidDiagram,
+	}}
+	if data := classDiagramJSON(page.ClassDiagram); data != "" {
+		children = append(children, htmlHydrationChild{
+			Tag:   "script",
+			Type:  "application/json",
+			Class: classDiagramDataClass,
+			Text:  data,
+		})
+	}
 	return &htmlHydrationPayload{
-		Children: map[string][]htmlHydrationChild{
-			"pp-model-diagram": {
-				{
-					Tag:   "script",
-					Type:  "text/plain",
-					Class: "pp-mermaid-data",
-					Text:  page.MermaidDiagram,
-				},
-			},
-		},
+		Children: map[string][]htmlHydrationChild{"pp-model-diagram": children},
 	}
 }
 

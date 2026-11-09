@@ -1,6 +1,9 @@
 import {html, nothing, type PropertyValues} from 'lit';
 import {customElement, property, state, query} from 'lit/decorators.js';
 import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
+import {CLASS_GRAPH_DRAWN, ClassGraph, type ClassGraphData} from '@pb33f/printing-press-components/class-graph/class-graph.js';
+import {classDiagramRenderer, type ClassDiagramRenderer} from '@pb33f/printing-press-components/class-graph/renderer.js';
+import {createElkLayoutWorker} from '../../elk-layout-worker-inline.js';
 import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
 import {elementID, iconButton} from '../../utils/icon-button.js';
 import {openExpandedDialog} from '../../utils/expanded-dialog.js';
@@ -9,9 +12,29 @@ import {ensureModelDiagramVisualization} from '../../utils/model-visualization.j
 import '../shared/code-viewer.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
+// Class graphs lay out with the same ELK worker the dependency explorer uses.
+ClassGraph.elkWorkerFactory ??= createElkLayoutWorker;
+
+/** The data scripts: the Mermaid text, and the same diagram as data for the card renderer. */
+const DATA_SCRIPTS = 'script.pp-mermaid-data, script.pp-class-data';
+
+/** The renderers draw the same diagram; the host zooms and fits both the same way. */
+type DiagramView = Pick<ClassGraph, 'svg' | 'zoomW' | 'zoomIn' | 'zoomOut' | 'resetZoom'> & HTMLElement;
+
 /** True when a mutation adds or removes a data script. */
 function touchesDataScript(record: MutationRecord): boolean {
-    return [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof HTMLScriptElement && node.matches('script.pp-mermaid-data'));
+    return [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof HTMLScriptElement && node.matches(DATA_SCRIPTS));
+}
+
+/** parseClassData reads the card renderer's data, or null when it is missing or not JSON. */
+function parseClassData(text: string | null | undefined): ClassGraphData | null {
+    if (!text) return null;
+    try {
+        const data = JSON.parse(text) as ClassGraphData;
+        return Array.isArray(data?.classes) && Array.isArray(data?.relations) ? data : null;
+    } catch {
+        return null;
+    }
 }
 
 @customElement('pp-class-diagram')
@@ -20,14 +43,19 @@ export class PpClassDiagram extends LightElement {
 
     @property() name = '';
     @property({attribute: false}) diagram = '';
+    /** The same diagram as data, for the card renderer. */
+    @property({attribute: false}) classData: ClassGraphData | null = null;
     @state() wide = false;
 
     private diagramConfig = { class: { padding: 15 } };
     @state() private sourceCollapsed = localStorage.getItem('pp-mermaid-source-collapsed') === 'true';
     @state() private diagramHidden = localStorage.getItem('pp-diagram-hidden') === 'true';
 
-    @query('pp-mermaid-renderer')
-    renderer!: MermaidRenderer;
+    @query('pp-mermaid-renderer, pp-class-graph')
+    renderer!: DiagramView;
+
+    // The renderer the theme chose, read once when the diagram first draws.
+    private rendererChoice: ClassDiagramRenderer | null = null;
 
     private resizeObserver: ResizeObserver | null = null;
     private expandedDialog: HTMLElement | null = null;
@@ -38,6 +66,7 @@ export class PpClassDiagram extends LightElement {
 
     private hydrateEmbeddedData() {
         const scriptEl = this.querySelector(':scope > script.pp-mermaid-data');
+        this.classData = parseClassData(this.querySelector(':scope > script.pp-class-data')?.textContent);
         this.diagram = scriptEl?.textContent?.trim() || '';
     }
 
@@ -122,13 +151,25 @@ export class PpClassDiagram extends LightElement {
         if ((changed.has('diagram') || changed.has('wide')) && !this._initialZoomDone && this.renderer && this.diagram) {
             this._initialZoomDone = true;
             clearInterval(this._zoomCheckInterval);
-            this._zoomCheckInterval = this.pollRendererThenZoom(this.renderer, 2);
+            this._zoomCheckInterval = this.zoomInOnceDrawn(this.renderer, 2);
         }
+    }
+
+    // zoomInOnceDrawn zooms in the given notches once the diagram has drawn.
+    // A class graph says when it has drawn; it may wait a long time, until
+    // its tab or dialog is shown. Mermaid is polled. Returns the interval id,
+    // or 0 when there is none.
+    private zoomInOnceDrawn(renderer: DiagramView, zoomCount: number): number {
+        if (!(renderer instanceof ClassGraph)) return this.pollRendererThenZoom(renderer, zoomCount);
+        const zoom = () => { for (let i = 0; i < zoomCount; i++) renderer.zoomIn(); };
+        if (renderer.drawn) zoom();
+        else renderer.addEventListener(CLASS_GRAPH_DRAWN, zoom, {once: true});
+        return 0;
     }
 
     // polls until the renderer's viewBox stabilizes after async mermaid render,
     // then zooms in the specified number of notches. returns the interval id.
-    private pollRendererThenZoom(renderer: MermaidRenderer, zoomCount: number): number {
+    private pollRendererThenZoom(renderer: DiagramView, zoomCount: number): number {
         let attempts = 0;
         const id = window.setInterval(() => {
             if (++attempts > 150) {
@@ -141,7 +182,7 @@ export class PpClassDiagram extends LightElement {
             const zoomW = renderer.zoomW;
             if (viewBox && zoomW && Math.abs(viewBox.width - zoomW) < 1) {
                 clearInterval(id);
-                this.hideEmptyMemberGroups(svg);
+                if (renderer.localName === 'pp-mermaid-renderer') this.hideEmptyMemberGroups(svg);
                 for (let i = 0; i < zoomCount; i++) renderer.zoomIn();
             }
         }, 20);
@@ -197,25 +238,46 @@ export class PpClassDiagram extends LightElement {
             this.expandedDialog.remove();
         }
 
-        const mermaidRenderer = document.createElement('pp-mermaid-renderer') as MermaidRenderer;
-        mermaidRenderer.diagram = this.diagram;
-        mermaidRenderer.config = this.diagramConfig;
-        mermaidRenderer.setAttribute('fit-width', '');
-
-        this._modalZoomInterval = this.pollRendererThenZoom(mermaidRenderer, 3);
+        const view = this.createView();
+        this._modalZoomInterval = this.zoomInOnceDrawn(view, 3);
         this.expandedDialog = openExpandedDialog({
             title: 'Class diagram',
             name: this.name,
             buttons: [
-                {icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => mermaidRenderer.zoomIn()},
-                {icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => mermaidRenderer.zoomOut()},
+                {icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => view.zoomIn()},
+                {icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => view.zoomOut()},
             ],
-            content: mermaidRenderer,
+            content: view,
             onClosed: () => {
                 clearInterval(this._modalZoomInterval);
                 this.expandedDialog = null;
             },
         });
+    }
+
+    // useCards is true when the theme chose cards and the page carries the data for them.
+    private get useCards(): boolean {
+        return this.rendererChoice === 'cards' && !!this.classData?.classes.length;
+    }
+
+    /** The diagram, drawn by the renderer the theme chose. */
+    private renderView() {
+        if (this.useCards) return html`<pp-class-graph .data=${this.classData}></pp-class-graph>`;
+        return html`<pp-mermaid-renderer .diagram=${this.diagram} .config=${this.diagramConfig} fit-width></pp-mermaid-renderer>`;
+    }
+
+    /** A second copy of the diagram, for the expanded dialog. */
+    private createView(): DiagramView {
+        if (this.useCards) {
+            const graph = document.createElement('pp-class-graph');
+            graph.data = this.classData;
+            return graph;
+        }
+        const mermaidRenderer = document.createElement('pp-mermaid-renderer') as MermaidRenderer;
+        mermaidRenderer.diagram = this.diagram;
+        mermaidRenderer.config = this.diagramConfig;
+        mermaidRenderer.setAttribute('fit-width', '');
+        return mermaidRenderer;
     }
 
     renderToolbar() {
@@ -244,11 +306,7 @@ export class PpClassDiagram extends LightElement {
                     <h2 class="pp-caps">Class diagram</h2>
                     ${this.renderToolbar()}
                     <div class="diagram-full">
-                        <pp-mermaid-renderer
-                            .diagram=${this.diagram}
-                            .config=${this.diagramConfig}
-                            fit-width>
-                        </pp-mermaid-renderer>
+                        ${this.renderView()}
                         <div class="collapse-tab" @click=${this.toggleSource}
                             role="button" tabindex="0"
                             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') this.toggleSource(); }}>
@@ -264,11 +322,7 @@ export class PpClassDiagram extends LightElement {
                 ${this.renderToolbar()}
                 <wa-split-panel class="diagram-split" position="60">
                     <div slot="start" class="diagram-view">
-                        <pp-mermaid-renderer
-                            .diagram=${this.diagram}
-                            .config=${this.diagramConfig}
-                            fit-width>
-                        </pp-mermaid-renderer>
+                        ${this.renderView()}
                     </div>
                     <wa-icon slot="divider" name="grip-vertical"></wa-icon>
                     <div slot="end" class="code-view">
@@ -294,11 +348,7 @@ export class PpClassDiagram extends LightElement {
             <div class="diagram-wrapper">
                 <h2 class="pp-caps">Class diagram</h2>
                 <div class="diagram-area">
-                    <pp-mermaid-renderer
-                        .diagram=${this.diagram}
-                        .config=${this.diagramConfig}
-                        fit-width>
-                    </pp-mermaid-renderer>
+                    ${this.renderView()}
                 </div>
                 ${this.renderToolbar()}
                 <wa-details class="code-section" summary="Mermaid Source">
@@ -312,6 +362,11 @@ export class PpClassDiagram extends LightElement {
     // render, drop only the server frame, keep that script, and stop being
     // server markup, so the base class does not clear the element.
     protected willUpdate(changed: PropertyValues): void {
+        // The theme chooses the renderer with a token. It is read once, when
+        // there is a diagram to draw, so a page keeps one renderer.
+        if (this.diagram && !this.rendererChoice) {
+            this.rendererChoice = classDiagramRenderer(this);
+        }
         if (!this.hasUpdated && this.hasAttribute('data-pp-ssr')) {
             this.querySelectorAll(':scope > :not(script)').forEach((node) => node.remove());
             this.removeAttribute('data-pp-ssr');
