@@ -4,6 +4,7 @@ import {operationHref} from '../../utils/doc-links.js';
 import {renderViolationBadges, type ViolationCounts} from '../../utils/violations.js';
 import '../shared/asyncapi-action.js';
 import '../shared/asyncapi-protocol.js';
+import '@pb33f/printing-press-components/model-icon/model-icon.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface NavTag {
@@ -78,8 +79,9 @@ export class PpNavTag extends LightElement {
         const containsActive = tagContainsSlug(tag, activeSlug);
         const dev = this.developerMode();
         return html`
-            <div class="tag-header ${containsActive ? 'active' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
+            <div class="tag-header ${containsActive ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
                 <wa-icon name=${open ? 'chevron-down' : 'chevron-right'} class="chevron"></wa-icon>
+                <span class="tag-icon"><pp-model-icon icon="operations" size="small" color="secondary"></pp-model-icon></span>
                 <span class="tag-name">
                     ${tag.protocol
                         ? html`<pp-asyncapi-protocol protocol=${tag.protocol} size="nav"></pp-asyncapi-protocol>`

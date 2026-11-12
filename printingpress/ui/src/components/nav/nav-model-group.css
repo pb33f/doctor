@@ -192,3 +192,9 @@ li a.active .model-name {
     padding: 0;
     border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
 }
+
+/* The group's kind icon (schemas, responses, parameters...). Hidden unless
+   a theme shows it, so the default look keeps the chevron alone. */
+.group-icon {
+    display: none;
+}

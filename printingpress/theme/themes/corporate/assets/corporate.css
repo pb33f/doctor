@@ -253,6 +253,12 @@ body.corporate {
   font-weight: 600;
 }
 .corporate .corporate-row.is-on .corporate-icon { color: var(--corporate-rail-icon-on); }
+/* Only the page you are on carries the pill. A tab whose page below is the
+   current one stays bold, with no pill, as the app's rail does. */
+.corporate .corporate-nav:has(.corporate-row[aria-current="page"]) .corporate-row.is-on[aria-current="true"] {
+  background: none;
+  box-shadow: none;
+}
 
 .corporate-group, .corporate-group-items { display: flex; flex-direction: column; gap: 2px; }
 /* A group's heading leads its pages: larger and stronger than the rows. */
@@ -627,7 +633,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate.simple-api .name-path-block > pp-raw-viewer-btn { margin-top: 2px; }
 
 /* The API navigation sits under the API's rail row and takes the rail's
-   rows: tags fold like rail groups, operations take at most two lines with
+   rows: tags fold like rail groups, operations take at most four lines with
    the method in a fixed column, and a label that is still cut shows in full
    on hover (the link's title). The rail row above already opens the API
    overview, so the navigation's own home link is hidden. */
@@ -663,15 +669,73 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 }
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header):hover { background: var(--corporate-glass-hover); color: var(--corporate-rail-ink); }
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header).active { border: 0; background: none; color: var(--corporate-rail-ink); font-weight: 600; }
-.corporate-rail .corporate-api-nav :is(.tag-header, .group-header) wa-icon.chevron { justify-self: center; padding: 0; color: var(--corporate-rail-icon); font-size: 12px; }
-.corporate-rail .corporate-api-nav :is(.tag-name, .group-header > span) { display: block; min-width: 0; overflow: hidden; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) { padding: 0; }
-.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) > ul,
+/* The API tree takes the rail's row language. Tags are the spec's own and
+   have no fixed icon, so they show no mark at all, not even a chevron; model
+   kinds (schemas, responses, parameters...) are fixed types and show their
+   icon in the rail's 18px icon column. An open row turns bold, and its body
+   hangs from a thread under the row's icon column, as nested pages and chats
+   do in the app's rail. Nested rows take the thread text. */
+.corporate-rail .corporate-api-nav :is(.tag-header, .group-header) wa-icon.chevron { display: none; }
+.corporate-rail .corporate-api-nav .tag-header { grid-template-columns: minmax(0, 1fr); }
+.corporate-rail .corporate-api-nav .group-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
+.corporate-rail .corporate-api-nav :is(.group-header.open, .group-header.active) .group-icon { color: var(--corporate-rail-icon-on); }
+/* Top-level operation groups are operations, a fixed kind, so they carry the
+   operations icon as model kinds carry theirs; tags nested under them stay
+   plain on the thread. */
+.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header { grid-template-columns: 18px minmax(0, 1fr); }
+.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header > .tag-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
+.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header:is(.open, .active) > .tag-icon { color: var(--corporate-rail-icon-on); }
+/* Kind icons are masks, as the rail's own icons are, so they paint with
+   the page instead of waiting for the script, and sit in the same 18px
+   column. The glyphs are pb33f's Bootstrap icons, drawn at 16px in the
+   column and coloured by the row. A kind with no icon of its own draws the
+   box, as pb33f's icon table does. */
+.corporate-rail .corporate-api-nav :is(.group-icon, .tag-icon) pp-model-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor;
+  mask: var(--corporate-kind-icon, url("icons/kind-box.svg")) center / 16px 16px no-repeat;
+}
+.corporate-rail .corporate-api-nav :is(.group-icon, .tag-icon) pp-model-icon > * { display: none; }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="responses"] { --corporate-kind-icon: url("icons/kind-box-arrow-left.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="parameters"] { --corporate-kind-icon: url("icons/kind-braces-asterisk.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="headers"] { --corporate-kind-icon: url("icons/kind-envelope.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="security"] { --corporate-kind-icon: url("icons/kind-shield-lock.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="requestBodies"] { --corporate-kind-icon: url("icons/kind-box-arrow-in-right.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="examples"] { --corporate-kind-icon: url("icons/kind-chat-left-quote.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="links"] { --corporate-kind-icon: url("icons/kind-link.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="callbacks"] { --corporate-kind-icon: url("icons/kind-telephone-outbound.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="operations"] { --corporate-kind-icon: url("icons/kind-gear-wide-connected.svg"); }
+.corporate-rail .corporate-api-nav pp-model-icon[icon="servers"] { --corporate-kind-icon: url("icons/kind-hdd-network.svg"); }
+.corporate-rail .corporate-api-nav :is(.tag-header, .group-header):is(.open, .active) { color: var(--corporate-rail-ink); font-weight: 600; }
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) .tag-header { font: 400 12.5px/1 var(--corporate-font-row); letter-spacing: 0; }
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) .tag-header:is(.open, .active) { font-weight: 600; }
+.corporate-rail .corporate-api-nav :is(.tag-name, .group-header > span:last-child) { display: block; min-width: 0; overflow: hidden; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) {
+  --guide-stop: 5px;
+  position: relative;
+  margin: 1px 0 4px;
+  padding: 0 0 0 28px;
+  border: 0;
+}
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: calc(14px - var(--guide-stop));
+  left: calc(20px - var(--guide-stop) / 2);
+  width: var(--guide-stop);
+  background:
+    linear-gradient(var(--corporate-rail-edge), var(--corporate-rail-edge)) 50% 0 / 1px calc(100% - var(--guide-stop)) no-repeat,
+    radial-gradient(circle closest-side, var(--corporate-rail-edge) 92%, transparent) 50% 100% / var(--guide-stop) var(--guide-stop) no-repeat;
+}
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) :is(ul, .children),
 .corporate-rail .corporate-api-nav .nav-filter-list {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin: 2px 0 6px;
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -681,17 +745,36 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   align-items: baseline;
   column-gap: 4px;
   min-height: 28px;
-  padding: 6px 8px 6px 20px;
+  padding: 6px 8px 6px 11px;
   border: 0;
   border-radius: var(--corporate-row-radius);
   color: var(--corporate-rail-item-ink);
   font: 400 12.5px/1.2 var(--corporate-font-row);
 }
-.corporate-rail .corporate-api-nav .group-body li a { grid-template-columns: minmax(0, 1fr); padding-left: 39px; }
-/* Models under a tag hang from a thread like the tags above them, with the
-   names in line with the tag's own label. */
-.corporate-rail .corporate-api-nav pp-nav-model-tag .tag-body > ul { margin-left: 18px; border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer); }
-.corporate-rail .corporate-api-nav pp-nav-model-tag .tag-body li a { padding-left: 20px; }
+.corporate-rail .corporate-api-nav .group-body li a { grid-template-columns: minmax(0, 1fr); }
+/* Operation rows sit deep in the tree, so they give their summary all the
+   width they can: the summary starts just right of its thread and takes up
+   to four lines, and the method label sits in the row's top-right corner.
+   Only the summary's first line makes room for it (a float the width of the
+   label), so the lines below run the full width. The filter's results draw
+   their rows the same way. */
+.corporate-rail .corporate-api-nav :is(.nav-operations-section .tag-body, .nav-filter-list) li a:has(:is(pp-http-method, pp-asyncapi-action)) {
+  display: block;
+  position: relative;
+  padding: 6px 8px 6px 6px;
+}
+.corporate-rail .corporate-api-nav :is(.nav-operations-section .tag-body, .nav-filter-list) li a :is(pp-http-method, pp-asyncapi-action) {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+}
+.corporate-rail .corporate-api-nav :is(.nav-operations-section .tag-body, .nav-filter-list) li a:has(:is(pp-http-method, pp-asyncapi-action)) .op-title::before {
+  content: "";
+  float: right;
+  width: 34px;
+  height: 1em;
+}
 .corporate-rail .corporate-api-nav .nav-filter-list li a:not(:has(pp-http-method, pp-asyncapi-action)) { grid-template-columns: minmax(0, 1fr); padding-left: 20px; }
 .corporate-rail .corporate-api-nav :is(.tag-body, .group-body, .nav-filter-list) li a:hover { border: 0; background: var(--corporate-glass-hover); color: var(--corporate-rail-ink); }
 .corporate-rail .corporate-api-nav :is(.tag-body, .group-body, .nav-filter-list) li a.active {
@@ -710,8 +793,8 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   line-height: 1.3;
   white-space: normal;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 .corporate-rail .corporate-api-nav .model-name { display: block; min-width: 0; overflow: hidden; line-height: 1.3; font-family: var(--corporate-font-row); text-overflow: ellipsis; white-space: nowrap; }
 .corporate-rail .corporate-api-nav li a :is(pp-http-method, pp-asyncapi-action) { order: -1; justify-self: start; }
@@ -727,7 +810,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   align-items: center;
   gap: 8px;
   height: 32px;
-  margin: 8px 0 4px;
+  margin: 16px 0 4px;
   padding: 0 10px;
   border: 1px solid var(--corporate-line-control);
   border-radius: var(--corporate-control-radius);
@@ -1171,7 +1254,6 @@ body.corporate {
 }
 /* Inside a tab, the tab names the panel: the component's own heading goes. */
 .corporate wa-tab-panel :is(pp-class-diagram, pp-focused-explorer) h2 { display: none; }
-.corporate .pp-visualization-section wa-tab-group { --indicator-color: var(--corporate-accent); --track-color: var(--corporate-line-row); }
 /* The split between a diagram and its source: a hairline with a soft grip. */
 .corporate wa-split-panel.diagram-split { --divider-width: 1px; }
 .corporate wa-split-panel.diagram-split::part(divider) { background-color: var(--corporate-line-card); }
@@ -1450,14 +1532,109 @@ body.corporate {
 .corporate pp-class-graph .pp-class-card__section + .pp-class-card__section { margin-top: 3px; padding-top: 4px; }
 
 /* ---------------------------------------------------------------- tabs */
-/* Web Awesome tabs take the page's inks: quiet when idle, ink when chosen. */
-.corporate wa-tab::part(base) {
-  color: var(--corporate-ink3);
-  font: 500 13.5px/1 var(--corporate-font-ui);
-  letter-spacing: 0;
+/* Tabs are the app's hanging tabs (components.css, as in Mechanics): one
+   hairline rule across the top, and each tab hangs from it with square top
+   corners and rounded bottom ones. The chosen tab drops a pixel lower and
+   lifts; in dark it takes an accent tint with an accent line at its foot.
+   Web Awesome's track and underline are switched off. Only tab rows along
+   the top hang; side tabs (placement start or end) keep their own shape. */
+:root {
+  --corporate-tab-rule: #e7e2d7;
+  --corporate-tab-border: #ebe6db;
+  --corporate-tab-bg: #f4f1e9;
+  --corporate-tab-ink: #6b6459;
+  --corporate-tab-hover-border: #e5e0d5;
+  --corporate-tab-hover-bg: #faf8f2;
+  --corporate-tab-hover-ink: #312c25;
+  --corporate-tab-shadow: 0 2px 3px -2px rgba(27, 24, 19, 0.14), inset 0 2px 3px -2px rgba(27, 24, 19, 0.1), inset 0 -1px 0 rgba(255, 255, 255, 0.45);
+  --corporate-tab-on-border: #e3ded2;
+  --corporate-tab-on-bg: linear-gradient(180deg, #fbfaf6 0, #faf7f0 13px, #f5f1e7 100%);
+  --corporate-tab-on-ink: #17150f;
+  --corporate-tab-on-shadow: 0 6px 12px -5px rgba(27, 24, 19, 0.1), 0 1px 2px rgba(27, 24, 19, 0.04), inset 0 6px 5px -6px rgba(27, 24, 19, 0.035), inset 1px 0 0 rgba(255, 255, 255, 0.6), inset -1px 0 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
 }
-.corporate wa-tab:hover::part(base) { color: var(--corporate-ink2); }
-.corporate wa-tab[active]::part(base) { color: var(--corporate-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --corporate-tab-rule: var(--corporate-surface2);
+    --corporate-tab-border: var(--corporate-line);
+    --corporate-tab-bg: var(--corporate-card);
+    --corporate-tab-ink: var(--corporate-ink2);
+    --corporate-tab-hover-border: var(--corporate-line);
+    --corporate-tab-hover-bg: var(--corporate-surface2);
+    --corporate-tab-hover-ink: var(--corporate-ink);
+    --corporate-tab-shadow: 0 2px 3px -2px rgb(0 0 0 / 14%), inset 0 2px 3px -2px rgb(0 0 0 / 10%), inset 0 -1px 0 rgb(255 255 255 / 3.6%);
+    --corporate-tab-on-border: color-mix(in srgb, var(--corporate-accent) 45%, var(--corporate-line));
+    --corporate-tab-on-bg: linear-gradient(180deg, color-mix(in srgb, var(--corporate-accent) 14%, var(--corporate-card)), color-mix(in srgb, var(--corporate-accent) 7%, var(--corporate-card)));
+    --corporate-tab-on-ink: var(--corporate-ink);
+    --corporate-tab-on-shadow: 0 4px 9px -5px rgb(0 0 0 / 40%), inset 0 -2px 0 var(--corporate-accent), inset 0 1px 0 rgb(255 255 255 / 6%);
+  }
+}
+:root[data-theme="dark"] {
+  --corporate-tab-rule: var(--corporate-surface2);
+  --corporate-tab-border: var(--corporate-line);
+  --corporate-tab-bg: var(--corporate-card);
+  --corporate-tab-ink: var(--corporate-ink2);
+  --corporate-tab-hover-border: var(--corporate-line);
+  --corporate-tab-hover-bg: var(--corporate-surface2);
+  --corporate-tab-hover-ink: var(--corporate-ink);
+  --corporate-tab-shadow: 0 2px 3px -2px rgb(0 0 0 / 14%), inset 0 2px 3px -2px rgb(0 0 0 / 10%), inset 0 -1px 0 rgb(255 255 255 / 3.6%);
+  --corporate-tab-on-border: color-mix(in srgb, var(--corporate-accent) 45%, var(--corporate-line));
+  --corporate-tab-on-bg: linear-gradient(180deg, color-mix(in srgb, var(--corporate-accent) 14%, var(--corporate-card)), color-mix(in srgb, var(--corporate-accent) 7%, var(--corporate-card)));
+  --corporate-tab-on-ink: var(--corporate-ink);
+  --corporate-tab-on-shadow: 0 4px 9px -5px rgb(0 0 0 / 40%), inset 0 -2px 0 var(--corporate-accent), inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+.corporate wa-tab-group:is(:not([placement]), [placement="top"]) {
+  --track-width: 0px;
+  --track-color: transparent;
+  --indicator-color: transparent;
+}
+.corporate wa-tab-group:is(:not([placement]), [placement="top"])::part(tabs) {
+  gap: 4px;
+  padding: 0 0 8px;
+  border: 0;
+  border-top: 1px solid var(--corporate-tab-rule);
+}
+/* Each tab hangs over the rule, so its fill hides the rule at its crown. */
+.corporate wa-tab-group:is(:not([placement]), [placement="top"]) > wa-tab {
+  position: relative;
+  z-index: 1;
+  margin: -1px 0 0;
+  border: 0;
+}
+.corporate wa-tab-group:is(:not([placement]), [placement="top"]) > wa-tab[active] { z-index: 2; }
+.corporate wa-tab-group:is(:not([placement]), [placement="top"]) > wa-tab::part(base) {
+  box-sizing: border-box;
+  gap: 7px;
+  height: 32px;
+  padding: 0 15px;
+  border: 1px solid var(--corporate-tab-border);
+  border-top: 0;
+  border-radius: 0 0 9px 9px;
+  background: var(--corporate-tab-bg);
+  color: var(--corporate-tab-ink);
+  box-shadow: var(--corporate-tab-shadow);
+  font: 500 12.5px/1 var(--corporate-font-ui);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.19s cubic-bezier(0.22, 0.7, 0.3, 1), color 0.19s ease, box-shadow 0.19s ease;
+}
+.corporate wa-tab-group:is(:not([placement]), [placement="top"]) > wa-tab:not([active]):hover::part(base) {
+  border-color: var(--corporate-tab-hover-border);
+  background: var(--corporate-tab-hover-bg);
+  color: var(--corporate-tab-hover-ink);
+}
+.corporate wa-tab-group:is(:not([placement]), [placement="top"]) > wa-tab[active]::part(base) {
+  height: 33px;
+  border-color: var(--corporate-tab-on-border);
+  background: var(--corporate-tab-on-bg);
+  color: var(--corporate-tab-on-ink);
+  box-shadow: var(--corporate-tab-on-shadow);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- constraints */
+/* The engine indents a type's attributes and keeps enum values on their
+   label's line; corporate reads its labels from the left. */
+:root { --pp-constraint-label-align: left; }
 
 /* ---------------------------------------------------------------- property rows */
 /* When the properties are too narrow for their columns (under 560px, as in a
@@ -1483,6 +1660,8 @@ body.corporate {
   body.corporate.simple-api pp-schema-properties .property .prop-type { white-space: normal; overflow-wrap: anywhere; }
   body.corporate.simple-api pp-schema-properties .property > .prop-desc-col {
     display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
     order: 2;
     flex: 1 0 100%;
     min-width: 0;
@@ -1498,9 +1677,8 @@ body.corporate {
     grid-template-columns: max-content minmax(0, 1fr);
     justify-content: start;
     gap: 2px 12px;
-    margin: 4px 0 0;
+    margin-top: 4px;
   }
-  body.corporate.simple-api pp-schema-properties .property .constraint-label { text-align: left; }
   body.corporate.simple-api pp-schema-properties .property .constraint-value { color: var(--corporate-ink2); font: 400 12.5px/1.5 var(--corporate-font-ui); overflow-wrap: anywhere; }
 }
 
@@ -1535,3 +1713,90 @@ body.corporate .corporate-crumbs-engine .pp-breadcrumb { scrollbar-width: none !
     scrollbar-color: var(--corporate-line) transparent !important;
   }
 }
+
+/* ---------------------------------------------------------------- popovers */
+/* Reference popovers are the app's popover card (popover.css): a hairline
+   edge, 12px corners, the card fill, a two-layer soft shadow, and a short
+   rise as it opens. */
+:root {
+  --corporate-popover-shadow: 0 6px 12px rgba(27, 24, 19, 0.07), 0 28px 60px -26px rgba(27, 24, 19, 0.45);
+  --pp-popover-background: var(--corporate-card);
+  --pp-popover-border: 1px solid var(--corporate-line);
+  --pp-popover-radius: 12px;
+  --pp-popover-shadow: var(--corporate-popover-shadow);
+  --pp-popover-padding: 12px 14px;
+  --pp-popover-animation: pp-popover-in 0.16s cubic-bezier(0.19, 0.78, 0.29, 1) both;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --corporate-popover-shadow: 0 6px 12px rgb(0 0 0 / 7%), 0 28px 60px -26px rgb(0 0 0 / 45%); }
+}
+:root[data-theme="dark"] { --corporate-popover-shadow: 0 6px 12px rgb(0 0 0 / 7%), 0 28px 60px -26px rgb(0 0 0 / 45%); }
+:root[data-theme="light"] { --corporate-popover-shadow: 0 6px 12px rgba(27, 24, 19, 0.07), 0 28px 60px -26px rgba(27, 24, 19, 0.45); }
+.corporate pp-ref-popover :is(.popover-body, .popover-example) { border-top: 1px solid var(--corporate-line-row); }
+
+/* ---------------------------------------------------------------- explorer cards */
+/* Every row of a card is on one grid: a 20px mark column at the same left
+   edge (the type icon in the header, a drawn chevron in the rows), an 8px gap,
+   then the text, with pills at the right edge. Every pill (the type chip, the
+   counts, the required count) is one height and centred on the row. Row
+   heights are the engine's own, because the layout sizes cards from them. */
+.corporate pp-explorer .pp-graph-node__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px 0;
+}
+.corporate pp-explorer .pp-graph-node__header > .pp-graph-node__icon {
+  position: static;
+  display: flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+}
+.corporate pp-explorer .pp-graph-node__title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.corporate pp-explorer .pp-graph-node__chevron {
+  display: inline-flex;
+  flex: 0 0 20px;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  font-size: 0;
+}
+.corporate pp-explorer .pp-graph-node__chevron::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateX(-1px) rotate(-45deg);
+}
+.corporate pp-explorer .pp-graph-node__chevron--open::before {
+  transform: translateY(-1px) rotate(45deg);
+}
+.corporate pp-explorer :is(.pp-graph-badge, .pp-graph-code) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 18px;
+  margin: 0;
+  padding: 0 7px;
+  float: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--corporate-surface2);
+  color: var(--corporate-ink2);
+  font: 500 11px/1 var(--corporate-font-ui);
+  vertical-align: middle;
+}
+.corporate pp-explorer .pp-graph-code { color: var(--corporate-ink3); font-family: var(--corporate-font-mono); }
+.corporate pp-explorer .pp-graph-badge--required { order: 2; background: var(--corporate-crit-soft); color: var(--corporate-crit); }
+.corporate pp-explorer .pp-graph-node__row > .pp-graph-badge:not(.pp-graph-badge--required) { margin-left: auto; }
+.corporate pp-explorer .pp-graph-node__row > .pp-graph-badge--required:only-of-type,
+.corporate pp-explorer .pp-graph-node__row > .pp-graph-badge--required:first-of-type:last-of-type { margin-left: auto; }
