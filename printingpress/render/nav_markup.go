@@ -159,8 +159,10 @@ func writeNavTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavTag, own
 	open := navTagContainsSlug(tag, p.ActiveSlug)
 	dev := flag(p.DeveloperMode, "developer")
 	w.WriteString(`<pp-nav-tag` + ssrAttrs(owner) + `>`)
-	fmt.Fprintf(w, `<div class="%s">`, navClass("tag-header", flag(open, "active"), dev))
+	fmt.Fprintf(w, `<div class="%s">`, navClass("tag-header", flag(open, "active"), flag(open, "open"), dev))
 	writeChevron(w, open)
+	// The operations icon. Hidden unless a theme shows it.
+	w.WriteString(`<span class="tag-icon">` + modelIconMarkup("operations", "small", "secondary", "pp-nav-tag") + `</span>`)
 	w.WriteString(`<span class="tag-name">`)
 	if tag.Protocol != "" {
 		writeAsyncAPIProtocol(w, tag.Protocol, "pp-nav-tag")
@@ -239,8 +241,10 @@ func writeNavModelGroup(w *strings.Builder, p NavMarkupParams, group *ppmodel.Na
 	open := navGroupContainsSlug(group, p.ActiveSlug)
 	dev := flag(p.DeveloperMode, "developer")
 	w.WriteString(`<pp-nav-model-group` + ssrAttrs("pp-nav") + `>`)
-	fmt.Fprintf(w, `<div class="%s">`, navClass("group-header", flag(open, "active"), dev))
+	fmt.Fprintf(w, `<div class="%s">`, navClass("group-header", flag(open, "active"), flag(open, "open"), dev))
 	writeChevron(w, open)
+	// The group's kind icon. Hidden unless a theme shows it.
+	w.WriteString(`<span class="group-icon">` + modelIconMarkup(navGroupIcon(group.TypeSlug), "small", "secondary", "pp-nav-model-group") + `</span>`)
 	w.WriteString(`<span>` + html.EscapeString(group.Name) + `</span>`)
 	if p.DeveloperMode {
 		writeViolationBadges(w, group.Counts)
@@ -290,7 +294,7 @@ func writeNavModelTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavMod
 	}
 	open := navModelTagContainsSlug(tag, p.ActiveSlug)
 	w.WriteString(`<pp-nav-model-tag` + ssrAttrs(owner) + `>`)
-	fmt.Fprintf(w, `<div class="%s">`, navClass("tag-header", flag(open, "active"), flag(p.DeveloperMode, "developer")))
+	fmt.Fprintf(w, `<div class="%s">`, navClass("tag-header", flag(open, "active"), flag(open, "open"), flag(p.DeveloperMode, "developer")))
 	writeChevron(w, open)
 	w.WriteString(`<span class="tag-name"><span>` + html.EscapeString(tag.DisplayName()) + `</span></span></div>`)
 	if open {
@@ -342,6 +346,18 @@ func writeNavModelRow(w *strings.Builder, p NavMarkupParams, model *ppmodel.NavM
 		writeViolationBadges(w, model.Counts)
 	}
 	w.WriteString(`</a></li>`)
+}
+
+// navGroupIcon is the node type whose icon stands for a model group: the
+// group's type slug in camel case (request-bodies is requestBodies).
+func navGroupIcon(typeSlug string) string {
+	parts := strings.Split(typeSlug, "-")
+	for i := 1; i < len(parts); i++ {
+		if parts[i] != "" {
+			parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
+		}
+	}
+	return strings.Join(parts, "")
 }
 
 func writeChevron(w *strings.Builder, open bool) {

@@ -33,3 +33,15 @@
         opacity: 0.3;
     }
 }
+
+/* A popover card rising into place, for themes that set --pp-popover-animation. */
+@keyframes pp-popover-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}

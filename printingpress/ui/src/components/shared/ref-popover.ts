@@ -18,8 +18,6 @@ import {LightElement} from '@pb33f/printing-press-components/base/light-element.
 export class PpRefPopover extends LightElement {
     private static readonly showDelayMs = 300;
     private static readonly hideDelayMs = 400;
-    private static readonly popoverWidthTolerancePx = 2;
-    private static readonly maxPopoverMeasureAttempts = 6;
 
     @property({attribute: 'registry-key'}) registryKey = '';
     @property({attribute: 'schema-ref'}) schemaRef = '';
@@ -27,15 +25,11 @@ export class PpRefPopover extends LightElement {
     @state() private entry: RegistryEntry | null = null;
     @state() private model: CanonicalModelData | null = null;
     @state() private parsedData: any = null;
-    @state() private popoverWidth = 0;
 
     private showTimeout?: number;
     private hideTimeout?: number;
-    private measureFrame?: number;
     private showRequestId = 0;
-    private popoverMeasureAttempts = 0;
     @query('.trigger') private trigger!: HTMLElement;
-    @query('.pp-ref-popover-content') private popoverContent?: HTMLElement;
     private triggerTargets = new Set<HTMLElement>();
     private pointerWithinTrigger = false;
     private pointerWithinPopup = false;
@@ -97,23 +91,11 @@ export class PpRefPopover extends LightElement {
         clearTimeout(this.showTimeout);
         clearTimeout(this.hideTimeout);
         this.showRequestId++;
-        if (this.measureFrame) cancelAnimationFrame(this.measureFrame);
         this.clearTriggerTargets();
         this.pointerWithinTrigger = false;
         this.pointerWithinPopup = false;
         this.focusWithinPopup = false;
         this.active = false;
-        this.popoverWidth = 0;
-    }
-
-    protected updated(changed: Map<string, unknown>) {
-        if (changed.has('active') || changed.has('model') || changed.has('parsedData')) {
-            this.schedulePopoverMeasure(true);
-            return;
-        }
-        if (changed.has('popoverWidth')) {
-            this.schedulePopoverMeasure();
-        }
     }
 
     private containsInteractiveNode(node: Node | null): boolean {
@@ -174,8 +156,6 @@ export class PpRefPopover extends LightElement {
             if (!this.model || requestId !== this.showRequestId || !this.isInteractivelyActive()) return;
 
             try { this.parsedData = JSON.parse(this.model.schemaJson); } catch { this.parsedData = null; }
-            this.popoverWidth = 0;
-            this.popoverMeasureAttempts = 0;
             this.active = true;
         }, PpRefPopover.showDelayMs);
     }
@@ -187,8 +167,6 @@ export class PpRefPopover extends LightElement {
                 return;
             }
             this.active = false;
-            this.popoverWidth = 0;
-            this.popoverMeasureAttempts = 0;
         }, PpRefPopover.hideDelayMs);
     }
 
@@ -220,80 +198,9 @@ export class PpRefPopover extends LightElement {
         catch { return json; }
     }
 
-    private schedulePopoverMeasure(resetAttempts = false) {
-        if (!this.active) return;
-        if (resetAttempts) {
-            this.popoverMeasureAttempts = 0;
-        } else if (this.popoverMeasureAttempts >= PpRefPopover.maxPopoverMeasureAttempts) {
-            return;
-        }
-        if (this.measureFrame) cancelAnimationFrame(this.measureFrame);
-        this.measureFrame = requestAnimationFrame(() => {
-            this.measureFrame = requestAnimationFrame(() => {
-                this.measureFrame = undefined;
-                this.measurePopoverWidth();
-            });
-        });
-    }
-
-    private getCssLengthPx(value: string, fallback = 0) {
-        const trimmed = value.trim();
-        const numeric = parseFloat(trimmed);
-        if (!Number.isFinite(numeric)) return fallback;
-        if (trimmed.endsWith('rem')) {
-            const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-            return numeric * (Number.isFinite(rootFontSize) ? rootFontSize : 16);
-        }
-        if (trimmed.endsWith('em')) {
-            const hostFontSize = parseFloat(getComputedStyle(this).fontSize);
-            return numeric * (Number.isFinite(hostFontSize) ? hostFontSize : 16);
-        }
-        return numeric;
-    }
-
-    private getPopoverViewportWidth() {
-        const styles = getComputedStyle(this);
-        const margin = this.getCssLengthPx(styles.getPropertyValue('--global-padding-double'));
-        return Math.max(0, window.innerWidth - margin);
-    }
-
-    private collectRenderedWidth(element: HTMLElement, originLeft: number): number {
-        const rect = element.getBoundingClientRect();
-        let maxRight = rect.left - originLeft + element.scrollWidth;
-
-        const visit = (root: ParentNode) => {
-            for (const child of Array.from(root.children)) {
-                if (!(child instanceof HTMLElement)) continue;
-                const childRect = child.getBoundingClientRect();
-                maxRight = Math.max(maxRight, childRect.left - originLeft + child.scrollWidth);
-                if (child.shadowRoot) visit(child.shadowRoot);
-                visit(child);
-            }
-        };
-        if (element.shadowRoot) visit(element.shadowRoot);
-        visit(element);
-        return Math.ceil(maxRight);
-    }
-
-    private measurePopoverWidth() {
-        const content = this.popoverContent;
-        if (!content) return;
-        this.popoverMeasureAttempts++;
-
-        const contentRect = content.getBoundingClientRect();
-        const desiredWidth = Math.min(
-            this.collectRenderedWidth(content, contentRect.left),
-            this.getPopoverViewportWidth(),
-        );
-        if (!Number.isFinite(desiredWidth) || desiredWidth <= 0) return;
-        if (Math.abs(desiredWidth - contentRect.width) <= PpRefPopover.popoverWidthTolerancePx) return;
-        this.popoverWidth = desiredWidth;
-    }
-
     render() {
         const example = this.resolveExample();
         const schemaJson = this.getSchemaJson();
-        const popoverStyle = this.popoverWidth > 0 ? `--ref-popover-width: ${this.popoverWidth}px` : '';
         return html`
             <span class="trigger" @click=${() => { this.active = false; }}>
                 ${this.slotted()}
@@ -305,8 +212,10 @@ export class PpRefPopover extends LightElement {
                     active
                     flip shift
                     distance="8">
+                    <!-- The popover opens at the width the theme sets and keeps it:
+                         long text wraps and wide code scrolls inside, so it never
+                         resizes while it fills in. -->
                     <div class="pp-ref-popover-content"
-                        style=${popoverStyle}
                         @mouseenter=${this.onPopupEnter}
                         @mouseleave=${this.onPopupLeave}
                         @focusin=${this.onPopupFocusIn}

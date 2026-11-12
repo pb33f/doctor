@@ -30,10 +30,22 @@ wa-popup::part(popup) {
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    background: var(--background-color);
-    border: 1px var(--pp-rule-dashed) var(--secondary-color);
-    padding: var(--global-padding);
+    /* The card is the theme's: fill, edge, corners, shadow, padding and an
+       entry animation. The defaults are the pb33f look. */
+    box-sizing: border-box;
+    background: var(--pp-popover-background, var(--background-color));
+    border: var(--pp-popover-border, 1px var(--pp-rule-dashed) var(--secondary-color));
+    border-radius: var(--pp-popover-radius, 0);
+    box-shadow: var(--pp-popover-shadow, none);
+    padding: var(--pp-popover-padding, var(--global-padding));
+    animation: var(--pp-popover-animation, none);
     text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pp-ref-popover-content {
+        animation: none;
+    }
 }
 
 .popover-header {

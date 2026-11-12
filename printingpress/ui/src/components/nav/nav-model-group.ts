@@ -3,6 +3,7 @@ import {customElement, property, state} from 'lit/decorators.js';
 import {renderViolationBadges, type ViolationCounts} from '../../utils/violations.js';
 import {renderNavModelRow, type NavModel, type NavModelTag} from './nav-model-tag.js';
 import './nav-model-tag.js';
+import '@pb33f/printing-press-components/model-icon/model-icon.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface NavModelGroup {
@@ -14,6 +15,11 @@ interface NavModelGroup {
     counts?: ViolationCounts;
 }
 
+
+/** The node type whose icon stands for a group: its type slug in camel case. The server writes the same. */
+function groupIcon(typeSlug: string): string {
+    return typeSlug.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+}
 
 function groupContainsSlug(group: NavModelGroup, slug: string): boolean {
     if (!slug) return false;
@@ -72,8 +78,9 @@ export class PpNavModelGroup extends LightElement {
         const containsActive = groupContainsSlug(group, activeSlug);
         const dev = this.developerMode();
         return html`
-            <div class="group-header ${containsActive ? 'active' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
+            <div class="group-header ${containsActive ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
                 <wa-icon name=${open ? 'chevron-down' : 'chevron-right'} class="chevron"></wa-icon>
+                <span class="group-icon"><pp-model-icon icon=${groupIcon(group.typeSlug)} size="small" color="secondary"></pp-model-icon></span>
                 <span>${group.name}</span>
                 ${dev ? renderViolationBadges(group.counts) : nothing}
             </div>

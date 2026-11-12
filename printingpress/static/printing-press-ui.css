@@ -292,6 +292,12 @@
     color: var(--font-color, #e8e9ed);
 }
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
+
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
@@ -343,6 +349,9 @@
 
 /* A group drawn as its tag tree: the tags sit one level in, on a thread,
    as child tags do in the operation tree. */
+
+/* The group's kind icon (schemas, responses, parameters...). Hidden unless
+   a theme shows it, so the default look keeps the chevron alone. */
   }
 
   @scope (pp-nav-model-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -356,6 +365,9 @@
 /* global html[theme] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
+/* The operations icon. Hidden unless a theme shows it, so the default look
+   keeps the chevron alone. */
+
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -365,6 +377,9 @@
 
 /* A group drawn as its tag tree: the tags sit one level in, on a thread,
    as child tags do in the operation tree. */
+
+/* The group's kind icon (schemas, responses, parameters...). Hidden unless
+   a theme shows it, so the default look keeps the chevron alone. */
   }
 
   @scope (pp-nav-operation) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -383,6 +398,9 @@
 
 /* global html[theme] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
+
+/* The operations icon. Hidden unless a theme shows it, so the default look
+   keeps the chevron alone. */
   }
 
   @scope (pp-operation-callbacks) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -404,6 +422,12 @@
     color: var(--font-color, #e8e9ed);
 }
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
+
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-top: 0;
@@ -420,6 +444,12 @@
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
     color: var(--font-color, #e8e9ed);
 }
+
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
 
 :where(:scope:not(pp-slot)) {
     display: block;
@@ -493,6 +523,12 @@
   }
 
   @scope (pp-schema-properties) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
+
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 
 :where(:scope:not(pp-slot)) {
@@ -848,6 +884,12 @@
     color: var(--font-color, #e8e9ed);
 }
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
+
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
@@ -899,6 +941,9 @@
 
 /* A group drawn as its tag tree: the tags sit one level in, on a thread,
    as child tags do in the operation tree. */
+
+/* The group's kind icon (schemas, responses, parameters...). Hidden unless
+   a theme shows it, so the default look keeps the chevron alone. */
   }
 
   @scope (pp-nav-model-tag[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -912,6 +957,9 @@
 /* global html[theme] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
+/* The operations icon. Hidden unless a theme shows it, so the default look
+   keeps the chevron alone. */
+
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -921,6 +969,9 @@
 
 /* A group drawn as its tag tree: the tags sit one level in, on a thread,
    as child tags do in the operation tree. */
+
+/* The group's kind icon (schemas, responses, parameters...). Hidden unless
+   a theme shows it, so the default look keeps the chevron alone. */
   }
 
   @scope (pp-nav-operation[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -939,6 +990,9 @@
 
 /* global html[theme] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
+
+/* The operations icon. Hidden unless a theme shows it, so the default look
+   keeps the chevron alone. */
   }
 
   @scope (pp-operation-callbacks[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -960,6 +1014,12 @@
     color: var(--font-color, #e8e9ed);
 }
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
+
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-top: 0;
@@ -976,6 +1036,12 @@
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
     color: var(--font-color, #e8e9ed);
 }
+
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
 
 :where(:scope:not(pp-slot)) {
     display: block;
@@ -1049,6 +1115,12 @@
   }
 
   @scope (pp-schema-properties[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
+
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
+
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 
 :where(:scope:not(pp-slot)) {
@@ -1130,6 +1202,18 @@
     }
     50% {
         opacity: 0.3;
+    }
+}
+
+/* A popover card rising into place, for themes that set --pp-popover-animation. */
+@keyframes pp-popover-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
     }
 }
 
@@ -4234,18 +4318,21 @@ a:hover {
     color: var(--primary-color);
 }
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
 .constraints {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0.1rem 0.75rem;
     margin-top: 0.3rem;
+    margin-left: var(--pp-constraints-indent, calc(var(--global-padding) * 2));
     font-size: 0.85em;
     font-family: var(--font-stack), monospace;
 }
 
 .constraint-label {
     color: var(--font-color-sub2);
-    text-align: right;
+    text-align: var(--pp-constraint-label-align, right);
 }
 
 .constraint-value {
@@ -4256,16 +4343,17 @@ a:hover {
     color: var(--secondary-color);
 }
 
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
 .enum-section {
-    grid-column: 1 / -1;
-    margin-top: var(--global-padding);
+    display: contents;
 }
 
 .enum-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--global-padding-half);
-    margin-top: var(--global-padding);
+    align-items: baseline;
+    gap: 0.1rem var(--global-padding-half);
 }
 
 .enum-value {
@@ -5454,6 +5542,12 @@ li a.active .model-name {
     padding: 0;
     border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
 }
+
+/* The group's kind icon (schemas, responses, parameters...). Hidden unless
+   a theme shows it, so the default look keeps the chevron alone. */
+.group-icon {
+    display: none;
+}
 }
 
 @scope (pp-nav-model-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-model-tag"])), :scope pp-slot:not([data-pp-owner="pp-nav-model-tag"]) > *) {
@@ -5674,6 +5768,12 @@ li a.active .op-title {
     opacity: 0.5;
 }
 
+/* The operations icon. Hidden unless a theme shows it, so the default look
+   keeps the chevron alone. */
+.tag-icon {
+    display: none;
+}
+
 .group-header {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -5854,6 +5954,12 @@ li a.active .model-name {
     margin: 0 0 var(--global-padding) 18px;
     padding: 0;
     border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+}
+
+/* The group's kind icon (schemas, responses, parameters...). Hidden unless
+   a theme shows it, so the default look keeps the chevron alone. */
+.group-icon {
+    display: none;
 }
 }
 
@@ -6101,6 +6207,12 @@ li a.active .op-title {
 .deprecated {
     text-decoration: line-through;
     opacity: 0.5;
+}
+
+/* The operations icon. Hidden unless a theme shows it, so the default look
+   keeps the chevron alone. */
+.tag-icon {
+    display: none;
 }
 }
 
@@ -6356,18 +6468,21 @@ a:hover {
     color: var(--primary-color);
 }
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
 .constraints {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0.1rem 0.75rem;
     margin-top: 0.3rem;
+    margin-left: var(--pp-constraints-indent, calc(var(--global-padding) * 2));
     font-size: 0.85em;
     font-family: var(--font-stack), monospace;
 }
 
 .constraint-label {
     color: var(--font-color-sub2);
-    text-align: right;
+    text-align: var(--pp-constraint-label-align, right);
 }
 
 .constraint-value {
@@ -6378,16 +6493,17 @@ a:hover {
     color: var(--secondary-color);
 }
 
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
 .enum-section {
-    grid-column: 1 / -1;
-    margin-top: var(--global-padding);
+    display: contents;
 }
 
 .enum-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--global-padding-half);
-    margin-top: var(--global-padding);
+    align-items: baseline;
+    gap: 0.1rem var(--global-padding-half);
 }
 
 .enum-value {
@@ -6687,18 +6803,21 @@ a:hover {
     color: var(--primary-color);
 }
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
 .constraints {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0.1rem 0.75rem;
     margin-top: 0.3rem;
+    margin-left: var(--pp-constraints-indent, calc(var(--global-padding) * 2));
     font-size: 0.85em;
     font-family: var(--font-stack), monospace;
 }
 
 .constraint-label {
     color: var(--font-color-sub2);
-    text-align: right;
+    text-align: var(--pp-constraint-label-align, right);
 }
 
 .constraint-value {
@@ -6709,16 +6828,17 @@ a:hover {
     color: var(--secondary-color);
 }
 
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
 .enum-section {
-    grid-column: 1 / -1;
-    margin-top: var(--global-padding);
+    display: contents;
 }
 
 .enum-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--global-padding-half);
-    margin-top: var(--global-padding);
+    align-items: baseline;
+    gap: 0.1rem var(--global-padding-half);
 }
 
 .enum-value {
@@ -7767,10 +7887,22 @@ wa-popup::part(popup) {
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    background: var(--background-color);
-    border: 1px var(--pp-rule-dashed) var(--secondary-color);
-    padding: var(--global-padding);
+    /* The card is the theme's: fill, edge, corners, shadow, padding and an
+       entry animation. The defaults are the pb33f look. */
+    box-sizing: border-box;
+    background: var(--pp-popover-background, var(--background-color));
+    border: var(--pp-popover-border, 1px var(--pp-rule-dashed) var(--secondary-color));
+    border-radius: var(--pp-popover-radius, 0);
+    box-shadow: var(--pp-popover-shadow, none);
+    padding: var(--pp-popover-padding, var(--global-padding));
+    animation: var(--pp-popover-animation, none);
     text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pp-ref-popover-content {
+        animation: none;
+    }
 }
 
 .popover-header {
@@ -7807,18 +7939,21 @@ wa-popup::part(popup) {
 }
 
 @scope (pp-schema-properties) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-schema-properties"])), :scope pp-slot:not([data-pp-owner="pp-schema-properties"]) > *) {
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
 .constraints {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0.1rem 0.75rem;
     margin-top: 0.3rem;
+    margin-left: var(--pp-constraints-indent, calc(var(--global-padding) * 2));
     font-size: 0.85em;
     font-family: var(--font-stack), monospace;
 }
 
 .constraint-label {
     color: var(--font-color-sub2);
-    text-align: right;
+    text-align: var(--pp-constraint-label-align, right);
 }
 
 .constraint-value {
@@ -7829,16 +7964,17 @@ wa-popup::part(popup) {
     color: var(--secondary-color);
 }
 
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
 .enum-section {
-    grid-column: 1 / -1;
-    margin-top: var(--global-padding);
+    display: contents;
 }
 
 .enum-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--global-padding-half);
-    margin-top: var(--global-padding);
+    align-items: baseline;
+    gap: 0.1rem var(--global-padding-half);
 }
 
 .enum-value {

@@ -227,3 +227,9 @@ li a.active .op-title {
     text-decoration: line-through;
     opacity: 0.5;
 }
+
+/* The operations icon. Hidden unless a theme shows it, so the default look
+   keeps the chevron alone. */
+.tag-icon {
+    display: none;
+}

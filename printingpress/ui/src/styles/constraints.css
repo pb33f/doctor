@@ -6,18 +6,21 @@
  * style it, as it could a shadow host.
  */
 
+/* A type's attributes sit one step in from the type, so the type and its
+   attributes read apart. --pp-constraints-indent sets the step. */
 .constraints {
     display: grid;
     grid-template-columns: auto 1fr;
     gap: 0.1rem 0.75rem;
     margin-top: 0.3rem;
+    margin-left: var(--pp-constraints-indent, calc(var(--global-padding) * 2));
     font-size: 0.85em;
     font-family: var(--font-stack), monospace;
 }
 
 .constraint-label {
     color: var(--font-color-sub2);
-    text-align: right;
+    text-align: var(--pp-constraint-label-align, right);
 }
 
 .constraint-value {
@@ -28,16 +31,17 @@
     color: var(--secondary-color);
 }
 
+/* The enum label and its values take the grid's two columns, as every
+   other constraint does, so the values share the label's line. */
 .enum-section {
-    grid-column: 1 / -1;
-    margin-top: var(--global-padding);
+    display: contents;
 }
 
 .enum-grid {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--global-padding-half);
-    margin-top: var(--global-padding);
+    align-items: baseline;
+    gap: 0.1rem var(--global-padding-half);
 }
 
 .enum-value {
