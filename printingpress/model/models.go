@@ -100,6 +100,20 @@ type ContentPage struct {
 	MarkdownHref string `json:"markdownHref,omitempty"`
 	// Markdown is the page.md text: the page as clean Markdown for agents.
 	Markdown string `json:"-"`
+	// Action is the one thing to do after reading the page, from front
+	// matter. Nil when the page names none.
+	Action *ContentPageAction `json:"action,omitempty"`
+	// Params are the page's values for the theme, from front matter. The
+	// engine reads none of them.
+	Params map[string]string `json:"-"`
+}
+
+// ContentPageAction is a page's action: a label and a link, as written. Href
+// is a URL, or a route of the product the docs describe.
+type ContentPageAction struct {
+	Label string `json:"label"`
+	Href  string `json:"href"`
+	Icon  string `json:"icon,omitempty"`
 }
 
 // ContentAudience says who a content page or block is for. Audience controls

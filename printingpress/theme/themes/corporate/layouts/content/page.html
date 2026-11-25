@@ -1,0 +1,13 @@
+{{/* content/page.html is one Markdown page. A section's landing page shows its icon in a tile beside its title. Data: render.PageData of *model.ContentPage. */}}
+{{$crumbs := .Crumbs}}
+{{with .Page}}
+<section class="pp-content-page">
+	{{template "api/partials/breadcrumb.html" $crumbs}}
+	<header class="pp-content-page-header{{if and .SectionIndex .Icon}} corporate-head-tiled{{end}}">
+		{{if and .SectionIndex .Icon}}<span class="corporate-tile">{{icon .Icon}}</span>{{end}}
+		<h1>{{.Title}}</h1>
+		{{with .Description}}<p class="pp-content-page-description">{{.}}</p>{{end}}
+	</header>
+	<div class="pp-content-page-markdown pp-content-page-body">{{raw .BodyHTML}}</div>
+</section>
+{{end}}

@@ -526,7 +526,19 @@ func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft) *ppmodel.Co
 		SourceRelPath: filepath.ToSlash(draft.sourceRelPath),
 		Audience:      audience,
 		MarkdownHref:  contentMarkdownHrefFor(pppaths.ContentPageHTML(slugPath), audience),
+		Action:        contentPageAction(draft.meta.Action),
+		Params:        draft.meta.Params,
 	}
+}
+
+// contentPageAction is a page's front matter action, or nil when it has no
+// label or no link.
+func contentPageAction(action content.FrontMatterAction) *ppmodel.ContentPageAction {
+	label, href := strings.TrimSpace(action.Label), strings.TrimSpace(action.Href)
+	if label == "" || href == "" {
+		return nil
+	}
+	return &ppmodel.ContentPageAction{Label: label, Href: href, Icon: strings.TrimSpace(action.Icon)}
 }
 
 // contentMarkdownHrefFor is the page.md href of a page agents read, or empty.
@@ -555,6 +567,9 @@ func contentHomePage(draft *contentPageDraft, defaultTitle string) *ppmodel.Cont
 		SectionIndex:  true,
 		SourceRelPath: filepath.ToSlash(draft.sourceRelPath),
 		MarkdownHref:  contentMarkdownHref(pppaths.FileIndexHTML),
+		Icon:          strings.TrimSpace(draft.meta.Icon),
+		Action:        contentPageAction(draft.meta.Action),
+		Params:        draft.meta.Params,
 	}
 }
 

@@ -28,6 +28,19 @@ func Funcs() template.FuncMap {
 		// safe to place in a style attribute.
 		"css": func(style string) template.CSS { return template.CSS(style) },
 		"add": func(a, b int) int { return a + b },
+		// split cuts a parameter written as a list ("282,235") into its
+		// parts, with the space around each part removed.
+		"split": func(value, separator string) []string {
+			parts := strings.Split(value, separator)
+			for i := range parts {
+				parts[i] = strings.TrimSpace(parts[i])
+			}
+			return parts
+		},
+		// icon draws an icon of the site or the theme by name (pp-icons.css).
+		"icon": IconMarkup,
+		// copyButton is a button that copies the text given (pp-copy.js).
+		"copyButton": CopyButtonMarkup,
 		// quote and indent shape Markdown in shortcode name.md templates.
 		"quote":  QuoteMarkdown,
 		"indent": IndentMarkdown,

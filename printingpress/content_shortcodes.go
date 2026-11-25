@@ -109,8 +109,15 @@ func (d *ShortcodeData) Link(target string) string {
 // absolute URL stays as it is. It is empty when the site sets no appURL, so
 // a template can draw a link only when there is one.
 func (d *ShortcodeData) AppLink(target string) string {
+	return appLink(d.appURL, target)
+}
+
+// appLink joins a route of the product the docs describe to the product's
+// address. An absolute URL stays as it is. It is empty when there is no
+// address to join a route to.
+func appLink(appURL, target string) string {
 	target = strings.TrimSpace(target)
-	base := strings.TrimRight(strings.TrimSpace(d.appURL), "/")
+	base := strings.TrimRight(strings.TrimSpace(appURL), "/")
 	switch {
 	case strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://"):
 		return target

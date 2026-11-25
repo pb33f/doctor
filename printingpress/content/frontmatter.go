@@ -31,6 +31,22 @@ type FrontMatter struct {
 	Draft bool `yaml:"draft"`
 	// Audience is all (the default), agents or humans.
 	Audience string `yaml:"audience"`
+	// Action is the one thing to do after reading the page, such as opening
+	// the screen it describes. A theme may draw it as a button.
+	Action FrontMatterAction `yaml:"action"`
+	// Params are values for the theme, such as the colours of a section's
+	// artwork. The engine reads none of them: a theme's templates do. A page
+	// gets its section's params unless it sets its own.
+	Params map[string]string `yaml:"params"`
+}
+
+// FrontMatterAction is a page's action: a label, and where it goes. href is
+// a URL, or a route of the product the docs describe (the site's appURL).
+type FrontMatterAction struct {
+	Label string `yaml:"label"`
+	Href  string `yaml:"href"`
+	// Icon is an icon name for the button.
+	Icon string `yaml:"icon"`
 }
 
 // HasRecognizedKey reports whether the front matter set any known field.
@@ -44,7 +60,9 @@ func (f FrontMatter) HasRecognizedKey() bool {
 		strings.TrimSpace(f.Tab) != "" ||
 		strings.TrimSpace(f.Icon) != "" ||
 		f.Draft ||
-		strings.TrimSpace(f.Audience) != ""
+		strings.TrimSpace(f.Audience) != "" ||
+		strings.TrimSpace(f.Action.Label) != "" ||
+		len(f.Params) > 0
 }
 
 // ErrFrontMatterUnclosed reports a front matter block with no closing ---.

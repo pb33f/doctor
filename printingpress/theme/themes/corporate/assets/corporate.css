@@ -300,24 +300,16 @@ body.corporate {
   border-top: 1px solid var(--corporate-rail-edge);
 }
 
-/* Icons are masks, so they take the text colour. An unknown name keeps its
-   space and draws nothing. */
+/* Icons are drawn by the engine's icon sheet (.pp-icon): one rule for each
+   file in an icons folder of the site or the theme, so a new icon is a new
+   file. This theme only sets the size of the ones it places. */
 .corporate-icon {
   display: inline-block;
   flex: none;
   width: 18px;
   height: 18px;
-  mask: var(--corporate-icon) center / contain no-repeat;
+  vertical-align: middle;
 }
-.corporate-icon[data-icon="home"] { --corporate-icon: url("icons/home.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="book"] { --corporate-icon: url("icons/book.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="doc"] { --corporate-icon: url("icons/doc.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="code"] { --corporate-icon: url("icons/code.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="terminal"] { --corporate-icon: url("icons/terminal.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="users"] { --corporate-icon: url("icons/users.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="plug"] { --corporate-icon: url("icons/plug.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="external"] { --corporate-icon: url("icons/external.svg"); background-color: currentColor; }
-.corporate-icon[data-icon="search"] { --corporate-icon: url("icons/search.svg"); background-color: currentColor; }
 
 /* ---------------------------------------------------------------- page bar */
 .corporate-pagebar {
@@ -470,12 +462,28 @@ body.corporate {
 .corporate .pp-catalog-card { border-color: var(--corporate-line-card); border-radius: var(--corporate-card-radius); background: var(--corporate-card); }
 
 /* ---------------------------------------------------------------- built-in shortcodes */
-.corporate .pp-callout { border: 0; border-radius: var(--corporate-card-radius); background: var(--corporate-surface2); }
-.corporate .pp-callout-tip { background: var(--corporate-ok-soft); }
-.corporate .pp-callout-warning { background: var(--corporate-warn-soft); }
-.corporate .pp-callout-danger { background: var(--corporate-crit-soft); }
-.corporate .pp-callout-title { color: var(--corporate-ink); font: 600 14.5px/1.4 var(--corporate-font-ui); }
-.corporate li.pp-step { border-left-color: var(--corporate-line-row); }
+/* A callout is a card with a trace of its tone: a faint tint, a toned
+   hairline and a toned title. A soft tone token is made for a small chip;
+   painted across a whole box it is a block of colour (the dark warning one
+   is brown), so the box takes only a little of it. */
+.corporate .pp-callout {
+  --corporate-callout-tone: var(--corporate-accent);
+  --corporate-callout-soft: var(--corporate-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--corporate-callout-tone) 22%, var(--corporate-line-card));
+  border-radius: var(--corporate-card-radius);
+  background: color-mix(in srgb, var(--corporate-callout-soft) 22%, var(--corporate-card));
+}
+.corporate .pp-callout-tip { --corporate-callout-tone: var(--corporate-ok); --corporate-callout-soft: var(--corporate-ok-soft); }
+.corporate .pp-callout-warning { --corporate-callout-tone: var(--corporate-warn); --corporate-callout-soft: var(--corporate-warn-soft); }
+.corporate .pp-callout-danger { --corporate-callout-tone: var(--corporate-crit); --corporate-callout-soft: var(--corporate-crit-soft); }
+.corporate .corporate-main .pp-callout-title { color: color-mix(in srgb, var(--corporate-callout-tone) 82%, var(--corporate-ink)); font: 600 14.5px/1.4 var(--corporate-font-ui); }
+/* The prose list rules above (.corporate-main li, ul, ol) are more specific
+   than simple's step rules, and took the step's indent: its number then sat
+   on the first letter of its title. A step keeps its own box. */
+.corporate .corporate-main ol.pp-steps { margin: 24px 0; padding: 0; }
+.corporate .corporate-main li.pp-step { margin: 0 0 0 14px; padding: 0 0 22px 30px; border-left-color: var(--corporate-line-row); }
+.corporate .corporate-main li.pp-step:last-child { border-left-color: transparent; padding-bottom: 0; }
+.corporate .corporate-main .pp-step-title { margin: 0 0 8px; padding-top: 3px; color: var(--corporate-ink); font: 600 15px/1.45 var(--corporate-font-ui); }
 .corporate li.pp-step::before { background: var(--corporate-surface2); color: var(--corporate-ink2); font: 600 12px/1 var(--corporate-font-ui); }
 .corporate .pp-accordion { border-color: var(--corporate-line-card); border-radius: var(--corporate-card-radius); background: var(--corporate-card); }
 .corporate .pp-accordion-item + .pp-accordion-item { border-top-color: var(--corporate-line-row); }
@@ -1036,7 +1044,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   --corporate-code-faint: #858077;
   --corporate-code-key: #c3b8ff;
   --corporate-code-string: #9ee0bc;
-  --corporate-code-number: #f0cc8a;
+  --corporate-code-number: #9fc6f0;
 }
 @media (prefers-color-scheme: dark) {
   :root { --corporate-code-bg: #121316; }
@@ -1060,6 +1068,10 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   font: 400 12.5px/1.6 var(--corporate-font-mono);
 }
 .corporate pre.chroma code, .corporate .corporate-main pre code { background: none; color: inherit; }
+/* The highlighter's sheet gives .cl the number colour, and .cl is on every
+   line of code, so all plain code took it (the terminal look). Here plain
+   code is the code ink; only a real number, key or string has a colour. */
+.corporate .chroma .cl { color: var(--corporate-code-ink); }
 
 /* ---------------------------------------------------------------- schema and example split */
 /* The example takes about half the width: its smaller mono face fits more

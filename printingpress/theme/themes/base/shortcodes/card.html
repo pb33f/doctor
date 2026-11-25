@@ -1,2 +1,1 @@
-{{/* card: one card of a cards grid; on its own, a single card. */}}
-{{if .Has "href"}}<a class="pp-card" href="{{.Link (print (.Get "href"))}}">{{else}}<div class="pp-card">{{end}}{{with .Get "title"}}<p class="pp-card-title">{{.}}</p>{{end}}<div class="pp-card-body">{{.Inner}}</div>{{if .Has "href"}}</a>{{else}}</div>{{end}}
+{{/* card: one card of a cards group; on its own, a single card. Its parameters are in card-plain. */}}{{template "card-plain" .}}
