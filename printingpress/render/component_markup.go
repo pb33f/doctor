@@ -55,6 +55,31 @@ func modelIconMarkup(icon, size, color, owner string) string {
 		html.EscapeString(icon), size, color, ssrAttrs(owner), iconForNodeType(icon), html.EscapeString(icon), size, color)
 }
 
+// IconMarkup is an icon of the site or the theme, by name: a shape the icon
+// sheet (pp-icons.css) draws in the colour of the text around it. A name with
+// no file draws nothing and keeps its space. An empty name writes nothing.
+func IconMarkup(name string) template.HTML {
+	if name = strings.TrimSpace(name); name == "" {
+		return ""
+	}
+	return template.HTML(`<span class="pp-icon" data-icon="` + html.EscapeString(name) + `" aria-hidden="true"></span>`)
+}
+
+// copyButtonIcons are the two faces of a copy button: the idle one, and the
+// tick it shows after a copy. They are drawn inline so the button is complete
+// in the page as written. static/pp-copy.js holds the same markup.
+const copyButtonIcons = `<svg class="pp-copy-idle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5v-1.4A1.6 1.6 0 0 0 8.9 2.5H4.1a1.6 1.6 0 0 0-1.6 1.6v4.8a1.6 1.6 0 0 0 1.6 1.6h1.4"/></svg>` +
+	`<svg class="pp-copy-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>`
+
+// CopyButtonMarkup is a button that copies text when pressed
+// (static/pp-copy.js). Empty text writes nothing.
+func CopyButtonMarkup(text string) template.HTML {
+	if text == "" {
+		return ""
+	}
+	return template.HTML(`<button type="button" class="pp-copy" data-pp-copy="` + html.EscapeString(text) + `" aria-label="Copy" title="Copy">` + copyButtonIcons + `</button>`)
+}
+
 // IconTitleMarkup is a page title with its icon: pp-icon-title as it renders.
 func IconTitleMarkup(icon, heading string) template.HTML {
 	if heading == "" {

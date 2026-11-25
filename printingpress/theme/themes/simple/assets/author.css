@@ -1,0 +1,102 @@
+/* simple: what a page author can add to a card and to code. A card's icon,
+   picture and command; the list and path layouts of a card group; and the
+   copy button. Everything reads the --simple-* tokens, so a child theme
+   restyles it by setting them. */
+
+/* ---------------------------------------------------------------- copy button */
+.pp-copy {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--simple-text-soft);
+  cursor: pointer;
+}
+.pp-copy:hover { background: var(--simple-bg); color: var(--simple-text); }
+.pp-copy:focus-visible { outline: 2px solid var(--simple-accent); outline-offset: 1px; }
+.pp-copy > svg { display: block; width: 15px; height: 15px; }
+.pp-copy > .pp-copy-done, .pp-copy[data-pp-copied="yes"] > .pp-copy-idle { display: none; }
+.pp-copy[data-pp-copied="yes"] > .pp-copy-done { display: block; color: var(--simple-accent); }
+
+/* A code block's button sits over its corner. The block keeps room for it
+   from the first paint, so nothing moves when the button arrives. */
+.simple .pp-content-page-markdown pre { box-sizing: border-box; width: 100%; max-width: 100%; padding-right: 48px; }
+.pp-code-copy { position: relative; }
+.pp-code-copy > .pp-copy { position: absolute; top: 8px; right: 8px; }
+
+/* ---------------------------------------------------------------- card parts */
+.simple .pp-cards[style*="--pp-cards-columns"] { grid-template-columns: repeat(var(--pp-cards-columns), minmax(0, 1fr)); }
+.simple .pp-card { position: relative; }
+.simple .pp-card-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  background: var(--simple-accent-soft);
+  color: var(--simple-accent);
+}
+.simple .pp-card-icon > .pp-icon { width: 20px; height: 20px; }
+.simple .pp-card-image { display: block; overflow: hidden; margin: -16px -16px 12px; border-bottom: 1px solid var(--simple-border); border-radius: var(--simple-radius) var(--simple-radius) 0 0; }
+.simple .pp-card-image > img { display: block; width: 100%; height: auto; border: 0; border-radius: 0; }
+
+/* A card with a command is not a link itself, so its title's link covers
+   the card, and the command sits above that. */
+.simple .pp-card-link { color: inherit; text-decoration: none; }
+.simple .pp-card-link::before { content: ""; position: absolute; inset: 0; }
+.simple .pp-card-command {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  margin-top: 12px;
+  padding: 0 5px 0 12px;
+  border: 1px solid var(--simple-border);
+  border-radius: 7px;
+  background: var(--simple-code-bg);
+  color: var(--simple-text);
+  font: 400 0.8125rem/1 var(--simple-font-mono);
+}
+.simple .pp-card-prompt { flex: none; color: var(--simple-text-soft); }
+.simple .pp-card-command > code { flex: 1; min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- list: one row for each card */
+.simple .pp-cards-list { display: block; overflow: hidden; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); }
+.simple .pp-cards-list > .pp-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; align-items: start; padding: 14px 16px; border: 0; border-radius: 0; }
+.simple .pp-cards-list > .pp-card + .pp-card { border-top: 1px solid var(--simple-border); }
+.simple .pp-cards-list .pp-card-icon { grid-column: 1; grid-row: 1 / span 2; width: auto; height: auto; margin: 2px 0 0; background: none; color: var(--simple-text-soft); }
+.simple .pp-cards-list .pp-card-title { grid-column: 2; margin: 0; }
+.simple .pp-cards-list .pp-card-body { grid-column: 2; }
+.simple .pp-cards-list > a.pp-card::after { content: "→"; grid-column: 3; grid-row: 1 / span 2; align-self: center; color: var(--simple-text-soft); }
+
+/* ---------------------------------------------------------------- path: numbered cards, read in order */
+.simple .pp-cards-path { counter-reset: pp-path; }
+.simple .pp-cards-path > .pp-card { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 14px; align-content: start; counter-increment: pp-path; }
+.simple .pp-cards-path > .pp-card::before {
+  content: counter(pp-path);
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--simple-accent-soft);
+  color: var(--simple-accent);
+  font-size: var(--simple-size-small);
+  font-weight: 650;
+}
+.simple .pp-cards-path .pp-card-title, .simple .pp-cards-path .pp-card-body { grid-column: 2; }
+.simple .pp-cards-path .pp-card-title { margin-top: 3px; }
+
+@media (max-width: 800px) {
+  .simple .pp-cards[style*="--pp-cards-columns"] { grid-template-columns: minmax(0, 1fr); }
+}

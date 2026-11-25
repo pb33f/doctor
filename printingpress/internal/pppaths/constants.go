@@ -66,6 +66,9 @@ const (
 	FilePrintingPressModelCSS     = "printing-press-model.css"
 	FilePrintingPressJS           = "printing-press.js"
 	FilePrintingPressLiteJS       = "printing-press-lite.js"
+	// FilePrintingPressIconsCSS draws every icon of the site and the theme
+	// by name. A build writes it from the icon files it finds.
+	FilePrintingPressIconsCSS = "pp-icons.css"
 
 	// NavCacheBaseName is the basename (no extension) of the per-artifact
 	// navigation/registry hydration asset; writeHydrationAsset appends .json

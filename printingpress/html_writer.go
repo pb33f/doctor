@@ -257,6 +257,11 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 			return nil, fmt.Errorf("copying theme assets: %w", copyErr)
 		}
 		staticPaths = append(staticPaths, themeAssets...)
+		iconFiles, copyErr := writeIconSheet(resolvedOutputDir, themeStack, "")
+		if copyErr != nil {
+			return nil, fmt.Errorf("writing the icon sheet: %w", copyErr)
+		}
+		staticPaths = append(staticPaths, iconFiles...)
 		progressTracker.advance("copying static assets")
 	}
 	assetMode := resolveHTMLAssetMode(site)

@@ -1,0 +1,15 @@
+{{/* docs/page.html is one page of a docs site: the page, then the pages of its section as a numbered reading list when it lands a section, then the previous and next pages. Data: the engine's docs page view. */}}
+{{template "content/page.html" .Page}}
+{{with .SectionCards}}
+	<section class="corporate-reading">
+		<h2 id="in-this-guide">In this guide</h2>
+		<ol class="corporate-reading-list">
+			{{range .}}<li><a class="corporate-reading-row" href="{{.Href}}"><strong>{{.Title}}</strong>{{with .Description}}<span>{{.}}</span>{{end}}<i aria-hidden="true">→</i></a></li>{{end}}
+		</ol>
+	</section>
+{{end}}
+{{with .Neighbours}}
+	<nav class="corporate-neighbours" aria-label="Previous and next pages">
+		{{range .}}<a class="corporate-neighbour" href="{{.Href}}"{{with .Rel}} rel="{{.}}"{{end}} aria-label="{{.Title}}: {{.Description}}"><strong>{{if eq .Rel "prev"}}<span aria-hidden="true">← </span>{{end}}{{.Description}}{{if eq .Rel "next"}}<span aria-hidden="true"> →</span>{{end}}</strong></a>{{end}}
+	</nav>
+{{end}}

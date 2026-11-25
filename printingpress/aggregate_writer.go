@@ -20,6 +20,7 @@ import (
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
+	"github.com/pb33f/doctor/printingpress/theme"
 )
 
 // PrintHTML renders the aggregate catalog and all changed spec sub-sites.
@@ -1216,6 +1217,7 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite)
 		rootPage.MetaDescription = home.Description
 		// The home page writes its own title and description.
 		rootPage.Subtitle = ""
+		rootPage = ap.withDocsPageInfo(rootPage, home, theme.PageKindHome)
 	}
 	if err := ap.writeCatalogPage(rootPath, rootPage); err != nil {
 		return nil, err
@@ -1246,6 +1248,13 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite)
 		page = withCatalogContentNav(page, catalog, "content/"+contentPage.Slug)
 		page.MarkdownHref = contentPage.MarkdownHref
 		page.MetaDescription = contentPage.Description
+		if catalog.Kind.IsDocs() {
+			kind := theme.PageKindPage
+			if contentPage.SectionIndex {
+				kind = theme.PageKindSection
+			}
+			page = ap.withDocsPageInfo(page, contentPage, kind)
+		}
 		if err := ap.writeCatalogPage(contentPath, page); err != nil {
 			return nil, err
 		}
@@ -1565,6 +1574,51 @@ type catalogPageData struct {
 	MarkdownHref string
 	// MetaDescription is the page's meta description.
 	MetaDescription string
+	// PageKind, PageIcon and PageAction describe a docs page to the layout.
+	PageKind   theme.PageKind
+	PageIcon   string
+	PageAction *theme.ActionView
+	PageParams map[string]string
+}
+
+// docsPageParams are a page's values for the theme: its section's, then its
+// own on top, so a section sets them once for all of its pages.
+func docsPageParams(catalog *ppmodel.CatalogSite, page *ppmodel.ContentPage) map[string]string {
+	params := map[string]string{}
+	if catalog != nil && page.Section != "" && !page.SectionIndex {
+		for _, other := range catalog.ContentPages {
+			if other != nil && other.SectionIndex && other.Section == page.Section {
+				for key, value := range other.Params {
+					params[key] = value
+				}
+				break
+			}
+		}
+	}
+	for key, value := range page.Params {
+		params[key] = value
+	}
+	if len(params) == 0 {
+		return nil
+	}
+	return params
+}
+
+// withDocsPageInfo tells the layout which kind of docs page this is, and
+// gives it the page's icon and action from front matter.
+func (ap *AggregatePrintingPress) withDocsPageInfo(page catalogPageData, contentPage *ppmodel.ContentPage, kind theme.PageKind) catalogPageData {
+	page.PageKind = kind
+	if contentPage == nil {
+		return page
+	}
+	page.PageIcon = contentPage.Icon
+	page.PageParams = docsPageParams(ap.catalog, contentPage)
+	if action := contentPage.Action; action != nil {
+		if href := appLink(ap.config.AppURL, action.Href); href != "" {
+			page.PageAction = &theme.ActionView{Label: action.Label, Href: href, Icon: action.Icon, External: true}
+		}
+	}
+	return page
 }
 
 func (ap *AggregatePrintingPress) catalogPageData(relPath, title, subtitle string, service *ppmodel.CatalogService, showHeroTitle bool, content render.Body) catalogPageData {

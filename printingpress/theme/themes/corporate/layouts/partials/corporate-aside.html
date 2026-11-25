@@ -1,0 +1,18 @@
+{{/* Beside a reading page: one card with the page's contents, and its action
+     when front matter names one. Home and section pages are wide and have
+     none. A page that is not a docs page keeps the plain contents list. */}}
+{{if eq .Page.Kind "page"}}
+	{{if or .Page.Headings .Page.Action}}
+		<aside class="corporate-aside" aria-label="On this page">
+			<div class="corporate-aside-card">
+				{{if .Page.Headings}}
+					<h2 class="corporate-aside-title">On this page</h2>
+					<ul class="corporate-aside-list">{{range .Page.Headings}}<li class="level-{{.Level}}"><a href="#{{.ID}}">{{.Text}}</a></li>{{end}}</ul>
+				{{end}}
+				{{with .Page.Action}}<a class="corporate-button corporate-button-primary corporate-aside-action" href="{{.Href}}"{{if .External}} target="_blank" rel="noopener"{{end}}>{{with .Icon}}{{template "partials/corporate-icon.html" .}}{{end}}{{.Label}}</a>{{end}}
+			</div>
+		</aside>
+	{{end}}
+{{else if not .Page.Kind}}
+	{{template "partials/simple-toc.html" .}}
+{{end}}

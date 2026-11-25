@@ -96,6 +96,49 @@ type PageInfo struct {
 	// Headings are the page's second and third level headings, for a
 	// table of contents.
 	Headings []HeadingView
+	// Kind says which kind of docs page this is, so a layout can give each
+	// its own shape. Empty for a page that is not a page of a docs site.
+	Kind PageKind
+	// Icon is the page's icon name from front matter, or empty.
+	Icon string
+	// Action is the page's action from front matter, with its link ready to
+	// place. Nil when the page names none.
+	Action *ActionView
+	// Params are the page's values for the theme, from front matter: its
+	// own, over its section's. The engine reads none of them.
+	Params map[string]string
+}
+
+// Param is one of the page's values for the theme, or fallback when the
+// page and its section set none.
+func (p PageInfo) Param(name, fallback string) string {
+	if value := p.Params[name]; value != "" {
+		return value
+	}
+	return fallback
+}
+
+// PageKind is the kind of a docs page.
+type PageKind string
+
+const (
+	// PageKindHome is the site's home page.
+	PageKindHome PageKind = "home"
+	// PageKindSection is a section's landing page (its _index.md).
+	PageKindSection PageKind = "section"
+	// PageKindPage is every other docs page.
+	PageKindPage PageKind = "page"
+)
+
+// ActionView is the one thing to do after reading a page, such as opening
+// the screen it describes.
+type ActionView struct {
+	Label string
+	Href  string
+	// Icon is an icon name, or empty.
+	Icon string
+	// External reports a link that leaves the docs site.
+	External bool
 }
 
 // HeadingView is one heading of the page body.
