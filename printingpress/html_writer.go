@@ -140,7 +140,7 @@ func countRenderableTagPages(tags []*ppmodel.NavTag) int {
 		if tag == nil {
 			continue
 		}
-		if !(tag.IsNavOnly && len(tag.Operations) == 0 && len(tag.Children) == 0 && tag.DescHTML == "") {
+		if render.TagHasPage(tag) {
 			total++
 		}
 		total += countRenderableTagPages(tag.Children)
@@ -551,7 +551,7 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 	var collectTagJobs func([]*ppmodel.NavTag)
 	collectTagJobs = func(tags []*ppmodel.NavTag) {
 		for _, tag := range tags {
-			if tag.IsNavOnly && len(tag.Operations) == 0 && len(tag.Children) == 0 && tag.DescHTML == "" {
+			if !render.TagHasPage(tag) {
 				continue
 			}
 			p := *params

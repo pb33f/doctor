@@ -48,11 +48,20 @@ func TestDocsSite_SiteIconsCardsAndCopy(t *testing.T) {
 		"{{< cards layout=\"path\" columns=\"3\" >}}\n"+
 		"{{< card title=\"Start\" href=\"next.md\" icon=\"compass\" >}}\nRead on.\n{{< /card >}}\n"+
 		"{{< card title=\"Install\" href=\"next.md\" prompt=\"$\" command=\"tool install\" >}}\nGet it.\n{{< /card >}}\n"+
-		"{{< /cards >}}\n")
+		"{{< /cards >}}\n\n"+
+		"```bash\ntool login\n```\n\n"+
+		"```go\nfmt.Println(1)\n```\n\n"+
+		"```nolexer\nplain\n```\n")
 
 	_, outputDir := buildDocsSiteFixture(t, root, nil)
 
 	sheet := readOutput(t, outputDir, "static/pp-icons.css")
+	assert.Contains(t, sheet, "@layer pp-base {\n.pp-icon {", "the icon rules sit in the lowest layer, so a theme's own sizes win")
+	hide := strings.Index(sheet, `:is(.pp-card-icon, .pp-page-tile):not(:has(.pp-icon:is(`)
+	require.GreaterOrEqual(t, hide, 0, "a frame round an icon with no file is hidden")
+	assert.Contains(t, sheet[hide:], `[data-icon="compass"]`)
+	assert.Contains(t, sheet[hide:], `{ display: none !important; }`)
+	assert.Greater(t, hide, strings.LastIndex(sheet, `--pp-icon: url(`), "and that rule is outside the layer, after it")
 	assert.Contains(t, sheet, `.pp-icon[data-icon="compass"] { --pp-icon: url("site-icons/compass.svg"); }`, "a site icon is a shape, drawn from the site's folder")
 	assert.Contains(t, sheet, `.pp-icon[data-icon="logo"] { background: url("site-icons/logo.color.svg")`, "a .color icon keeps its colours")
 	light := strings.Index(sheet, `.pp-icon[data-icon="globe"] { background: url("site-icons/globe.light.color.svg")`)
@@ -70,7 +79,12 @@ func TestDocsSite_SiteIconsCardsAndCopy(t *testing.T) {
 	assert.Contains(t, page, `<div class="pp-card pp-card-with-command"><p class="pp-card-title"><a class="pp-card-link" href="next.html">Install</a></p>`, "a card with a command is not a link itself; its title is")
 	assert.Contains(t, page, `<div class="pp-card-command"><span class="pp-card-prompt" aria-hidden="true">$</span><code>tool install</code><button type="button" class="pp-copy" data-pp-copy="tool install"`)
 
+	assert.Contains(t, page, `<div class="pp-console"><pre`, "a block of commands is marked as a console")
+	assert.Equal(t, 1, strings.Count(page, `class="pp-console"`), "and only that block: other code is written as before")
+	assert.Contains(t, page, "<pre><code class=\"language-nolexer\">plain\n</code></pre>", "a language with no highlighter keeps its plain block")
+
 	md := readOutput(t, outputDir, "tour.md")
+	assert.Contains(t, md, "```bash\ntool login\n```", "page.md keeps the fence as written")
 	assert.Contains(t, md, "Look for the  compass.", "an icon is left out of page.md")
 	assert.Contains(t, md, "- [Install](next.md): Get it. `tool install`", "a card's command reaches page.md")
 }
@@ -85,21 +99,21 @@ func TestDocsSite_CorporateDrawsEachPageKind(t *testing.T) {
 	catalog, outputDir := buildDocsSiteFixture(t, root, &AggregatePrintingPressConfig{Theme: "corporate", AppURL: "https://app.example.com"})
 
 	home := readOutput(t, outputDir, "index.html")
-	assert.Contains(t, home, `corporate-kind-home`)
+	assert.Contains(t, home, `pp-kind-home`)
 	assert.Contains(t, home, `<div class="corporate-band" aria-hidden="true"></div>`)
 	assert.NotContains(t, home, `pp-guide-cards`, "a home page of its own is the whole home page")
 
 	section := readOutput(t, outputDir, "guide/index.html")
-	assert.Contains(t, section, `corporate-kind-section`)
-	assert.Contains(t, section, `<header class="pp-content-page-header corporate-head-tiled"><span class="corporate-tile"><span class="pp-icon" data-icon="book" aria-hidden="true"></span></span><h1>Guide</h1>`)
-	assert.Contains(t, section, `<ol class="corporate-reading-list"><li><a class="corporate-reading-row" href="first.html"><strong>First</strong><span>The first page.</span>`)
+	assert.Contains(t, section, `pp-kind-section`)
+	assert.Contains(t, section, `<header class="pp-content-page-header pp-content-page-header-tiled"><span class="pp-page-tile"><span class="pp-icon" data-icon="book" aria-hidden="true"></span></span><h1>Guide</h1>`)
+	assert.Contains(t, section, `<ol class="pp-reading-list"><li><a class="pp-reading-row" href="first.html"><strong>First</strong><span>The first page.</span>`)
 	assert.NotContains(t, section, `corporate-aside`, "a section page is wide")
 
 	first := readOutput(t, outputDir, "guide/first.html")
-	assert.Contains(t, first, `corporate-kind-page`)
+	assert.Contains(t, first, `pp-kind-page`)
 	assert.Contains(t, first, `<h2 class="corporate-aside-title">On this page</h2><ul class="corporate-aside-list"><li class="level-2"><a href="#one">One</a></li></ul>`)
 	assert.Contains(t, first, `corporate-aside-action" href="https://app.example.com/#first" target="_blank" rel="noopener"><span class="pp-icon corporate-icon" data-icon="home" aria-hidden="true"></span>Open it</a>`, "the page's action joins the app's address")
-	assert.Contains(t, first, `<nav class="corporate-neighbours" aria-label="Previous and next pages">`)
+	assert.Contains(t, first, `<nav class="pp-neighbours" aria-label="Previous and next pages">`)
 
 	var firstPage, secondPage = -1, -1
 	for i, page := range catalog.ContentPages {

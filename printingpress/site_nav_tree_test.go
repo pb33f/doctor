@@ -80,12 +80,12 @@ func TestDocsBreadcrumbsAndNeighboursFollowTheTree(t *testing.T) {
 	assert.Contains(t, configure, ">Guides<", "the tab is in the trail")
 	assert.Contains(t, configure, ">Getting Started<", "the section is in the trail")
 	assert.Contains(t, configure, `rel="prev"`)
-	assert.Contains(t, configure, `href="install.html" class="pp-guide-card" rel="prev"`, "previous is the page before it in reading order")
-	assert.Contains(t, configure, `href="advanced/tuning.html" class="pp-guide-card" rel="next"`)
+	assert.Contains(t, configure, `<a class="pp-neighbour" href="install.html" rel="prev"`, "previous is the page before it in reading order")
+	assert.Contains(t, configure, `<a class="pp-neighbour" href="advanced/tuning.html" rel="next"`)
 
 	tuning := readOutput(t, outputDir, "getting-started/advanced/tuning.html")
 	assert.Contains(t, tuning, ">Advanced<")
-	assert.Contains(t, tuning, `href="../../tutorials/index.html" class="pp-guide-card" rel="next"`, "reading order runs on into the next section")
+	assert.Contains(t, tuning, `<a class="pp-neighbour" href="../../tutorials/index.html" rel="next"`, "reading order runs on into the next section")
 
 	nav := readOutput(t, outputDir, "getting-started/install.html")
 	assert.Contains(t, nav, "<h4>Advanced</h4>", "the nav draws the tree")

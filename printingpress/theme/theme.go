@@ -178,7 +178,13 @@ func Load(selection, siteLayouts string, funcs template.FuncMap) (*Stack, error)
 		return nil, err
 	}
 	layers := []fs.FS{base}
-	var assets []fs.FS
+	// The base's assets are the first layer: the icons every theme has, which
+	// a theme replaces by name.
+	baseAssets, err := fs.Sub(base, assetsDir)
+	if err != nil {
+		return nil, err
+	}
+	assets := []fs.FS{baseAssets}
 	for _, layer := range chain {
 		layers = append(layers, layer.fs)
 		dir := strings.TrimSpace(layer.config.Assets)

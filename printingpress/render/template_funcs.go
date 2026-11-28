@@ -95,7 +95,10 @@ func Funcs() template.FuncMap {
 
 		"crumbs":        newBreadcrumbArgs,
 		"source":        newSourceArgs,
-		"tagSection":    newTagSectionArgs,
+		"tagHTML":       pppaths.TagHTML,
+		"tagCards":      newTagCardsArgs,
+		"tagOverview":   tagOverview,
+		"tagBlurb":      tagBlurb,
 		"opItem":        newOperationItemArgs,
 		"componentRef":  newComponentRefArgs,
 		"modelGroup":    newModelGroupArgs,
@@ -139,18 +142,6 @@ type SourceArgs struct {
 
 func newSourceArgs(source *ppmodel.SourceRef, fallbackPath string, fallbackLine int, base string) SourceArgs {
 	return SourceArgs{Source: source, FallbackPath: fallbackPath, FallbackLine: fallbackLine, Base: base}
-}
-
-// TagSectionArgs is what api/partials/tag-section.html draws: one tag and
-// its children, at a depth.
-type TagSectionArgs struct {
-	Tag   *ppmodel.NavTag
-	Depth int
-	Base  string
-}
-
-func newTagSectionArgs(tag *ppmodel.NavTag, depth int, base string) TagSectionArgs {
-	return TagSectionArgs{Tag: tag, Depth: depth, Base: base}
 }
 
 // OperationItemArgs is what api/partials/operation-item.html draws.

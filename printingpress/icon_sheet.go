@@ -26,7 +26,13 @@ const (
 // iconSheetBase draws an icon as a shape in the colour of the text around it.
 // An icon with no file draws nothing and keeps its space. The address sits in
 // a custom property set in this same sheet, so it is read from this file.
+//
+// The rules sit in the engine's lowest cascade layer. A theme that keeps its
+// page styles in a layer (pb33f) and a theme that uses none (simple) can then
+// both size and colour an icon: an unlayered sheet would beat every layered
+// rule, whatever its selector.
 const iconSheetBase = `/* Written by Printing Press: one rule for each icon file of the site and the theme. */
+@layer pp-base {
 .pp-icon {
   --pp-icon: linear-gradient(transparent, transparent);
   display: inline-block;
@@ -102,6 +108,9 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 		}
 		fmt.Fprintf(&sheet, "%s { --pp-icon: url(%q); }\n", selector, source.href)
 	}
+	sheet.WriteString("}\n")
+	// Outside the layer, and marked important: a frame with no icon never draws.
+	sheet.WriteString(unknownIconRule(sources))
 	out := filepath.Join(outputDir, pppaths.DirStatic, pppaths.FilePrintingPressIconsCSS)
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return nil, err
@@ -110,6 +119,28 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 		return nil, err
 	}
 	return append(written, out), nil
+}
+
+// iconFrameSelector names the frames a theme draws round an icon: a card's
+// icon tile and a section page's tile.
+const iconFrameSelector = ":is(.pp-card-icon, .pp-page-tile)"
+
+// unknownIconRule hides the frame round an icon that has no file. A page
+// written for one theme can name an icon another theme does not have; that
+// icon draws nothing, so its frame would be an empty box.
+func unknownIconRule(sources []iconSource) string {
+	seen := map[string]bool{}
+	var known []string
+	for _, source := range sources {
+		if !seen[source.icon.Name] {
+			seen[source.icon.Name] = true
+			known = append(known, fmt.Sprintf("[data-icon=%q]", source.icon.Name))
+		}
+	}
+	if len(known) == 0 {
+		return iconFrameSelector + " { display: none !important; }\n"
+	}
+	return fmt.Sprintf("%s:not(:has(.pp-icon:is(%s))) { display: none !important; }\n", iconFrameSelector, strings.Join(known, ", "))
 }
 
 // copySiteIcons writes the site's own icon files under static and records

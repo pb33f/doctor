@@ -97,6 +97,35 @@
 .simple .pp-cards-path .pp-card-title, .simple .pp-cards-path .pp-card-body { grid-column: 2; }
 .simple .pp-cards-path .pp-card-title { margin-top: 3px; }
 
+/* ---------------------------------------------------------------- a section's landing page */
+/* Its icon sits in a tile beside its title; its pages are a numbered list. */
+.simple .pp-content-page-header-tiled { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.simple .pp-content-page-header-tiled > h1 { flex: 1; min-width: 0; margin: 0; }
+.simple .pp-content-page-header-tiled > .pp-content-page-description { flex-basis: 100%; }
+.simple .pp-page-tile { display: grid; place-items: center; width: 56px; height: 56px; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); background: var(--simple-accent-soft); color: var(--simple-accent); }
+.simple .pp-page-tile > .pp-icon { width: 26px; height: 26px; }
+
+.simple .pp-reading { margin-top: 40px; }
+.simple .pp-reading > h2 { margin: 0 0 14px; }
+.simple .pp-reading-list { margin: 0; padding: 0; list-style: none; overflow: hidden; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); counter-reset: pp-reading; }
+.simple .pp-reading-list > li { margin: 0; padding: 0; counter-increment: pp-reading; }
+.simple .pp-reading-list > li + li { border-top: 1px solid var(--simple-border); }
+.simple .pp-reading-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 2px 14px; align-items: center; padding: 14px 16px; color: var(--simple-text); }
+.simple .pp-reading-row:hover { background: var(--simple-bg-soft); text-decoration: none; }
+.simple .pp-reading-row::before { content: counter(pp-reading, decimal-leading-zero); grid-column: 1; grid-row: 1 / span 2; align-self: start; padding-top: 3px; color: var(--simple-text-soft); font: 500 var(--simple-size-tiny)/1.4 var(--simple-font-mono); }
+.simple .pp-reading-row > strong { grid-column: 2; }
+.simple .pp-reading-row > span { grid-column: 2; color: var(--simple-text-soft); font-size: var(--simple-size-small); }
+.simple .pp-reading-row > i { grid-column: 3; grid-row: 1 / span 2; color: var(--simple-text-soft); font-style: normal; }
+
+/* ---------------------------------------------------------------- previous and next */
+/* Previous sits at the left edge and next at the right, each in its own
+   half, also when a page has only one of them. */
+.simple .pp-neighbours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--simple-border); }
+.simple .pp-neighbour { display: block; padding: 16px; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); color: var(--simple-accent); font-weight: 600; }
+.simple .pp-neighbour:hover { border-color: var(--simple-accent); text-decoration: none; }
+.simple .pp-neighbour[rel="prev"] { grid-column: 1; }
+.simple .pp-neighbour[rel="next"] { grid-column: 2; text-align: right; }
+
 @media (max-width: 800px) {
   .simple .pp-cards[style*="--pp-cards-columns"] { grid-template-columns: minmax(0, 1fr); }
 }

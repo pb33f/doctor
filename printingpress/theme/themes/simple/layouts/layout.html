@@ -22,7 +22,7 @@
 </html>{{else}}<!doctype html>
 <html lang="en">
 {{template "partials/simple-head.html" .}}
-<body class="simple">
+<body class="simple{{with .Page.Kind}} pp-kind-{{.}}{{end}}">
 <input type="checkbox" id="simple-nav-toggle" class="simple-nav-toggle" aria-label="Show pages">
 {{template "partials/simple-header.html" .}}
 <div class="simple-body">
