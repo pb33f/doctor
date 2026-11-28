@@ -853,7 +853,9 @@ func TestPrintingPress_WriteHTMLSite_UsesConfigOutputDirAndBaseURL(t *testing.T)
 	assert.Contains(t, string(indexHTML), `src="/docs/static/printing-press.js"`)
 	assert.Contains(t, string(indexHTML), `data-pp-shared="/docs/data/nav"`)
 	assert.Contains(t, string(indexHTML), `const sharedBase = "/docs/data/nav";`)
-	assert.Contains(t, string(indexHTML), `href="/docs/operations/`+opSlug+`.html"`)
+	// The overview links to each tag's page. A tag's page links to its operations.
+	assert.Contains(t, string(indexHTML), `<a class="pp-card" href="/docs/tags/`)
+	assert.Contains(t, readTagPages(t, outputDir), `href="/docs/operations/`+opSlug+`.html"`)
 
 	operationHTML, err := os.ReadFile(filepath.Join(outputDir, "operations", opSlug+".html"))
 	require.NoError(t, err)
@@ -1398,4 +1400,19 @@ func TestPrintingPress_NoV3Document(t *testing.T) {
 	pp := newPressEngine(&pressEngineConfig{DrDoc: drDoc})
 	_, err := pp.pressSite()
 	assert.ErrorIs(t, err, ErrNoV3Document)
+}
+
+// readTagPages returns the HTML of every tag page of a written site, as one string.
+func readTagPages(t *testing.T, outputDir string) string {
+	t.Helper()
+	pages, err := filepath.Glob(filepath.Join(outputDir, "tags", "*.html"))
+	require.NoError(t, err)
+	require.NotEmpty(t, pages)
+	var html strings.Builder
+	for _, page := range pages {
+		content, err := os.ReadFile(page)
+		require.NoError(t, err)
+		html.Write(content)
+	}
+	return html.String()
 }

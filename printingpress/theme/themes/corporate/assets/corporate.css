@@ -1045,6 +1045,12 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   --corporate-code-key: #c3b8ff;
   --corporate-code-string: #9ee0bc;
   --corporate-code-number: #9fc6f0;
+  /* A console: a command typed at a prompt. Darker than code, and green, so
+     a reader sees at once that the line goes in a terminal. */
+  --corporate-console-bg: #0b0c0e;
+  --corporate-console-edge: rgb(255 255 255 / 9%);
+  --corporate-console-ink: #86e3ad;
+  --corporate-console-prompt: #7d8794;
 }
 @media (prefers-color-scheme: dark) {
   :root { --corporate-code-bg: #121316; }
@@ -1072,6 +1078,32 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
    line of code, so all plain code took it (the terminal look). Here plain
    code is the code ink; only a real number, key or string has a colour. */
 .corporate .chroma .cl { color: var(--corporate-code-ink); }
+
+/* ---------------------------------------------------------------- console */
+/* A block of commands, and the command line on a card, are one thing: a
+   terminal. The same ground, the same green, and a prompt before the
+   command. The prompt is drawn, not written, so a copy leaves it out. */
+.corporate .pp-console pre.chroma {
+  /* The command is green; a string is blue, so it still stands apart from
+     the command; a variable and a shell word keep the code's violet. */
+  --secondary-color: var(--corporate-code-number);
+  --string-literal: var(--corporate-code-number);
+  border-color: var(--corporate-console-edge);
+  background: var(--corporate-console-bg);
+  color: var(--corporate-console-ink);
+}
+.corporate .pp-console pre.chroma code,
+.corporate .pp-console .chroma .cl { color: var(--corporate-console-ink); }
+.corporate .pp-console pre.chroma code::before { content: "$ "; color: var(--corporate-console-prompt); }
+.corporate .pp-card-command {
+  border-color: var(--corporate-console-edge);
+  background: var(--corporate-console-bg);
+  color: var(--corporate-console-ink);
+}
+.corporate .pp-card-command .pp-card-prompt { color: var(--corporate-console-prompt); }
+/* A copy button on code sits on a dark ground in both palettes. */
+.corporate :is(.pp-code-copy, .pp-card-command) > .pp-copy { color: var(--corporate-code-muted); }
+.corporate :is(.pp-code-copy, .pp-card-command) > .pp-copy:hover { background: rgb(255 255 255 / 10%); color: var(--corporate-code-ink); }
 
 /* ---------------------------------------------------------------- schema and example split */
 /* The example takes about half the width: its smaller mono face fits more

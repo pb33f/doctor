@@ -1,0 +1,10 @@
+{{/* tag-cards.html is one card for each tag: its name and what it is for.
+     A card opens the tag's page. Data: render.TagCardsArgs. */}}
+<div class="pp-cards pp-tag-cards">
+	{{range .Tags}}
+		<a class="pp-card" href="{{docHref $.Base (tagHTML .Slug)}}">
+			<p class="pp-card-title">{{.DisplayName}}</p>
+			{{with tagBlurb .}}<div class="pp-card-body"><p>{{.}}</p></div>{{end}}
+		</a>
+	{{end}}
+</div>

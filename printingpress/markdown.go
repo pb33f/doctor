@@ -6,6 +6,7 @@ package printingpress
 
 import (
 	"bytes"
+	"strings"
 
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/yuin/goldmark"
@@ -13,6 +14,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/util"
 )
 
 var (
@@ -36,6 +38,7 @@ func newMarkdownRenderer(includeMermaid bool, extraExtensions ...goldmark.Extend
 		highlighting.WithFormatOptions(
 			chromahtml.WithClasses(true),
 		),
+		highlighting.WithWrapperRenderer(codeBlockWrapper),
 	))
 
 	return goldmark.New(
@@ -50,6 +53,44 @@ func newMarkdownRenderer(includeMermaid bool, extraExtensions ...goldmark.Extend
 			html.WithUnsafe(),
 		),
 	)
+}
+
+// consoleLanguages are the fence languages of a command typed at a prompt.
+// A theme draws these blocks as a console, apart from other code.
+var consoleLanguages = map[string]bool{
+	"bash": true, "sh": true, "shell": true, "zsh": true, "fish": true,
+	"console": true, "shell-session": true, "shellsession": true,
+	"powershell": true, "ps1": true, "bat": true, "cmd": true,
+}
+
+// codeBlockWrapper marks a code block of commands, so a theme can draw it as
+// a console: the highlighter's own block sits inside a pp-console element.
+// Every other highlighted block is written as it was. A block with no
+// highlighter for its language keeps the plain pre and code the renderer
+// writes by default.
+func codeBlockWrapper(w util.BufWriter, ctx highlighting.CodeBlockContext, entering bool) {
+	language, hasLanguage := ctx.Language()
+	if !ctx.Highlighted() {
+		switch {
+		case !entering:
+			_, _ = w.WriteString("</code></pre>\n")
+		case hasLanguage:
+			_, _ = w.WriteString(`<pre><code class="language-`)
+			_, _ = w.Write(util.EscapeHTML(language))
+			_, _ = w.WriteString(`">`)
+		default:
+			_, _ = w.WriteString("<pre><code>")
+		}
+		return
+	}
+	if !hasLanguage || !consoleLanguages[strings.ToLower(string(language))] {
+		return
+	}
+	if entering {
+		_, _ = w.WriteString(`<div class="pp-console">`)
+	} else {
+		_, _ = w.WriteString("</div>")
+	}
 }
 
 // renderMarkdown converts a markdown string to HTML.

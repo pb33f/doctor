@@ -6,7 +6,7 @@
 <!doctype html>
 <html lang="en"{{if .IsAPI}}{{.Engine.HTMLAttrs}}{{end}}{{template "partials/html-attrs.html" .}}>
 {{if .IsAPI}}{{template "partials/simple-api-head.html" .}}{{else}}{{template "partials/simple-head.html" .}}{{end}}
-<body class="simple corporate{{if .IsAPI}} simple-api corporate-api{{end}}{{with .Page.Kind}} corporate-kind-{{.}}{{end}}"{{if .IsAPI}}{{.Engine.BodyAttrs}}{{end}}>
+<body class="simple corporate{{if .IsAPI}} simple-api corporate-api{{end}}{{with .Page.Kind}} pp-kind-{{.}}{{end}}"{{if .IsAPI}}{{.Engine.BodyAttrs}}{{end}}>
 <input type="checkbox" id="simple-nav-toggle" class="corporate-nav-toggle" aria-label="Show navigation">
 <div class="corporate-frame">
 {{template "partials/corporate-rail.html" .}}

@@ -88,8 +88,21 @@ func TestFolderThemeAndAssets(t *testing.T) {
 	out := t.TempDir()
 	written, err := stack.CopyAssets(out)
 	require.NoError(t, err)
-	require.Len(t, written, 1)
+	require.Len(t, ownAssets(written), 1)
 	assert.FileExists(t, filepath.Join(out, "static", "themes", "custom", "custom.css"))
+	assert.FileExists(t, filepath.Join(out, "static", "themes", "custom", "icons", "home.svg"), "every theme gets the base icons")
+}
+
+// ownAssets leaves out the base icons every theme is given, so a test counts
+// only the files of the themes it wrote.
+func ownAssets(written []string) []string {
+	var own []string
+	for _, file := range written {
+		if filepath.Base(filepath.Dir(file)) != "icons" {
+			own = append(own, file)
+		}
+	}
+	return own
 }
 
 func TestSiteLayoutsOverrideThemePartials(t *testing.T) {

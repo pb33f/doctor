@@ -27,28 +27,31 @@
 
 /* ---------------------------------------------------------------- page shapes */
 .corporate-page { position: relative; }
-.corporate-kind-home .corporate-page,
-.corporate-kind-section .corporate-page { grid-template-columns: minmax(0, 1fr); }
-.corporate.corporate-kind-home .corporate-page > .corporate-main,
-.corporate.corporate-kind-section .corporate-page > .corporate-main { width: 100%; max-width: var(--corporate-wide); margin-inline: auto; }
-.corporate-kind-page .corporate-page { grid-template-columns: minmax(0, var(--corporate-reading)) var(--corporate-aside-width); justify-content: center; gap: 48px; }
-.corporate.corporate-kind-page .corporate-page > .corporate-main { max-width: none; }
-.corporate[class*="corporate-kind-"] .corporate-page > .corporate-main { position: relative; z-index: 1; }
+.pp-kind-home .corporate-page,
+.pp-kind-section .corporate-page { grid-template-columns: minmax(0, 1fr); }
+.corporate.pp-kind-home .corporate-page > .corporate-main,
+.corporate.pp-kind-section .corporate-page > .corporate-main { width: 100%; max-width: var(--corporate-wide); margin-inline: auto; }
+.pp-kind-page .corporate-page { grid-template-columns: minmax(0, var(--corporate-reading)) var(--corporate-aside-width); justify-content: center; gap: 48px; }
+.corporate.pp-kind-page .corporate-page > .corporate-main { max-width: none; }
+.corporate[class*="pp-kind-"] .corporate-page > .corporate-main { position: relative; z-index: 1; }
 
 .corporate-band { position: absolute; inset: 0 0 auto 0; height: var(--corporate-band-height); overflow: hidden; background: var(--corporate-band); pointer-events: none; }
-.corporate-kind-home .corporate-band { height: var(--corporate-band-home-height); }
+.pp-kind-home .corporate-band { height: var(--corporate-band-home-height); }
 
 /* ---------------------------------------------------------------- page heading */
 /* The lead uses the width of its column. */
-.corporate[class*="corporate-kind-"] .pp-content-page-description { max-width: none; }
-.corporate-kind-home .pp-content-page-header { margin-bottom: 40px; padding-top: 76px; }
-.corporate.corporate-kind-home .pp-content-page-header h1 { font-size: 42px; letter-spacing: -0.03em; }
-.corporate.corporate-kind-home .pp-content-page-description { color: var(--corporate-ink); font-size: 17.5px; }
-.corporate-kind-section .pp-content-page-header { margin-bottom: 28px; padding-top: 40px; }
-.corporate-kind-page .pp-content-page-header { padding-top: 26px; }
-.corporate .pp-content-page-header.corporate-head-tiled { grid-template-columns: 64px minmax(0, 1fr); gap: 18px; align-items: center; }
-.corporate .corporate-head-tiled > .pp-content-page-description { grid-column: 1 / -1; }
-.corporate-tile {
+.corporate[class*="pp-kind-"] .pp-content-page-description { max-width: none; }
+.pp-kind-home .pp-content-page-header { margin-bottom: 40px; padding-top: 76px; }
+.corporate.pp-kind-home .pp-content-page-header h1 { font-size: 42px; letter-spacing: -0.03em; }
+.corporate.pp-kind-home .pp-content-page-description { color: var(--corporate-ink); font-size: 17.5px; }
+.pp-kind-section .pp-content-page-header { margin-bottom: 28px; padding-top: 40px; }
+.pp-kind-page .pp-content-page-header { padding-top: 26px; }
+/* The tile and the title share a row; with no file for the icon the tile is
+   hidden and the title takes the row. */
+.corporate .pp-content-page-header.pp-content-page-header-tiled { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.corporate .pp-content-page-header-tiled > h1 { flex: 1; min-width: 0; }
+.corporate .pp-content-page-header-tiled > .pp-content-page-description { flex-basis: 100%; }
+.pp-page-tile {
   display: grid;
   place-items: center;
   width: 64px;
@@ -61,12 +64,12 @@
   box-shadow: var(--corporate-card-shadow);
   color: var(--corporate-ink);
 }
-.corporate-tile > .pp-icon { width: 28px; height: 28px; }
+.pp-page-tile > .pp-icon { width: 28px; height: 28px; }
 
 /* On a home or section page a heading starts a band of cards. */
-.corporate.corporate-kind-home .corporate-main h2,
-.corporate.corporate-kind-section .corporate-main h2 { margin: 48px 0 14px; }
-.corporate.corporate-kind-home .pp-content-page-body > h2:first-child { margin-top: 0; }
+.corporate.pp-kind-home .corporate-main h2,
+.corporate.pp-kind-section .corporate-main h2 { margin: 48px 0 14px; }
+.corporate.pp-kind-home .pp-content-page-body > h2:first-child { margin-top: 0; }
 
 /* ---------------------------------------------------------------- cards */
 .corporate .pp-cards { gap: 14px; margin: 0 0 14px; }
@@ -114,17 +117,17 @@
 .corporate .pp-copy[data-pp-copied="yes"] > .pp-copy-done { color: var(--corporate-ok); }
 
 /* ---------------------------------------------------------------- reading list */
-.corporate-reading { margin-top: 44px; }
-.corporate .corporate-main .corporate-reading > h2 { margin: 0 0 14px; }
-.corporate .corporate-main .corporate-reading-list { margin: 0; padding: 0; list-style: none; overflow: hidden; border: 1px solid var(--corporate-line-card); border-radius: 8px; background: var(--corporate-card); box-shadow: var(--corporate-card-shadow); counter-reset: corporate-reading; }
-.corporate .corporate-main .corporate-reading-list > li { margin: 0; padding: 0; counter-increment: corporate-reading; }
-.corporate .corporate-main .corporate-reading-list > li + li { border-top: 1px solid var(--corporate-line-row); }
-.corporate-reading-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 2px 16px; align-items: center; padding: 16px 18px; color: inherit; text-decoration: none; transition: background-color 120ms ease; }
-.corporate-reading-row:hover { background: var(--corporate-paper); text-decoration: none; }
-.corporate-reading-row::before { content: counter(corporate-reading, decimal-leading-zero); grid-column: 1; grid-row: 1 / span 2; align-self: start; padding-top: 3px; color: var(--corporate-ink3); font: 500 12px/1.3 var(--corporate-font-mono); }
-.corporate .corporate-main .corporate-reading-row > strong { grid-column: 2; color: var(--corporate-ink); font: 600 15px/1.35 var(--corporate-font-ui); }
-.corporate-reading-row > span { grid-column: 2; color: var(--corporate-ink2); font: 400 13.5px/1.5 var(--corporate-font-ui); text-wrap: pretty; }
-.corporate-reading-row > i { grid-column: 3; grid-row: 1 / span 2; color: var(--corporate-ink3); font: 400 15px/1 var(--corporate-font-ui); font-style: normal; }
+.pp-reading { margin-top: 44px; }
+.corporate .corporate-main .pp-reading > h2 { margin: 0 0 14px; }
+.corporate .corporate-main .pp-reading-list { margin: 0; padding: 0; list-style: none; overflow: hidden; border: 1px solid var(--corporate-line-card); border-radius: 8px; background: var(--corporate-card); box-shadow: var(--corporate-card-shadow); counter-reset: pp-reading; }
+.corporate .corporate-main .pp-reading-list > li { margin: 0; padding: 0; counter-increment: pp-reading; }
+.corporate .corporate-main .pp-reading-list > li + li { border-top: 1px solid var(--corporate-line-row); }
+.pp-reading-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 2px 16px; align-items: center; padding: 16px 18px; color: inherit; text-decoration: none; transition: background-color 120ms ease; }
+.pp-reading-row:hover { background: var(--corporate-paper); text-decoration: none; }
+.pp-reading-row::before { content: counter(pp-reading, decimal-leading-zero); grid-column: 1; grid-row: 1 / span 2; align-self: start; padding-top: 3px; color: var(--corporate-ink3); font: 500 12px/1.3 var(--corporate-font-mono); }
+.corporate .corporate-main .pp-reading-row > strong { grid-column: 2; color: var(--corporate-ink); font: 600 15px/1.35 var(--corporate-font-ui); }
+.pp-reading-row > span { grid-column: 2; color: var(--corporate-ink2); font: 400 13.5px/1.5 var(--corporate-font-ui); text-wrap: pretty; }
+.pp-reading-row > i { grid-column: 3; grid-row: 1 / span 2; color: var(--corporate-ink3); font: 400 15px/1 var(--corporate-font-ui); font-style: normal; }
 
 /* ---------------------------------------------------------------- the card beside a reading page */
 .corporate-aside { position: sticky; top: calc(var(--corporate-pagebar-height) + 24px); z-index: 1; align-self: start; margin-top: 40px; }
@@ -137,27 +140,27 @@
 .corporate .corporate-aside-action { display: flex; justify-content: center; margin: 6px 14px 6px; color: #fff; text-decoration: none; }
 
 /* ---------------------------------------------------------------- previous and next */
-.corporate-neighbours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--corporate-line-row); }
-.corporate-neighbour { display: block; padding: 16px 18px; border: 1px solid var(--corporate-card-edge); border-top-color: var(--corporate-card-edge-top); border-bottom-color: var(--corporate-card-edge-bottom); border-radius: 8px; background: var(--corporate-card); box-shadow: var(--corporate-card-shadow); color: inherit; text-decoration: none; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
-.corporate-neighbour:hover { border-color: var(--corporate-accent-line-hover); box-shadow: var(--corporate-card-shadow-hover); text-decoration: none; transform: translateY(-2px); }
-.corporate-neighbour[rel="next"] { grid-column: 2; text-align: right; }
-.corporate .corporate-main .corporate-neighbour > strong { color: var(--corporate-ink); font: 600 15.5px/1.35 var(--corporate-font-display); letter-spacing: -0.01em; }
+.pp-neighbours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--corporate-line-row); }
+.pp-neighbour { display: block; padding: 16px 18px; border: 1px solid var(--corporate-card-edge); border-top-color: var(--corporate-card-edge-top); border-bottom-color: var(--corporate-card-edge-bottom); border-radius: 8px; background: var(--corporate-card); box-shadow: var(--corporate-card-shadow); color: inherit; text-decoration: none; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.pp-neighbour:hover { border-color: var(--corporate-accent-line-hover); box-shadow: var(--corporate-card-shadow-hover); text-decoration: none; transform: translateY(-2px); }
+.pp-neighbour[rel="next"] { grid-column: 2; text-align: right; }
+.corporate .corporate-main .pp-neighbour > strong { color: var(--corporate-ink); font: 600 15.5px/1.35 var(--corporate-font-display); letter-spacing: -0.01em; }
 
 /* Pictures in the page sit a little above it, as cards do. */
-.corporate[class*="corporate-kind-"] :is(.pp-video video, .pp-figure img) { box-shadow: var(--corporate-card-shadow-hover); }
+.corporate[class*="pp-kind-"] :is(.pp-video video, .pp-figure img) { box-shadow: var(--corporate-card-shadow-hover); }
 
 @media (max-width: 1180px) {
-  .corporate-kind-page .corporate-page { grid-template-columns: minmax(0, 1fr); }
-  .corporate.corporate-kind-page .corporate-page > .corporate-main { max-width: var(--corporate-reading); margin-inline: auto; }
+  .pp-kind-page .corporate-page { grid-template-columns: minmax(0, 1fr); }
+  .corporate.pp-kind-page .corporate-page > .corporate-main { max-width: var(--corporate-reading); margin-inline: auto; }
   .corporate-aside { display: none; }
 }
 @media (max-width: 800px) {
-  .corporate-kind-home .pp-content-page-header { padding-top: 56px; }
-  .corporate.corporate-kind-home .pp-content-page-header h1 { font-size: 32px; }
-  .corporate-neighbours { grid-template-columns: minmax(0, 1fr); }
-  .corporate-neighbour[rel="next"] { grid-column: auto; text-align: left; }
+  .pp-kind-home .pp-content-page-header { padding-top: 56px; }
+  .corporate.pp-kind-home .pp-content-page-header h1 { font-size: 32px; }
+  .pp-neighbours { grid-template-columns: minmax(0, 1fr); }
+  .pp-neighbour[rel="next"] { grid-column: auto; text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .corporate .pp-card, .corporate-neighbour { transition: none; }
-  .corporate a.pp-card:hover, .corporate .pp-card-with-command:hover, .corporate-neighbour:hover { transform: none; }
+  .corporate .pp-card, .pp-neighbour { transition: none; }
+  .corporate a.pp-card:hover, .corporate .pp-card-with-command:hover, .pp-neighbour:hover { transform: none; }
 }

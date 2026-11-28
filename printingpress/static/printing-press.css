@@ -1352,6 +1352,34 @@ a.pp-breadcrumb-label:hover {
     outline-offset: 2px;
 }
 
+/*
+ * A block of commands is a console: the terminal's ground and its text
+ * colour, with a prompt before the command. It matches the command line on
+ * a card. The prompt is drawn, not written, so a copy leaves it out.
+ */
+.pp-console pre.chroma {
+    border: 1px solid var(--code-border);
+    padding: 10px 3rem 10px 14px;
+    background: var(--terminal-background);
+    color: var(--terminal-text);
+}
+
+/* The page gives every code element the secondary colour, so the command's
+   colour is set on the code element itself. */
+.pp-console pre.chroma code {
+    color: var(--terminal-text);
+}
+
+.pp-console pre.chroma span {
+    color: inherit;
+    font-family: inherit;
+}
+
+.pp-console pre.chroma code::before {
+    content: "$ ";
+    color: var(--secondary-color);
+}
+
 .pp-content-index {
     padding-bottom: 50px;
 }
@@ -2808,8 +2836,419 @@ li.pp-step::before {
 }
 
 a.pp-card:hover,
-a.pp-card:focus-visible {
+a.pp-card:focus-visible,
+.pp-card-with-command:hover {
     border-color: var(--primary-color);
+    border-style: solid;
+    background: var(--card-background-color);
+    box-shadow: 0 0 var(--pp-glow, 10px) var(--primary-color-verylowalpha);
+}
+
+/*
+ * What a page author adds to a card: an icon, a picture, one command to
+ * copy; and the list and path layouts of a card group. A group with a fixed
+ * number of columns fills its row.
+ */
+.pp-cards[style*="--pp-cards-columns"] {
+    grid-template-columns: repeat(var(--pp-cards-columns), minmax(0, 1fr));
+}
+
+.pp-card {
+    position: relative;
+    min-width: 0;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.pp-card-icon {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-bottom: var(--global-padding);
+    border: 1px solid var(--secondary-color-dimmer);
+    color: var(--secondary-color);
+}
+
+.pp-card-icon > .pp-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.pp-card-image {
+    display: block;
+    overflow: hidden;
+    margin: calc(0px - var(--global-padding)) calc(0px - var(--global-padding)) var(--global-padding);
+    border-bottom: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+}
+
+.pp-card-image > img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* A card with a command is not a link itself: its title's link covers the
+   card, and the command sits above that. */
+.pp-card-link,
+.pp-card-link:visited {
+    color: inherit;
+    text-decoration: none;
+}
+
+.pp-card-link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.pp-card-command {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--global-padding-half);
+    min-height: 2.4rem;
+    margin-top: var(--global-padding);
+    padding: 0 0.3rem 0 0.75rem;
+    border: 1px solid var(--code-border);
+    background: var(--terminal-background);
+    color: var(--terminal-text);
+    font-family: var(--font-stack), monospace;
+    font-size: 0.85em;
+}
+
+.pp-card-prompt {
+    flex: none;
+    color: var(--secondary-color);
+}
+
+.pp-content-page-markdown .pp-card-command > code,
+.pp-card-command > code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A copy button (static/pp-copy.js): the idle face, then a tick. */
+.pp-copy {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--secondary-color);
+    cursor: pointer;
+    appearance: none;
+}
+
+.pp-copy:hover,
+.pp-copy:focus-visible {
+    color: var(--primary-color);
+    background: var(--primary-color-verylowalpha);
+}
+
+.pp-copy > svg {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+}
+
+.pp-copy > .pp-copy-done,
+.pp-copy[data-pp-copied="yes"] > .pp-copy-idle {
+    display: none;
+}
+
+.pp-copy[data-pp-copied="yes"] > .pp-copy-done {
+    display: block;
+    color: var(--terminal-text);
+}
+
+/* list: one row for each card. */
+.pp-cards-list {
+    display: block;
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+}
+
+.pp-cards-list > .pp-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--global-padding);
+    align-items: start;
+    border-width: 0;
+    box-shadow: none;
+}
+
+.pp-cards-list > .pp-card + .pp-card {
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+}
+
+.pp-cards-list > a.pp-card:hover,
+.pp-cards-list > a.pp-card:focus-visible {
+    box-shadow: none;
+}
+
+.pp-cards-list .pp-card-icon {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: auto;
+    height: auto;
+    margin: 0.15rem 0 0;
+    border: 0;
+}
+
+.pp-cards-list .pp-card-title {
+    grid-column: 2;
+    margin: 0;
+}
+
+.pp-cards-list .pp-card-body {
+    grid-column: 2;
+    color: var(--font-color-sub1);
+}
+
+.pp-cards-list > a.pp-card::after {
+    content: ">";
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+/* path: numbered cards, read in order. */
+.pp-cards-path {
+    counter-reset: pp-path;
+}
+
+.pp-cards-path > .pp-card {
+    display: grid;
+    grid-template-columns: 1.8rem minmax(0, 1fr);
+    column-gap: var(--global-padding);
+    align-content: start;
+    counter-increment: pp-path;
+}
+
+.pp-cards-path > .pp-card::before {
+    content: counter(pp-path);
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px solid var(--primary-color);
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-cards-path .pp-card-title,
+.pp-cards-path .pp-card-body {
+    grid-column: 2;
+}
+
+/*
+ * The shapes of a docs page. A home page and a section's landing page open
+ * with a panel: the title over a field of dots that fades into the page. A
+ * section shows its icon in a tile and its pages as a numbered list. The
+ * previous page sits at the left and the next page at the right.
+ */
+.pp-kind-home .pp-content-page-header,
+.pp-kind-section .pp-content-page-header {
+    position: relative;
+    margin-bottom: 0;
+    padding: 2.5rem 2rem 2rem;
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
+    background:
+        linear-gradient(180deg, transparent 0%, var(--background-color) 96%),
+        radial-gradient(circle at 10% 0%, var(--primary-color-verylowalpha), transparent 60%),
+        radial-gradient(circle, var(--secondary-color-dimmer) 1px, transparent 1.6px) 0 0 / 18px 18px;
+}
+
+.pp-kind-home .pp-content-page-header h1,
+.pp-kind-section .pp-content-page-header h1 {
+    margin: 0 0 var(--global-padding);
+    text-shadow: 0 0 var(--pp-glow, 10px) var(--primary-color-lowalpha);
+}
+
+.pp-kind-home .pp-content-page-header h1 {
+    font-size: 2.6rem;
+    line-height: 1.1;
+}
+
+.pp-kind-home .pp-content-page-description,
+.pp-kind-section .pp-content-page-description {
+    margin-bottom: 0;
+    color: var(--font-color);
+}
+
+.pp-kind-home .pp-content-page-markdown,
+.pp-kind-section .pp-content-page-markdown {
+    border-top: 0;
+}
+
+/* The tile and the title share a row. When the theme has no file for the
+   icon the tile is hidden, and the title takes the row. */
+.pp-content-page-header-tiled {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--global-padding) var(--global-padding-double);
+}
+
+.pp-content-page-header-tiled > h1,
+.pp-kind-section .pp-content-page-header-tiled > h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.pp-content-page-header-tiled > .pp-content-page-description {
+    flex-basis: 100%;
+}
+
+.pp-page-tile {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border: 1px solid var(--primary-color);
+    background: var(--background-color);
+    box-shadow: 0 0 var(--pp-glow, 10px) var(--primary-color-verylowalpha);
+    color: var(--primary-color);
+}
+
+.pp-page-tile > .pp-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+}
+
+.pp-reading {
+    margin-bottom: var(--global-padding-double);
+}
+
+.pp-reading-list {
+    margin: var(--global-padding) 0 0;
+    padding: 0;
+    list-style: none;
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    counter-reset: pp-reading;
+}
+
+.pp-reading-list > li {
+    margin: 0;
+    padding: 0;
+    counter-increment: pp-reading;
+}
+
+.pp-reading-list > li + li {
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+}
+
+.pp-reading-row,
+.pp-reading-row:visited {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    gap: 0.15rem var(--global-padding);
+    align-items: center;
+    padding: var(--global-padding);
+    color: var(--font-color);
+    text-decoration: none;
+}
+
+.pp-reading-row:hover,
+.pp-reading-row:focus-visible {
+    background: var(--card-background-color);
+    text-decoration: none;
+}
+
+.pp-reading-row::before {
+    content: counter(pp-reading, decimal-leading-zero);
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    color: var(--secondary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-reading-row > strong {
+    grid-column: 2;
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-reading-row > span {
+    grid-column: 2;
+    color: var(--font-color-sub1);
+    font-size: 0.9em;
+}
+
+.pp-reading-row > i {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    color: var(--primary-color);
+    font-style: normal;
+}
+
+.pp-neighbours {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--global-padding);
+    margin: var(--global-padding-double) 0;
+}
+
+.pp-neighbour,
+.pp-neighbour:visited {
+    display: block;
+    padding: var(--global-padding);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+    text-decoration: none;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.pp-neighbour:hover,
+.pp-neighbour:focus-visible {
+    border: 1px solid var(--secondary-color);
+    background: var(--card-background-color);
+    text-decoration: none;
+}
+
+.pp-neighbour[rel="prev"] {
+    grid-column: 1;
+}
+
+.pp-neighbour[rel="next"] {
+    grid-column: 2;
+    text-align: right;
+}
+
+@media (max-width: 800px) {
+    .pp-cards[style*="--pp-cards-columns"] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-kind-home .pp-content-page-header,
+    .pp-kind-section .pp-content-page-header {
+        padding: 1.5rem 1rem;
+    }
+
+    .pp-kind-home .pp-content-page-header h1 {
+        font-size: 1.9rem;
+    }
 }
 
 .pp-accordion {

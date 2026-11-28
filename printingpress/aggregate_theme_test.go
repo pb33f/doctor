@@ -35,7 +35,7 @@ func TestSimpleThemeOnASpecLessSiteHasNoPb33fValue(t *testing.T) {
 		for _, value := range pb33fValues {
 			assert.NotContains(t, text, value, path)
 		}
-		assert.Contains(t, text, `class="simple"`, path)
+		assert.Contains(t, text, `<body class="simple`, path)
 		return nil
 	})
 	require.NoError(t, err)

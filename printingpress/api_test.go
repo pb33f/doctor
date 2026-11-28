@@ -613,8 +613,11 @@ func TestCreatePrintingPress_PrintHTMLAndJSONFromAsyncAPIStreetlights(t *testing
 	assert.Contains(t, string(indexHTML), `<h2 class="pp-caps">Security</h2>`)
 	assert.Contains(t, string(indexHTML), "saslScram")
 	assert.Contains(t, string(indexHTML), "scramSha256")
-	assert.Contains(t, string(indexHTML), `<pp-asyncapi-action action="receive" size="small" data-pp-owner="page" data-pp-ssr>`)
-	assert.Contains(t, string(indexHTML), `<pp-asyncapi-action action="send" size="small" data-pp-owner="page" data-pp-ssr>`)
+	// The overview names each tag. A tag's page lists its operations.
+	assert.Contains(t, string(indexHTML), `<a class="pp-card" href="tags/`)
+	tagHTML := readTagPages(t, outputDir)
+	assert.Contains(t, tagHTML, `<pp-asyncapi-action action="receive" size="small" data-pp-owner="page" data-pp-ssr>`)
+	assert.Contains(t, tagHTML, `<pp-asyncapi-action action="send" size="small" data-pp-owner="page" data-pp-ssr>`)
 
 	operationHTML, err := os.ReadFile(operationPath)
 	require.NoError(t, err)

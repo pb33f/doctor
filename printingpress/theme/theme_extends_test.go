@@ -68,7 +68,7 @@ func TestExtends_AssetsCopyParentFirst(t *testing.T) {
 	out := t.TempDir()
 	written, err := stack.CopyAssets(out)
 	require.NoError(t, err)
-	assert.Len(t, written, 3, "parent.css, shared.txt, child.css")
+	assert.Len(t, ownAssets(written), 3, "parent.css, shared.txt, child.css")
 	dir := filepath.Join(out, filepath.FromSlash(stack.AssetDir()))
 	shared, err := os.ReadFile(filepath.Join(dir, "shared.txt"))
 	require.NoError(t, err)
