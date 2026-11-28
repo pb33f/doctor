@@ -40,6 +40,9 @@
     container-type: inline-size;
 }
 
+/* pp-mermaid keeps the server's source block for readers without the
+   script, and hides it once its diagram draws, in every theme. */
+
 /* Narrow (stacked) layout */
 
 /* Toolbar (shared) */
@@ -250,6 +253,9 @@
     display: block;
     container-type: inline-size;
 }
+
+/* pp-mermaid keeps the server's source block for readers without the
+   script, and hides it once its diagram draws, in every theme. */
 
 /* Narrow (stacked) layout */
 
@@ -632,6 +638,9 @@
     container-type: inline-size;
 }
 
+/* pp-mermaid keeps the server's source block for readers without the
+   script, and hides it once its diagram draws, in every theme. */
+
 /* Narrow (stacked) layout */
 
 /* Toolbar (shared) */
@@ -842,6 +851,9 @@
     display: block;
     container-type: inline-size;
 }
+
+/* pp-mermaid keeps the server's source block for readers without the
+   script, and hides it once its diagram draws, in every theme. */
 
 /* Narrow (stacked) layout */
 
@@ -1428,6 +1440,12 @@ h1 {
 .diagram-wrapper {
     border-radius: 0;
     overflow: hidden;
+}
+
+/* pp-mermaid keeps the server's source block for readers without the
+   script, and hides it once its diagram draws, in every theme. */
+:scope[data-rendered] > .pp-mermaid-fallback {
+    display: none;
 }
 
 h2 {
@@ -3733,6 +3751,12 @@ wa-dropdown-item:hover,
 .diagram-wrapper {
     border-radius: 0;
     overflow: hidden;
+}
+
+/* pp-mermaid keeps the server's source block for readers without the
+   script, and hides it once its diagram draws, in every theme. */
+:scope[data-rendered] > .pp-mermaid-fallback {
+    display: none;
 }
 
 h2 {

@@ -16,6 +16,12 @@
     overflow: hidden;
 }
 
+/* pp-mermaid keeps the server's source block for readers without the
+   script. Once the toolbar is present it owns the source toggle. */
+:scope:has(> .diagram-wrapper) > .pp-mermaid-fallback {
+    display: none;
+}
+
 h2 {
     margin-bottom: 0;
     font-size: var(--pp-section-heading-size, var(--h3-size));
@@ -104,6 +110,7 @@ h2 {
 }
 
 .diagram-view {
+    position: relative;
     height: 100%;
     overflow: hidden;
 }
@@ -159,6 +166,8 @@ h2 {
 }
 
 .collapse-tab {
+    border: 0;
+    padding: 0;
     position: absolute;
     right: 0;
     top: 0;
