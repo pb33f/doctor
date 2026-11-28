@@ -69,7 +69,9 @@ document.addEventListener('click', async (event) => {
 
 function addCodeButtons() {
   for (const pre of document.querySelectorAll('.pp-content-page-markdown pre')) {
-    if (pre.closest('.pp-code-copy, .pp-content-code-block')) {
+    // A diagram's source is not a code block: pp-mermaid shows it, with its
+    // own copy button, and hides it once the diagram draws.
+    if (pre.closest('.pp-code-copy, .pp-content-code-block, pp-mermaid')) {
       continue;
     }
     const block = document.createElement('div');

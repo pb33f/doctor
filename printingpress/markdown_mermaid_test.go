@@ -27,6 +27,16 @@ func TestRenderMarkdown_MermaidFence(t *testing.T) {
 	assert.Contains(t, result, `<p>After</p>`)
 }
 
+// Every diagram on a page is drawn, not only the first one among siblings.
+func TestRenderMarkdown_MermaidFenceEveryDiagram(t *testing.T) {
+	md := "Intro\n\n```mermaid\nsequenceDiagram\nA->>B: hi\n```\n\nBetween\n\n```mermaid\nflowchart LR\nA --> B\n```\n\n```mermaid\n   \n```\n\n```mermaid\ngraph TD\nC --> D\n```"
+	result := renderMarkdown(md, false)
+
+	assert.Equal(t, 3, strings.Count(result, `<pp-mermaid>`))
+	assert.Equal(t, 3, strings.Count(result, `<details class="pp-mermaid-fallback"><summary>Mermaid source</summary><pre><code class="language-mermaid">`))
+	assert.Contains(t, result, `<p>Between</p>`)
+}
+
 func TestRenderMarkdown_MermaidFenceCaseAndExtraInfo(t *testing.T) {
 	md := "```MERMAID title=\"flow\"\ngraph TD\nA --> B\n```"
 	result := renderMarkdown(md, false)

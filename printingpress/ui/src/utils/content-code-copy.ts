@@ -63,7 +63,9 @@ export function enhanceContentCodeBlocks(root: ParentNode = document) {
       continue;
     }
     pre.setAttribute(copyReadyAttr, 'true');
-    if (pre.closest('.pp-content-code-block')) {
+    // A diagram's source is not a code block: pp-mermaid shows it, with its
+    // own copy button, and hides it once the diagram draws.
+    if (pre.closest('.pp-content-code-block, pp-mermaid')) {
       continue;
     }
 

@@ -1326,17 +1326,23 @@ body.corporate {
 :root {
   /* Class diagrams draw as cards, like the workflow canvas, not as Mermaid. */
   --pp-class-diagram: cards;
-  --pp-diagram-node-fill: var(--corporate-card);
-  --pp-diagram-node-border: var(--corporate-line-control);
+  /* Mermaid diagrams match the class graph: cards on a dotted canvas, names
+     in the UI font, calls and paths in the code font. */
+  --pp-diagram-node-fill: color-mix(in srgb, var(--corporate-surface2) 32%, var(--corporate-card));
+  --pp-diagram-node-border: var(--corporate-line);
   --pp-diagram-line: var(--corporate-ink3);
   --pp-diagram-text: var(--corporate-ink);
   --pp-diagram-title: var(--corporate-ink);
   --pp-diagram-member: var(--corporate-ink2);
   --pp-diagram-annotation: var(--corporate-ink3);
   --pp-diagram-class-text: var(--corporate-ink);
-  --pp-diagram-font: var(--corporate-font-mono);
+  --pp-diagram-font: var(--corporate-font-ui);
+  --pp-diagram-font-size: 13px;
+  --pp-diagram-actor-font: var(--corporate-font-ui);
+  --pp-diagram-message-font: var(--corporate-font-mono);
+  --pp-diagram-message-font-size: 12px;
   --pp-diagram-background: var(--corporate-paper);
-  --pp-diagram-radius: 8px;
+  --pp-diagram-radius: 12px;
   --pp-diagram-method: var(--corporate-ink2);
   --pp-diagram-text-2: var(--corporate-ink3);
   --pp-diagram-node-fill-2: var(--corporate-surface2);
@@ -1352,6 +1358,36 @@ body.corporate {
 }
 /* Inside a tab, the tab names the panel: the component's own heading goes. */
 .corporate wa-tab-panel :is(pp-class-diagram, pp-focused-explorer) h2 { display: none; }
+/* A diagram in a page sits under the page's own heading, so its caps
+   "DIAGRAM" label goes. Its frame is the class graph's: a rounded card on a
+   dotted canvas. Boxes cast the graph's soft shadow, and the lines between
+   them stay quiet. */
+.corporate pp-mermaid .diagram-wrapper > h2 { display: none; }
+.corporate pp-mermaid :is(.diagram-area, .diagram-split, .diagram-full) {
+  border: 1px solid var(--corporate-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.corporate pp-mermaid .pp-mermaid__canvas {
+  background-color: var(--pp-graph-canvas-background, var(--corporate-paper));
+  background-image: radial-gradient(circle, var(--pp-graph-canvas-dot-color, var(--corporate-line)) var(--pp-graph-canvas-dot-size, 1px), transparent calc(var(--pp-graph-canvas-dot-size, 1px) + var(--pp-graph-canvas-dot-fade, 0.2px)));
+  background-size: var(--pp-graph-canvas-dot-gap, 18px) var(--pp-graph-canvas-dot-gap, 18px);
+}
+.corporate pp-mermaid-renderer svg :is(rect.actor, .node rect, .node polygon, .node path.basic, .note) {
+  filter: drop-shadow(var(--corporate-diagram-shadow, 0 1px 2px rgb(0 0 0 / 0.25)));
+}
+.corporate pp-mermaid-renderer svg :is(line.actor-line, .actor-line) {
+  stroke: var(--corporate-line);
+  stroke-dasharray: 3 4;
+}
+.corporate pp-mermaid-renderer svg :is(.messageText, .noteText) { fill: var(--corporate-ink2) !important; }
+/* The tab that opens the source beside the diagram: a quiet edge, not a bar. */
+.corporate pp-mermaid .collapse-tab {
+  border-left: 1px solid var(--corporate-line);
+  background: var(--corporate-surface2);
+  color: var(--corporate-ink3);
+}
+.corporate pp-mermaid .collapse-tab:hover { background: var(--corporate-glass-hover); color: var(--corporate-ink); }
 /* The split between a diagram and its source: a hairline with a soft grip. */
 .corporate wa-split-panel.diagram-split { --divider-width: 1px; }
 .corporate wa-split-panel.diagram-split::part(divider) { background-color: var(--corporate-line-card); }
