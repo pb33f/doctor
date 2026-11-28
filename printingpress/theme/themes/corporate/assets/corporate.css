@@ -397,13 +397,13 @@ body.corporate {
 .corporate .corporate-main p { margin: 0 0 14px; }
 .corporate .corporate-main p, .corporate .corporate-main li { color: var(--corporate-ink-reading); }
 .corporate .corporate-main strong { color: var(--corporate-ink); font-weight: 600; }
-.corporate .pp-content-page-body a:not(.pp-card, .pp-guide-card) {
+.corporate .pp-content-page-body a:not(.pp-card, .pp-guide-card, .corporate-button) {
   color: var(--corporate-accent-ink);
   text-decoration: underline;
   text-decoration-color: var(--corporate-accent-line);
   text-underline-offset: 3px;
 }
-.corporate .pp-content-page-body a:not(.pp-card, .pp-guide-card):hover { text-decoration-color: currentColor; }
+.corporate .pp-content-page-body a:not(.pp-card, .pp-guide-card, .corporate-button):hover { text-decoration-color: currentColor; }
 .corporate .corporate-main :is(ul, ol) { margin: 0 0 14px; padding-left: 22px; }
 .corporate .corporate-main li { margin: 0 0 6px; padding-left: 2px; }
 .corporate .corporate-main li::marker { color: var(--corporate-ink3); }
@@ -494,7 +494,7 @@ body.corporate {
 .corporate :is(.pp-video, .pp-figure) figcaption { color: var(--corporate-ink3); font: 400 13px/1.5 var(--corporate-font-ui); }
 
 /* A button, for shortcodes and themes that draw one. */
-.corporate-button {
+.corporate .corporate-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -507,14 +507,14 @@ body.corporate {
   font: 500 13px/1 var(--corporate-font-ui);
   white-space: nowrap;
 }
-.corporate-button .corporate-icon { width: 16px; height: 16px; color: var(--corporate-ink3); }
-.corporate-button-primary {
+.corporate .corporate-button .corporate-icon { width: 16px; height: 16px; color: var(--corporate-ink3); }
+.corporate .corporate-button-primary {
   border-color: var(--corporate-primary-border);
   background: var(--corporate-primary-bg);
   box-shadow: var(--corporate-primary-shadow);
   color: #fff;
 }
-.corporate-button-primary .corporate-icon { color: currentColor; }
+.corporate .corporate-button-primary .corporate-icon { color: currentColor; }
 
 /* ---------------------------------------------------------------- API pages */
 /* The engine's terminal spacing goes: labels and titles are set as written. */
