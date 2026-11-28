@@ -684,6 +684,20 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
    hangs from a thread under the row's icon column, as nested pages and chats
    do in the app's rail. Nested rows take the thread text. */
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header) wa-icon.chevron { display: none; }
+/* An open section shows a down chevron at the right of its header; a closed
+   one shows none. The chevron is drawn in CSS, so it paints with the page. */
+.corporate-rail .corporate-api-nav .tag-header.open { grid-template-columns: minmax(0, 1fr) auto; }
+.corporate-rail .corporate-api-nav :is(.nav-operations-section > pp-nav-tag > .tag-header.open, .group-header.open) { grid-template-columns: 18px minmax(0, 1fr) auto; }
+.corporate-rail .corporate-api-nav :is(.tag-header, .group-header).open::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 3px 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  color: var(--corporate-rail-icon);
+  transform: rotate(45deg);
+}
 .corporate-rail .corporate-api-nav .tag-header { grid-template-columns: minmax(0, 1fr); }
 .corporate-rail .corporate-api-nav .group-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
 .corporate-rail .corporate-api-nav :is(.group-header.open, .group-header.active) .group-icon { color: var(--corporate-rail-icon-on); }
@@ -732,7 +746,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   position: absolute;
   top: 0;
   bottom: calc(14px - var(--guide-stop));
-  left: calc(20px - var(--guide-stop) / 2);
+  left: calc(var(--thread-x, 20px) - var(--guide-stop) / 2);
   width: var(--guide-stop);
   background:
     linear-gradient(var(--corporate-rail-edge), var(--corporate-rail-edge)) 50% 0 / 1px calc(100% - var(--guide-stop)) no-repeat,
@@ -747,6 +761,15 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   padding: 0;
   border: 0;
 }
+/* The API tree is deep (a group, its tags, their child tags, then the
+   operations or models), so it keeps its threads, which show the depth, but
+   indents little. A level under an icon row hangs from the thread under the
+   icon. A level below that hangs from a thread under the first letter of
+   its parent's name. Each level's rows start a few pixels right of its thread, and a
+   nested row's name starts close to its row's edge. */
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) { --thread-x: 20px; padding-left: 22px; }
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) :is(.tag-body, .group-body) { --thread-x: 6px; padding-left: 10px; }
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) :is(.tag-header, li a) { padding-left: 6px; }
 .corporate-rail .corporate-api-nav :is(.tag-body, .group-body, .nav-filter-list) li a {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
@@ -760,24 +783,55 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   font: 400 12.5px/1.2 var(--corporate-font-row);
 }
 .corporate-rail .corporate-api-nav .group-body li a { grid-template-columns: minmax(0, 1fr); }
-/* Operation rows sit deep in the tree, so they give their summary all the
-   width they can: the summary starts just right of its thread and takes up
-   to four lines, and the method label sits in the row's top-right corner.
-   Only the summary's first line makes room for it (a float the width of the
-   label), so the lines below run the full width. The filter's results draw
-   their rows the same way. */
-.corporate-rail .corporate-api-nav :is(.nav-operations-section .tag-body, .nav-filter-list) li a:has(:is(pp-http-method, pp-asyncapi-action)) {
+/* In the tree, an operation's method label sits in the rail's left gutter,
+   the empty column left of the top level's thread, whatever the depth of its
+   row. The labels line up down the whole tree, and the summary takes its
+   whole row, up to four lines. --row-x is how far a level's rows start from
+   the section's edge, so a label can step back out to the gutter. The labels
+   are cut to four letters at most (DEL, PAT) to fit the gutter. The filter's
+   results put the label in the row's top-right corner, and the summary's
+   first line makes room for it. */
+.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body { --row-x: 22px; }
+.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body pp-nav-tag > .tag-body { --row-x: 32px; }
+.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body pp-nav-tag > .tag-body pp-nav-tag > .tag-body { --row-x: 42px; }
+.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body pp-nav-tag > .tag-body pp-nav-tag > .tag-body pp-nav-tag > .tag-body { --row-x: 52px; }
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body li a:has(:is(pp-http-method, pp-asyncapi-action)) {
+  display: block;
+  position: relative;
+  padding: 6px 4px 6px 4px;
+}
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked { font-size: 9px; }
+/* The labels end 6px short of the top level's thread (20px from the
+   section's edge), so a label's right edge lines up and never meets the line. */
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body li a :is(pp-http-method, pp-asyncapi-action) {
+  position: absolute;
+  top: 8px;
+  left: calc(14px - var(--row-x, 22px));
+  margin: 0;
+  transform: translateX(-100%);
+}
+.corporate-rail .corporate-api-nav .nav-filter-list li a:has(:is(pp-http-method, pp-asyncapi-action)) {
   display: block;
   position: relative;
   padding: 6px 8px 6px 6px;
 }
-.corporate-rail .corporate-api-nav :is(.nav-operations-section .tag-body, .nav-filter-list) li a :is(pp-http-method, pp-asyncapi-action) {
+.corporate-rail .corporate-api-nav .nav-filter-list li a :is(pp-http-method, pp-asyncapi-action) {
   position: absolute;
   top: 8px;
   right: 8px;
   margin: 0;
 }
-.corporate-rail .corporate-api-nav :is(.nav-operations-section .tag-body, .nav-filter-list) li a:has(:is(pp-http-method, pp-asyncapi-action)) .op-title::before {
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked:is(.delete, .patch, .options, .query, .trace) { font-size: 0; }
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked:is(.delete, .patch, .options, .query, .trace)::before {
+  font: 600 9px/1 var(--corporate-font-mono);
+  letter-spacing: 0.02em;
+}
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.delete::before { content: "DEL"; }
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.patch::before { content: "PAT"; }
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.options::before { content: "OPT"; }
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.query::before { content: "QRY"; }
+.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.trace::before { content: "TRC"; }
+.corporate-rail .corporate-api-nav .nav-filter-list li a:has(:is(pp-http-method, pp-asyncapi-action)) .op-title::before {
   content: "";
   float: right;
   width: 34px;
