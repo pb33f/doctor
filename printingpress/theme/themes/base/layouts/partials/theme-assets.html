@@ -10,3 +10,4 @@
 {{range .Theme.JS}}
 <script type="module" src="{{$.Head.Asset .}}"></script>
 {{end}}
+{{template "partials/site-assets.html" .}}

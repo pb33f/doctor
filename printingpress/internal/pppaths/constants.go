@@ -69,6 +69,9 @@ const (
 	// FilePrintingPressIconsCSS draws every icon of the site and the theme
 	// by name. A build writes it from the icon files it finds.
 	FilePrintingPressIconsCSS = "pp-icons.css"
+	// FilePrintingPressSiteCSS is the site's own stylesheet: the CSS files
+	// in the site's assets/css folder, in one file, after the theme's.
+	FilePrintingPressSiteCSS = "pp-site.css"
 
 	// NavCacheBaseName is the basename (no extension) of the per-artifact
 	// navigation/registry hydration asset; writeHydrationAsset appends .json

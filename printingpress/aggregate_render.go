@@ -174,6 +174,11 @@ func (ap *AggregatePrintingPress) PrintSelectedOutputs(options AggregateRenderOp
 			return nil, err
 		}
 		written = append(written, iconFiles...)
+		styleFiles, err := writeSiteStyles(ap.config.OutputDir, siteStylesDir(ap.config.ScanRoot))
+		if err != nil {
+			return nil, err
+		}
+		written = append(written, styleFiles...)
 	}
 
 	specFiles, poolsUsed, err := ap.renderSelectedOutputsUntilStable(plan, selection, options.ProgressReporter)
