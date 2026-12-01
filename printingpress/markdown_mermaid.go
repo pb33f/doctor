@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"bytes"
 	"encoding/json"
 	stdhtml "html"
 	"strings"
@@ -47,26 +48,24 @@ type mermaidASTTransformer struct{}
 
 func (t *mermaidASTTransformer) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
 	source := reader.Source()
+	var fences []*ast.FencedCodeBlock
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
+		if block, ok := n.(*ast.FencedCodeBlock); entering && ok && isMermaidFence(block, source) {
+			fences = append(fences, block)
 		}
-		block, ok := n.(*ast.FencedCodeBlock)
-		if !ok || !isMermaidFence(block, source) {
-			return ast.WalkContinue, nil
-		}
-		parent := block.Parent()
-		if parent == nil {
-			return ast.WalkSkipChildren, nil
-		}
-		body := block.Text(source)
-		if strings.TrimSpace(string(body)) == "" {
-			parent.RemoveChild(parent, block)
-			return ast.WalkSkipChildren, nil
-		}
-		parent.ReplaceChild(parent, block, &mermaidBlock{source: append([]byte(nil), body...)})
-		return ast.WalkSkipChildren, nil
+		return ast.WalkContinue, nil
 	})
+
+	// replacing a node during the walk detaches its next sibling.
+	for _, block := range fences {
+		parent := block.Parent()
+		body := block.Lines().Value(source)
+		if len(bytes.TrimSpace(body)) == 0 {
+			parent.RemoveChild(parent, block)
+			continue
+		}
+		parent.ReplaceChild(parent, block, &mermaidBlock{source: body})
+	}
 }
 
 func isMermaidFence(block *ast.FencedCodeBlock, source []byte) bool {
@@ -101,13 +100,13 @@ func (r *mermaidNodeRenderer) renderMermaid(w util.BufWriter, source []byte, nod
 	if _, err := w.WriteString(script); err != nil {
 		return ast.WalkStop, err
 	}
-	if _, err := w.WriteString(`</script><pre class="pp-mermaid-fallback"><code class="language-mermaid">`); err != nil {
+	if _, err := w.WriteString(`</script><details class="pp-mermaid-fallback"><summary>Mermaid source</summary><pre><code class="language-mermaid">`); err != nil {
 		return ast.WalkStop, err
 	}
 	if _, err := w.WriteString(fallback); err != nil {
 		return ast.WalkStop, err
 	}
-	if _, err := w.WriteString(`</code></pre></pp-mermaid>`); err != nil {
+	if _, err := w.WriteString(`</code></pre></details></pp-mermaid>`); err != nil {
 		return ast.WalkStop, err
 	}
 	return ast.WalkSkipChildren, nil
