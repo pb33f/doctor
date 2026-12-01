@@ -5,13 +5,11 @@ import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
 import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
 import '@shoelace-style/shoelace/dist/components/icon/icon.js';
 import '@shoelace-style/shoelace/dist/components/split-panel/split-panel.js';
-import '@shoelace-style/shoelace/dist/components/details/details.js';
 import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
 import type {MermaidRenderer} from '@pb33f/cowboy-components/components/mermaid/mermaid-renderer.js';
 import '../shared/code-viewer.js';
 import styles from '../class-diagram/class-diagram.css.js';
 
-const sourceCollapsedKey = 'pp-inline-mermaid-source-collapsed';
 const diagramHiddenKey = 'pp-inline-mermaid-hidden';
 
 type DialogElement = HTMLElement & {
@@ -27,7 +25,7 @@ export class PpMermaid extends LitElement {
     @state() private rendererDiagram = '';
     @state() wide = false;
     @state() private renderFailed = false;
-    @state() private sourceCollapsed = localStorage.getItem(sourceCollapsedKey) === 'true';
+    @state() private sourceOpen = false;
     @state() private diagramHidden = localStorage.getItem(diagramHiddenKey) === 'true';
 
     @query('pb33f-mermaid-renderer')
@@ -97,6 +95,10 @@ export class PpMermaid extends LitElement {
         this.expandedDialog = null;
     }
 
+    protected willUpdate(changed: Map<string, unknown>) {
+        if (changed.has('diagram')) this.sourceOpen = false;
+    }
+
     updated(changed: Map<string, unknown>) {
         if (changed.has('diagram')) {
             this.setRenderFailed(false);
@@ -108,7 +110,7 @@ export class PpMermaid extends LitElement {
             this.diagram && !this.diagramHidden && !this.renderFailed) {
             this.scheduleRenderer();
         }
-        if (changed.has('rendererDiagram') && this.rendererDiagram && this.renderer && !this.renderFailed) {
+        if ((changed.has('rendererDiagram') || changed.has('wide')) && this.rendererDiagram && this.renderer && !this.renderFailed) {
             this.watchRenderer(this.renderer);
         }
     }
@@ -206,9 +208,12 @@ export class PpMermaid extends LitElement {
         }, 40);
     }
 
-    private toggleSource() {
-        this.sourceCollapsed = !this.sourceCollapsed;
-        localStorage.setItem(sourceCollapsedKey, String(this.sourceCollapsed));
+    private toggleSource(event: Event) {
+        const trigger = event.currentTarget as HTMLElement;
+        if (trigger.matches(':focus-within') && !trigger.classList.contains('source-toggle')) {
+            this.shadowRoot?.querySelector<HTMLButtonElement>('.source-toggle')?.focus();
+        }
+        this.sourceOpen = !this.sourceOpen;
     }
 
     private toggleDiagram() {
@@ -309,9 +314,11 @@ export class PpMermaid extends LitElement {
                     <sl-icon-button name="copy" label="Copy Mermaid source to clipboard"
                         @click=${this.copySource}></sl-icon-button>
                 </sl-tooltip>
-                <sl-tooltip content=${this.sourceCollapsed ? 'show source' : 'hide source'}>
-                    <sl-icon-button name="braces" label=${this.sourceCollapsed ? 'Show Source' : 'Hide Source'}
-                        @click=${this.toggleSource}></sl-icon-button>
+                <sl-tooltip content=${this.sourceOpen ? 'hide source' : 'show source'}>
+                    <button type="button" class="source-toggle" aria-expanded=${this.sourceOpen}
+                        aria-label=${this.sourceOpen ? 'Hide Source' : 'Show Source'} @click=${this.toggleSource}>
+                        <sl-icon name="braces"></sl-icon>
+                    </button>
                 </sl-tooltip>
             </div>
         `;
@@ -322,47 +329,37 @@ export class PpMermaid extends LitElement {
     }
 
     renderWide() {
-        if (this.sourceCollapsed) {
-            return html`
-                <div class="diagram-wrapper">
-                    <h2>DIAGRAM</h2>
-                    ${this.renderToolbar()}
-                    <div class="diagram-full">
-                        <pb33f-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pb33f-mermaid-renderer>
-                        <div class="collapse-tab" @click=${this.toggleSource}
-                            role="button" tabindex="0"
-                            @keydown=${(event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') this.toggleSource(); }}>
-                            <sl-icon name="chevron-left"></sl-icon>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-
         return html`
             <div class="diagram-wrapper">
                 <h2>DIAGRAM</h2>
                 ${this.renderToolbar()}
-                <sl-split-panel class="diagram-split" position="60">
+                <sl-split-panel class="diagram-split" .position=${this.sourceOpen ? 60 : 100} ?disabled=${!this.sourceOpen}>
                     <div slot="start" class="diagram-view">
                         <pb33f-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pb33f-mermaid-renderer>
+                        ${this.sourceOpen ? nothing : html`
+                            <button type="button" class="collapse-tab" aria-label="Show Mermaid source" aria-expanded="false" @click=${this.toggleSource}>
+                                <sl-icon name="chevron-left"></sl-icon>
+                            </button>
+                        `}
                     </div>
-                    <sl-icon slot="divider" name="grip-vertical"></sl-icon>
-                    <div slot="end" class="code-view">
-                        <div class="code-header">
-                            MERMAID SOURCE
-                            <sl-tooltip class="copy-source-btn" content="copy mermaid source to clipboard">
-                                <sl-icon-button name="copy" label="Copy Mermaid source to clipboard"
-                                    @click=${this.copySource}></sl-icon-button>
-                            </sl-tooltip>
-                            <sl-icon-button name="chevron-right" label="Collapse source"
-                                class="collapse-btn"
-                                @click=${this.toggleSource}></sl-icon-button>
+                    ${this.sourceOpen ? html`
+                        <sl-icon slot="divider" name="grip-vertical"></sl-icon>
+                        <div slot="end" class="code-view">
+                            <div class="code-header">
+                                MERMAID SOURCE
+                                <sl-tooltip class="copy-source-btn" content="copy mermaid source to clipboard">
+                                    <sl-icon-button name="copy" label="Copy Mermaid source to clipboard"
+                                        @click=${this.copySource}></sl-icon-button>
+                                </sl-tooltip>
+                                <sl-icon-button name="chevron-right" label="Collapse source"
+                                    class="collapse-btn"
+                                    @click=${this.toggleSource}></sl-icon-button>
+                            </div>
+                            <div class="code-content">
+                                ${this.renderCode()}
+                            </div>
                         </div>
-                        <div class="code-content">
-                            ${this.renderCode()}
-                        </div>
-                    </div>
+                    ` : nothing}
                 </sl-split-panel>
             </div>
         `;
@@ -376,33 +373,20 @@ export class PpMermaid extends LitElement {
                     <pb33f-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pb33f-mermaid-renderer>
                 </div>
                 ${this.renderToolbar()}
-                ${this.sourceCollapsed ? nothing : html`
-                    <sl-details class="code-section" summary="Mermaid Source">
-                        ${this.renderCode()}
-                    </sl-details>
-                `}
-            </div>
-        `;
-    }
-
-    renderFallback() {
-        return html`
-            <div class="diagram-wrapper">
-                <h2>DIAGRAM</h2>
-                ${this.renderToolbar()}
-                <pre class="pp-mermaid-fallback"><code class="language-mermaid">${this.diagram}</code></pre>
+                ${this.sourceOpen ? this.renderCode() : nothing}
             </div>
         `;
     }
 
     render() {
         if (!this.diagram) return nothing;
-        if (this.renderFailed) return this.renderFallback();
-        if (this.diagramHidden) {
+        if (this.renderFailed || this.diagramHidden) {
             return html`
                 <div class="diagram-wrapper">
                     <h2>DIAGRAM</h2>
                     ${this.renderToolbar()}
+                    ${this.renderFailed ? html`<p role="status">Could not render this diagram.</p>` : nothing}
+                    ${this.sourceOpen ? this.renderCode() : nothing}
                 </div>
             `;
         }

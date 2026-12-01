@@ -21,7 +21,7 @@ func TestRenderMarkdown_MermaidFence(t *testing.T) {
 
 	assert.Contains(t, result, `<pp-mermaid>`)
 	assert.Contains(t, result, `<script type="application/json" class="pp-mermaid-data">"graph TD`)
-	assert.Contains(t, result, `<pre class="pp-mermaid-fallback"><code class="language-mermaid">graph TD`)
+	assert.Contains(t, result, `<details class="pp-mermaid-fallback"><summary>Mermaid source</summary><pre><code class="language-mermaid">graph TD`)
 	assert.Contains(t, result, `A --&gt; B`)
 	assert.Contains(t, result, `<p>Before</p>`)
 	assert.Contains(t, result, `<p>After</p>`)
@@ -39,6 +39,17 @@ func TestRenderMarkdown_MermaidFenceEmpty(t *testing.T) {
 	result := renderMarkdown("```mermaid\n   \n```", false)
 
 	assert.Equal(t, "", strings.TrimSpace(result))
+}
+
+func TestRenderMarkdown_MermaidSiblingFences(t *testing.T) {
+	md := "```mermaid\n\n```\n\n```mermaid\ngraph TD\nA --> B\n```\n\n" +
+		"```json\n{}\n```\n\n```mermaid\ngraph TD\nC --> D\n```\n\n" +
+		"> ```mermaid\n> graph TD\n> E --> F\n> ```"
+	result := renderMarkdown(md, false)
+	assert.Equal(t, 3, strings.Count(result, `<pp-mermaid>`))
+	assert.Equal(t, 3, strings.Count(result, `<details class="pp-mermaid-fallback">`))
+	assert.Equal(t, 3, strings.Count(result, `</code></pre></details></pp-mermaid>`))
+	assertHasClass(t, result, "chroma")
 }
 
 func TestRenderMarkdown_MermaidFenceEscapesScriptAndFallback(t *testing.T) {
@@ -95,7 +106,7 @@ func TestCreatePrintingPress_MermaidMarkdownFixture(t *testing.T) {
 	output := string(indexHTML)
 	assert.Contains(t, output, `<pp-mermaid>`)
 	assert.Contains(t, output, `<script type="application/json" class="pp-mermaid-data">"graph TD`)
-	assert.Contains(t, output, `<pre class="pp-mermaid-fallback">`)
+	assert.Contains(t, output, `<details class="pp-mermaid-fallback">`)
 	assert.NotContains(t, output, `data-pp-no-mermaid="true"`)
 }
 

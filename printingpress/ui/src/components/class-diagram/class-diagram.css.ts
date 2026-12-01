@@ -53,9 +53,24 @@ export default css`
         text-transform: uppercase;
         letter-spacing: var(--label-spacing);
     }
+    .source-toggle {
+        display: flex;
+        padding: var(--sl-spacing-x-small);
+        border: 0;
+        border-radius: var(--sl-border-radius-medium);
+        background: none;
+        font-size: inherit;
+        cursor: pointer;
+    }
+    .source-toggle:focus-visible {
+        outline: var(--sl-focus-ring);
+        outline-offset: var(--sl-focus-ring-offset);
+    }
+    .source-toggle,
     .toolbar sl-icon-button::part(base) {
         color: var(--font-color-sub1);
     }
+    .source-toggle:hover,
     .toolbar sl-icon-button::part(base):hover {
         color: var(--primary-color);
     }
@@ -86,6 +101,13 @@ export default css`
     .diagram-split::part(divider) {
         background-color: var(--secondary-color);
     }
+    .diagram-split[disabled] {
+        --divider-width: 0px;
+        border: 1px dashed var(--secondary-color);
+    }
+    .diagram-split[disabled]::part(divider) {
+        visibility: hidden;
+    }
     .diagram-split sl-icon[slot="divider"] {
         position: absolute;
         left: 2px;
@@ -97,6 +119,7 @@ export default css`
         height: 40px;
     }
     .diagram-view {
+        position: relative;
         height: 100%;
         overflow: hidden;
     }
@@ -163,6 +186,10 @@ export default css`
     .collapse-tab:hover {
         background: var(--primary-color);
         color: var(--background-color);
+    }
+    button.collapse-tab {
+        padding: 0;
+        border: 0;
     }
     .code-content {
         flex: 1;

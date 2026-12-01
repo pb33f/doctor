@@ -25,7 +25,7 @@ function escapeScriptJSON(value: string): string {
 function renderMermaidBlock(code: string): string {
   if (!code.trim()) return '';
 
-  return `<pp-mermaid><script type="application/json" class="pp-mermaid-data">${escapeScriptJSON(code)}</script><pre class="pp-mermaid-fallback"><code class="language-mermaid">${escapeHTML(code)}</code></pre></pp-mermaid>`;
+  return `<pp-mermaid><script type="application/json" class="pp-mermaid-data">${escapeScriptJSON(code)}</script><details class="pp-mermaid-fallback"><summary>Mermaid source</summary><pre><code class="language-mermaid">${escapeHTML(code)}</code></pre></details></pp-mermaid>`;
 }
 
 const liteBuild = Boolean((import.meta as ImportMetaWithEnv).env?.VITE_BUNDLE_LITE);
