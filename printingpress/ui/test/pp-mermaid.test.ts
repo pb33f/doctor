@@ -1,9 +1,12 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {render} from 'lit';
+import {renderMarkdown} from '../src/utils/markdown.js';
 import '../src/components/mermaid/mermaid.js';
 import type {PpMermaid} from '../src/components/mermaid/mermaid.js';
 
 class ResizeObserverStub {
     observe() {}
+    unobserve() {}
     disconnect() {}
 }
 
@@ -18,6 +21,42 @@ describe('pp-mermaid', () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
+    });
+
+    it.each([false, true])('opens only the requested source with wide layout %s', async wide => {
+        vi.useFakeTimers();
+        localStorage.setItem('pp-inline-mermaid-source-collapsed', 'false');
+        const source = 'graph TD\nA-->B';
+        const fence = ['```mermaid', source, '```'].join('\n');
+        const container = document.body.appendChild(document.createElement('div'));
+        render(renderMarkdown(fence + '\n\n' + fence), container);
+        const [first, second] = container.querySelectorAll<PpMermaid>('pp-mermaid');
+        vi.runOnlyPendingTimers();
+        first.wide = second.wide = wide;
+        await Promise.all([first.updateComplete, second.updateComplete]);
+
+        for (const diagram of [first, second]) {
+            const fallback = diagram.querySelector('details')!;
+            expect(fallback.open).toBe(false);
+            expect(fallback.querySelector('code')?.textContent).toBe(source);
+            expect(diagram.shadowRoot!.querySelector('pp-code-viewer')).toBeNull();
+        }
+        const root = first.shadowRoot!;
+        const renderer = first.renderer;
+        root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();
+        await first.updateComplete;
+        expect(root.querySelector('pp-code-viewer')).toHaveProperty('code', source);
+        expect(first.renderer).toBe(renderer);
+        expect(second.shadowRoot!.querySelector('pp-code-viewer')).toBeNull();
+        root.querySelector<HTMLElement>('[aria-label="Hide Source"]')!.click();
+        await first.updateComplete;
+        expect(root.querySelector('pp-code-viewer')).toBeNull();
+
+        root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();
+        await first.updateComplete;
+        first.diagram = 'graph LR\nC-->D';
+        await first.updateComplete;
+        expect(root.querySelector('pp-code-viewer')).toBeNull();
     });
 
     it('does not mark hidden diagrams as failed while waiting to render', () => {
@@ -40,7 +79,7 @@ describe('pp-mermaid', () => {
         expect((el as any).rendererDiagram).toBe('');
     });
 
-    it('renders source fallback inside the shadow root after renderer failures', async () => {
+    it('shows the error and reveals the original source on request', async () => {
         vi.useFakeTimers();
         const el = document.createElement('pp-mermaid') as PpMermaid;
         const script = document.createElement('script');
@@ -56,9 +95,12 @@ describe('pp-mermaid', () => {
         (el as any).setRenderFailed(true);
         await el.updateComplete;
 
-        const fallback = el.shadowRoot?.querySelector('.pp-mermaid-fallback');
-        expect(fallback?.textContent).toContain('graph TD');
-        expect(fallback?.textContent).toContain('A-->');
+        const root = el.shadowRoot!;
+        expect(root.querySelector('[role="status"]')?.textContent).toContain('Could not render');
+        expect(root.querySelector('pp-code-viewer')).toBeNull();
+        root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();
+        await el.updateComplete;
+        expect(root.querySelector('pp-code-viewer')).toHaveProperty('code', el.diagram);
     });
 
     it('clears renderer polling and stale failures when diagrams are hidden', async () => {
