@@ -234,6 +234,13 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 		return nil, fmt.Errorf("model not found at line %d", key.Line)
 	}
 
+	// A model built from these exact nodes is the answer. The origin search below matches on line, column and
+	// content, so in a multi-file document it can pick another file that has an equal node at the same position,
+	// and then return that file's models.
+	if owners := w.modelsOwningNodes(key, value); len(owners) > 0 {
+		return stableLocatedModels(owners), nil
+	}
+
 	// find the origin of the node
 	origin := w.index.GetRolodex().FindNodeOriginWithValue(key, value, nil, "")
 	if origin == nil {
@@ -345,6 +352,89 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 		}
 	}
 	return nil, fmt.Errorf("model not found at line %d", key.Line)
+}
+
+// modelsOwningNodes returns the models built from these exact nodes, looking only at the models on the key line
+// and the value line. A model whose own key and value nodes are key and value comes first. If there is none, a
+// model whose mapping holds key with value is the answer, such as the schema that holds a `type` field or an `allOf`
+// list. Only pointers are compared, so the result never crosses files.
+func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundational {
+	buckets := [2][]any{w.lineObjects[key.Line]}
+	if value != nil && value.Line != key.Line {
+		buckets[1] = w.lineObjects[value.Line]
+	}
+
+	var sites, holders []drV3.Foundational
+	for _, bucket := range buckets {
+		for _, object := range bucket {
+			model, ok := object.(drV3.Foundational)
+			if !ok {
+				continue
+			}
+			if model.GetKeyNode() == key && model.GetValueNode() == value {
+				// Members of a list such as allOf carry the list's key and value nodes as their own, but they do not
+				// own them.
+				if !isListMember(model, value) && !slices.Contains(sites, model) {
+					sites = append(sites, model)
+				}
+				continue
+			}
+			if len(sites) == 0 && mappingHasPair(lowRootNode(object), key, value) && !slices.Contains(holders, model) {
+				holders = append(holders, model)
+			}
+		}
+	}
+	if len(sites) > 0 {
+		return sites
+	}
+	return holders
+}
+
+// isListMember reports whether model is an element of the list value, by the list index that model or its parent
+// proxy carries. The slot is not compared with the model's root: an alias slot and a $ref slot both hold another
+// node than the low model's root.
+func isListMember(model drV3.Foundational, list *yaml.Node) bool {
+	if list == nil || list.Kind != yaml.SequenceNode {
+		return false
+	}
+	index := model.GetIndexValue()
+	if index == nil {
+		if parent := model.GetParent(); parent != nil {
+			index = parent.GetIndexValue()
+		}
+	}
+	return index != nil && *index >= 0 && *index < len(list.Content)
+}
+
+// lowRootNode returns the root node of the low-level model behind object, or nil.
+func lowRootNode(object any) *yaml.Node {
+	hv, ok := object.(drV3.HasValue)
+	if !ok {
+		return nil
+	}
+	gl, ok := hv.GetValue().(high.GoesLowUntyped)
+	if !ok {
+		return nil
+	}
+	hrn, ok := gl.GoLowUntyped().(low.HasRootNode)
+	if !ok {
+		return nil
+	}
+	return hrn.GetRootNode()
+}
+
+// mappingHasPair reports whether mapping holds key, with value as its value. Callers that know only the field key
+// pass it as both key and value.
+func mappingHasPair(mapping, key, value *yaml.Node) bool {
+	if mapping == nil || mapping.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 0; i+1 < len(mapping.Content); i += 2 {
+		if mapping.Content[i] == key {
+			return value == key || mapping.Content[i+1] == value
+		}
+	}
+	return false
 }
 
 // LocateModel finds the model represented by the line number of the supplied node.
@@ -543,15 +633,23 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 
 	const objectCollectorBufferSize = drV3.DefaultWalkWorkQueueSize
 
-	schemaChan := make(chan *drV3.WalkedSchema)
-	skippedSchemaChan := make(chan *drV3.WalkedSchema)
-	parameterChan := make(chan *drV3.WalkedParam)
-	headerChan := make(chan *drV3.WalkedHeader)
-	mediaTypeChan := make(chan *drV3.WalkedMediaType)
-	buildErrorChan := make(chan *drV3.BuildError)
+	// Buffered, so the walker does not stop for a hand-off to the collector on every schema, parameter, header
+	// and media type. The collector drains every buffer before it reports completion. A few dozen entries remove
+	// most hand-off stalls on a large walk; larger buffers only add a fixed cost to every walk, small walks too.
+	const typedCollectorBufferSize = 64
+	graphBufferSize := 0
+	if config.BuildGraph {
+		graphBufferSize = typedCollectorBufferSize
+	}
+	schemaChan := make(chan *drV3.WalkedSchema, typedCollectorBufferSize)
+	skippedSchemaChan := make(chan *drV3.WalkedSchema, typedCollectorBufferSize)
+	parameterChan := make(chan *drV3.WalkedParam, typedCollectorBufferSize)
+	headerChan := make(chan *drV3.WalkedHeader, typedCollectorBufferSize)
+	mediaTypeChan := make(chan *drV3.WalkedMediaType, typedCollectorBufferSize)
+	buildErrorChan := make(chan *drV3.BuildError, typedCollectorBufferSize)
 	objectChan := make(chan any, objectCollectorBufferSize)
-	nodeChan := make(chan *drV3.Node)
-	edgeChan := make(chan *drV3.Edge)
+	nodeChan := make(chan *drV3.Node, graphBufferSize)
+	edgeChan := make(chan *drV3.Edge, graphBufferSize)
 	var schemaCache sync.Map
 
 	wd, _ := os.Getwd()
@@ -646,11 +744,21 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 			headers:        newFoundationalCollectionState(rootSource, estimatedSchemas/4),
 			mediaTypes:     newFoundationalCollectionState(rootSource, estimatedSchemas/2),
 		}
+		// objectChan is not checked: whatever it still holds is processed after the walk.
+		buffersEmpty := func() bool {
+			return len(sChan) == 0 && len(skippedChan) == 0 && len(parameterChan) == 0 && len(headerChan) == 0 &&
+				len(mediaTypeChan) == 0 && len(dctx.NodeChan) == 0 && len(dctx.EdgeChan) == 0 && len(buildErrorChan) == 0
+		}
+		walkDone := false
 		for {
-			select {
-			case <-done:
+			if walkDone && buffersEmpty() {
 				complete <- true
 				return
+			}
+			select {
+			case <-done:
+				// every send has happened, but buffered items may still be waiting.
+				walkDone = true
 			case s := <-sChan:
 				if s != nil {
 					schemas = collectFoundational(
@@ -872,6 +980,8 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	for val := range objectChan {
 		w.processObject(val, ln)
 	}
+	// the dedupe sets only guard writes during the walk; addLineObject rebuilds them if a later write arrives.
+	w.lineObjectPtrs = nil
 
 	// safe line comparator that handles nil references
 	safeCmp := func(left, right *yaml.Node) bool {
@@ -1304,10 +1414,11 @@ func populateSchemaProxyPath(
 func (w *DrDocument) processObject(obj any, ln []any) {
 	if hs, ll := obj.(drV3.HasSize); ll {
 		if f, lt := obj.(drV3.Foundational); lt {
-			he, wi := hs.GetSize()
-			if f.GetNode() != nil {
-				f.GetNode().Width = wi
-				f.GetNode().Height = he
+			// the size is only stored on a graph node, so skip computing it when no graph is built.
+			if node := f.GetNode(); node != nil {
+				he, wi := hs.GetSize()
+				node.Width = wi
+				node.Height = he
 			}
 		}
 	}
@@ -1319,9 +1430,8 @@ func (w *DrDocument) processObject(obj any, ln []any) {
 					if isReferencedValue(lowValue) {
 						return
 					}
-					no := nm.GetNodes()
-					for k := range no {
-						w.addLineObject(k, obj, ln)
+					for _, line := range nodeLines(nm) {
+						w.addLineObject(line, obj, ln)
 					}
 				}
 			}
@@ -1334,6 +1444,34 @@ func (w *DrDocument) processObject(obj any, ln []any) {
 			}
 		}
 	}
+}
+
+// nodeLines returns the line numbers of the nodes a low-level model holds. For libopenapi's own models,
+// GetNodeLines gives the same lines as GetNodes, including the single line 0 for an empty map, without building a
+// map and a slice for every line. Other types may override GetNodes, so they keep it.
+func nodeLines(nm low.HasNodes) []int {
+	if lines, ok := nm.(interface{ GetNodeLines() []int }); ok && isLibopenapiType(nm) {
+		return lines.GetNodeLines()
+	}
+	nodes := nm.GetNodes()
+	lines := make([]int, 0, len(nodes))
+	for line := range nodes {
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// isLibopenapiType reports whether value's type is declared in libopenapi. Only *low.NodeMap implements GetNodes
+// there, so none of its types override it.
+func isLibopenapiType(value any) bool {
+	t := reflect.TypeOf(value)
+	if t == nil {
+		return false
+	}
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return strings.HasPrefix(t.PkgPath(), "github.com/pb33f/libopenapi/")
 }
 
 func isReferenceInstance(instance any) bool {
