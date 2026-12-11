@@ -287,7 +287,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 									if valueHash == "" {
 										valueHash = index.HashNode(value)
 									}
-									if sameRootShape(value, rn) && valueHash == index.HashNode(rn) {
+									if valueHash == index.HashNode(rn) {
 										filteredObjects = append(filteredObjects, o.(drV3.Foundational))
 										continue
 									}
@@ -337,7 +337,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 								if valueHash == "" {
 									valueHash = index.HashNode(value)
 								}
-								if sameRootShape(value, rn) && valueHash == index.HashNode(rn) {
+								if valueHash == index.HashNode(rn) {
 									filteredObjects = append(filteredObjects, o.(drV3.Foundational))
 									continue
 								}
@@ -1457,15 +1457,6 @@ func isLibopenapiType(value any) bool {
 		t = t.Elem()
 	}
 	return strings.HasPrefix(t.PkgPath(), "github.com/pb33f/libopenapi/")
-}
-
-// sameRootShape reports whether a and b agree on the root fields that index.HashNode always hashes. Nodes that
-// differ here cannot hash the same, so the comparison skips hashing two subtrees.
-func sameRootShape(a, b *yaml.Node) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return a.Line == b.Line && a.Column == b.Column && a.Tag == b.Tag && a.Value == b.Value
 }
 
 func isReferenceInstance(instance any) bool {
