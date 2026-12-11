@@ -234,6 +234,13 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 		return nil, fmt.Errorf("model not found at line %d", key.Line)
 	}
 
+	// A model built from these exact nodes is the answer. The origin search below matches on line, column and
+	// content, so in a multi-file document it can pick another file that has an equal node at the same position,
+	// and then return that file's models.
+	if owners := w.modelsOwningNodes(key, value); len(owners) > 0 {
+		return stableLocatedModels(owners), nil
+	}
+
 	// find the origin of the node
 	origin := w.index.GetRolodex().FindNodeOriginWithValue(key, value, nil, "")
 	if origin == nil {
@@ -345,6 +352,89 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 		}
 	}
 	return nil, fmt.Errorf("model not found at line %d", key.Line)
+}
+
+// modelsOwningNodes returns the models built from these exact nodes, looking only at the models on the key line
+// and the value line. A model whose own key and value nodes are key and value comes first. If there is none, a
+// model whose mapping holds key with value is the answer, such as the schema that holds a `type` field or an `allOf`
+// list. Only pointers are compared, so the result never crosses files.
+func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundational {
+	buckets := [2][]any{w.lineObjects[key.Line]}
+	if value != nil && value.Line != key.Line {
+		buckets[1] = w.lineObjects[value.Line]
+	}
+
+	var sites, holders []drV3.Foundational
+	for _, bucket := range buckets {
+		for _, object := range bucket {
+			model, ok := object.(drV3.Foundational)
+			if !ok {
+				continue
+			}
+			if model.GetKeyNode() == key && model.GetValueNode() == value {
+				// Members of a list such as allOf carry the list's key and value nodes as their own, but they do not
+				// own them.
+				if !isListMember(model, value) && !slices.Contains(sites, model) {
+					sites = append(sites, model)
+				}
+				continue
+			}
+			if len(sites) == 0 && mappingHasPair(lowRootNode(object), key, value) && !slices.Contains(holders, model) {
+				holders = append(holders, model)
+			}
+		}
+	}
+	if len(sites) > 0 {
+		return sites
+	}
+	return holders
+}
+
+// isListMember reports whether model is an element of the list value, by the list index that model or its parent
+// proxy carries. The slot is not compared with the model's root: an alias slot and a $ref slot both hold another
+// node than the low model's root.
+func isListMember(model drV3.Foundational, list *yaml.Node) bool {
+	if list == nil || list.Kind != yaml.SequenceNode {
+		return false
+	}
+	index := model.GetIndexValue()
+	if index == nil {
+		if parent := model.GetParent(); parent != nil {
+			index = parent.GetIndexValue()
+		}
+	}
+	return index != nil && *index >= 0 && *index < len(list.Content)
+}
+
+// lowRootNode returns the root node of the low-level model behind object, or nil.
+func lowRootNode(object any) *yaml.Node {
+	hv, ok := object.(drV3.HasValue)
+	if !ok {
+		return nil
+	}
+	gl, ok := hv.GetValue().(high.GoesLowUntyped)
+	if !ok {
+		return nil
+	}
+	hrn, ok := gl.GoLowUntyped().(low.HasRootNode)
+	if !ok {
+		return nil
+	}
+	return hrn.GetRootNode()
+}
+
+// mappingHasPair reports whether mapping holds key, with value as its value. Callers that know only the field key
+// pass it as both key and value.
+func mappingHasPair(mapping, key, value *yaml.Node) bool {
+	if mapping == nil || mapping.Kind != yaml.MappingNode {
+		return false
+	}
+	for i := 0; i+1 < len(mapping.Content); i += 2 {
+		if mapping.Content[i] == key {
+			return value == key || mapping.Content[i+1] == value
+		}
+	}
+	return false
 }
 
 // LocateModel finds the model represented by the line number of the supplied node.
