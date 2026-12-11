@@ -634,8 +634,13 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	const objectCollectorBufferSize = drV3.DefaultWalkWorkQueueSize
 
 	// Buffered, so the walker does not stop for a hand-off to the collector on every schema, parameter, header
-	// and media type. The collector drains every buffer before it reports completion.
-	const typedCollectorBufferSize = 4096
+	// and media type. The collector drains every buffer before it reports completion. A few dozen entries remove
+	// most hand-off stalls on a large walk; larger buffers only add a fixed cost to every walk, small walks too.
+	const typedCollectorBufferSize = 64
+	graphBufferSize := 0
+	if config.BuildGraph {
+		graphBufferSize = typedCollectorBufferSize
+	}
 	schemaChan := make(chan *drV3.WalkedSchema, typedCollectorBufferSize)
 	skippedSchemaChan := make(chan *drV3.WalkedSchema, typedCollectorBufferSize)
 	parameterChan := make(chan *drV3.WalkedParam, typedCollectorBufferSize)
@@ -643,8 +648,8 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	mediaTypeChan := make(chan *drV3.WalkedMediaType, typedCollectorBufferSize)
 	buildErrorChan := make(chan *drV3.BuildError, typedCollectorBufferSize)
 	objectChan := make(chan any, objectCollectorBufferSize)
-	nodeChan := make(chan *drV3.Node, typedCollectorBufferSize)
-	edgeChan := make(chan *drV3.Edge, typedCollectorBufferSize)
+	nodeChan := make(chan *drV3.Node, graphBufferSize)
+	edgeChan := make(chan *drV3.Edge, graphBufferSize)
 	var schemaCache sync.Map
 
 	wd, _ := os.Getwd()
