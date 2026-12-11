@@ -107,3 +107,57 @@ components:
 		}
 	}
 }
+
+// valueOnly has a value that is not a high-level model.
+type valueOnly struct{ value any }
+
+func (v valueOnly) GetValue() any { return v.value }
+
+// lowOnly goes low to something that has no root node.
+type lowOnly struct{}
+
+func (lowOnly) GoLowUntyped() any { return 42 }
+
+func TestLowRootNode_ObjectsWithoutARoot(t *testing.T) {
+	assert.Nil(t, lowRootNode("not a model"))
+	assert.Nil(t, lowRootNode(valueOnly{value: "not high level"}))
+	assert.Nil(t, lowRootNode(valueOnly{value: lowOnly{}}))
+}
+
+func TestOwnershipHelpers_RejectMissingAndNonMappingNodes(t *testing.T) {
+	key := &yaml.Node{Kind: yaml.ScalarNode, Value: "type"}
+	value := &yaml.Node{Kind: yaml.ScalarNode, Value: "object"}
+	mapping := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{key, value}}
+
+	assert.False(t, isElementOf(nil, mapping))
+	assert.False(t, isElementOf(key, nil))
+	assert.True(t, isElementOf(key, mapping))
+
+	assert.False(t, mappingHasPair(nil, key, value))
+	assert.False(t, mappingHasPair(value, key, value), "a scalar holds no pairs")
+	assert.True(t, mappingHasPair(mapping, key, value))
+	assert.True(t, mappingHasPair(mapping, key, key), "a key passed as its own value")
+	assert.False(t, mappingHasPair(mapping, key, &yaml.Node{}))
+	assert.False(t, mappingHasPair(mapping, &yaml.Node{}, value))
+}
+
+// Objects on a line that are not models are skipped.
+func TestModelsOwningNodes_SkipsNonModels(t *testing.T) {
+	spec, err := os.ReadFile("../test_specs/burgershop.openapi.yaml")
+	require.NoError(t, err)
+	document, err := libopenapi.NewDocument(spec)
+	require.NoError(t, err)
+	v3Doc, err := document.BuildV3Model()
+	require.NoError(t, err)
+	walker := NewDrDocumentWithConfig(v3Doc, &DrConfig{UseSchemaCache: true, DeterministicPaths: true})
+	require.NotEmpty(t, walker.Schemas)
+
+	schema := walker.Schemas[0]
+	line := schema.GetKeyNode().Line
+	walker.lineObjects[line] = append([]any{"not a model"}, walker.lineObjects[line]...)
+	models := walker.modelsOwningNodes(schema.GetKeyNode(), schema.GetValueNode())
+	require.NotEmpty(t, models)
+	for _, model := range models {
+		assert.Same(t, schema.GetKeyNode(), model.GetKeyNode())
+	}
+}
