@@ -359,33 +359,51 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 // model whose mapping holds key with value is the answer, such as the schema that holds a `type` field or an `allOf`
 // list. Only pointers are compared, so the result never crosses files.
 func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundational {
-	candidates := w.lineObjects[key.Line]
+	buckets := [2][]any{w.lineObjects[key.Line]}
 	if value != nil && value.Line != key.Line {
-		candidates = append(slices.Clip(candidates), w.lineObjects[value.Line]...)
+		buckets[1] = w.lineObjects[value.Line]
 	}
 
 	var sites, holders []drV3.Foundational
-	for _, object := range candidates {
-		model, ok := object.(drV3.Foundational)
-		if !ok {
-			continue
-		}
-		root := lowRootNode(object)
-		// Members of a list such as allOf carry the list's key and value nodes as their own, but they do not own them.
-		if model.GetKeyNode() == key && model.GetValueNode() == value && !isElementOf(root, value) {
-			if !slices.Contains(sites, model) {
-				sites = append(sites, model)
+	for _, bucket := range buckets {
+		for _, object := range bucket {
+			model, ok := object.(drV3.Foundational)
+			if !ok {
+				continue
 			}
-			continue
-		}
-		if len(sites) == 0 && mappingHasPair(root, key, value) && !slices.Contains(holders, model) {
-			holders = append(holders, model)
+			if model.GetKeyNode() == key && model.GetValueNode() == value {
+				// Members of a list such as allOf carry the list's key and value nodes as their own, but they do not
+				// own them.
+				if !isListMember(model, value) && !slices.Contains(sites, model) {
+					sites = append(sites, model)
+				}
+				continue
+			}
+			if len(sites) == 0 && mappingHasPair(lowRootNode(object), key, value) && !slices.Contains(holders, model) {
+				holders = append(holders, model)
+			}
 		}
 	}
 	if len(sites) > 0 {
 		return sites
 	}
 	return holders
+}
+
+// isListMember reports whether model is an element of the list value, by the list index that model or its parent
+// proxy carries. The slot is not compared with the model's root: an alias slot and a $ref slot both hold another
+// node than the low model's root.
+func isListMember(model drV3.Foundational, list *yaml.Node) bool {
+	if list == nil || list.Kind != yaml.SequenceNode {
+		return false
+	}
+	index := model.GetIndexValue()
+	if index == nil {
+		if parent := model.GetParent(); parent != nil {
+			index = parent.GetIndexValue()
+		}
+	}
+	return index != nil && *index >= 0 && *index < len(list.Content)
 }
 
 // lowRootNode returns the root node of the low-level model behind object, or nil.
@@ -403,14 +421,6 @@ func lowRootNode(object any) *yaml.Node {
 		return nil
 	}
 	return hrn.GetRootNode()
-}
-
-// isElementOf reports whether node is one of the direct children of parent.
-func isElementOf(node, parent *yaml.Node) bool {
-	if node == nil || parent == nil {
-		return false
-	}
-	return slices.Contains(parent.Content, node)
 }
 
 // mappingHasPair reports whether mapping holds key, with value as its value. Callers that know only the field key
