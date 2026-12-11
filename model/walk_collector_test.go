@@ -37,20 +37,11 @@ func TestNodeLines_MatchesGetNodes(t *testing.T) {
 	assert.Equal(t, []int{4, 9}, got)
 }
 
-func TestSameRootShape(t *testing.T) {
-	a := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "x", Line: 2, Column: 3}
-	b := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "x", Line: 2, Column: 3}
-	assert.True(t, sameRootShape(a, b))
-	assert.True(t, sameRootShape(nil, nil))
-	assert.False(t, sameRootShape(a, nil))
-	for _, changed := range []yaml.Node{
-		{Tag: "!!str", Value: "x", Line: 9, Column: 3},
-		{Tag: "!!str", Value: "x", Line: 2, Column: 9},
-		{Tag: "!!int", Value: "x", Line: 2, Column: 3},
-		{Tag: "!!str", Value: "y", Line: 2, Column: 3},
-	} {
-		assert.False(t, sameRootShape(a, &changed))
-	}
+func TestIsLibopenapiType(t *testing.T) {
+	assert.False(t, isLibopenapiType(nil))
+	assert.False(t, isLibopenapiType(nodesOnly{}))
+	assert.True(t, isLibopenapiType(&low.NodeMap{}))
+	assert.True(t, isLibopenapiType(low.NodeMap{}))
 }
 
 // The walk releases its pointer dedupe sets. A line object added afterwards must still be deduplicated.
