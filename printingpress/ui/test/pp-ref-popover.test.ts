@@ -15,6 +15,7 @@ describe('pp-ref-popover', () => {
   });
 
   afterEach(() => {
+    document.body.replaceChildren();
     vi.useRealTimers();
     resetRegistry();
   });

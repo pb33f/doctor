@@ -1,10 +1,20 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import '../src/components/shared/code-viewer.js';
 import '../src/components/shared/example-drawer.js';
 import type { ShowExampleDetail } from '../src/components/shared/example-drawer.js';
 import type { PpCodeViewer } from '../src/components/shared/code-viewer.js';
 
 describe('pp-example-drawer', () => {
+  beforeAll(() => {
+    // jsdom has the dialog element but lacks the modal and animation APIs.
+    HTMLDialogElement.prototype.getAnimations ??= () => [];
+    HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function () {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    };
+  });
+
   beforeEach(() => {
     document.body.innerHTML = '';
   });
@@ -25,7 +35,7 @@ describe('pp-example-drawer', () => {
     expect(viewer).toBeTruthy();
     await viewer!.updateComplete;
 
-    // Prism should produce .token spans inside the viewer's shadow DOM
+    expect(el.querySelector('wa-drawer')?.open).toBe(true);
     const tokens = viewer!.querySelectorAll('.token');
     expect(tokens?.length).toBeGreaterThan(0);
   });
