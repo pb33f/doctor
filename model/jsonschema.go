@@ -217,7 +217,9 @@ func (f *schemaFormat) pairOperands(path string, left, right []*yaml.Node) {
 }
 
 func (f *schemaFormat) place(value *yaml.Node, parent *v3.Node, path string) (string, string) {
-	occurrence, local := path, path
+	// Only the old list membership needs a separate ID. Its children still
+	// belong to the resource, so nested lists must pair against its new tree.
+	occurrence, local := strings.TrimPrefix(path, removedMembership), path
 	resource, declared := f.resources[value]
 	if declared {
 		path, local = resource.path, "$"
@@ -225,6 +227,7 @@ func (f *schemaFormat) place(value *yaml.Node, parent *v3.Node, path string) (st
 		// Report paths restart at every resource. Graph IDs carry the
 		// resource prefix to distinguish equal paths across files.
 		local = parent.DrInstance.(*v3.Foundation).JSONPath + path[len(parent.Id):]
+		path = occurrence
 	}
 	// A named resource can survive elsewhere after leaving a list. Its old
 	// membership must not share the surviving definition's graph ID.
@@ -275,7 +278,7 @@ const removedMembership = "removed-membership:"
 // The enclosing schema owns the membership removal. Edits within a surviving
 // resource follow that resource, even when it moved to a different source file.
 func SchemaChangeTargetID(n *v3.Node, change *wc.Change) string {
-	if id, ok := strings.CutPrefix(n.Id, removedMembership); ok && strings.HasPrefix(id, SchemaResourceNodeID(change.SchemaResource)) {
+	if id, ok := strings.CutPrefix(n.Id, removedMembership); ok && id == SchemaResourceNodeID(change.SchemaResource) {
 		return id
 	}
 	return n.Id
