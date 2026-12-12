@@ -33,6 +33,103 @@ func compareSchema(t *testing.T, left, right *jsonschema.Document) *SchemaResult
 	return result
 }
 
+func TestJSONSchemaRemovedOperandKeepsOriginalSource(t *testing.T) {
+	for _, keyword := range []string{"anyOf", "oneOf", "allOf"} {
+		t.Run(keyword, func(t *testing.T) {
+			const name = "  - title: Name\n    type: string\n"
+			const count = "  - title: Count\n    type: integer\n"
+			before, after := keyword+":\n"+name+count, keyword+":\n"+count
+			r := compareSchema(t, parseSchema(t, before, nil), parseSchema(t, after, nil))
+			c := r.Changerator
+			require.Len(t, c.Changes, 1)
+			assertAsyncGraphConnected(t, c.ChangedNodes, c.ChangedEdges)
+			branches := r.Right.Root.Children[0].Children
+			require.Len(t, branches, 2)
+			survivor, removed := branches[0], branches[1]
+			require.Equal(t, "Count", survivor.Value.Content[1].Value)
+			require.Empty(t, survivor.RenderedChanges)
+			require.Equal(t, "Name", removed.Value.Content[1].Value)
+			require.Equal(t, "#/"+keyword+"/0", removed.SourcePointer)
+			require.Equal(t, 2, removed.ValueLine)
+			require.Len(t, removed.RenderedChanges, 1)
+			require.Same(t, c.Changes[0], removed.RenderedChanges[0])
+			require.Same(t, r.Left.Root.Children[0].Children[0], removed)
+		})
+	}
+}
+
+func TestJSONSchemaRemovedNamedOperandKeepsItsMembershipSite(t *testing.T) {
+	const before = "$ref: 'urn:part'\nanyOf: [{$id: 'urn:part', type: string}, {type: integer}]\n"
+	const after = "$ref: 'urn:part'\nanyOf: [{type: integer}]\n$defs: {part: {$id: 'urn:part', type: string}}\n"
+	r := compareSchema(t, parseSchema(t, before, nil), parseSchema(t, after, nil))
+	c := r.Changerator
+	edges := assertAsyncGraphConnected(t, c.ChangedNodes, c.ChangedEdges)
+	require.NotNil(t, edges[`root -> schema["urn:part"]`])
+	definition := r.Right.Root.Children[1].Children[0]
+	require.Len(t, definition.RenderedChanges, 1)
+	require.Equal(t, "$defs", definition.RenderedChanges[0].Property)
+	branches := r.Right.Root.Children[0].Children
+	require.Len(t, branches, 2)
+	require.Empty(t, branches[0].RenderedChanges)
+	require.Equal(t, "#/anyOf/0", branches[1].SourcePointer)
+	require.Len(t, branches[1].RenderedChanges, 1)
+	require.Equal(t, "anyOf", branches[1].RenderedChanges[0].Property)
+
+	// Removing the whole list must retain the same old membership.
+	withoutList := strings.Replace(after, "anyOf: [{type: integer}]\n", "", 1)
+	r = compareSchema(t, parseSchema(t, before, nil), parseSchema(t, withoutList, nil))
+	assertAsyncGraphConnected(t, r.Changerator.ChangedNodes, r.Changerator.ChangedEdges)
+	for _, node := range r.Changerator.ChangedNodes {
+		if node.SourcePointer == "#/anyOf/0" {
+			require.Len(t, node.RenderedChanges, 1)
+			require.Equal(t, "anyOf", node.RenderedChanges[0].Property)
+			return
+		}
+	}
+	t.Fatal("missing original anyOf membership")
+}
+
+func TestJSONSchemaSingleOperandEditAndOrderedTuple(t *testing.T) {
+	const before = "anyOf: [{type: string}]\nprefixItems: [{type: integer}, {type: string}]\n"
+	const after = "anyOf: [{type: number}]\nprefixItems: [{type: string}]\n"
+	r := compareSchema(t, parseSchema(t, before, nil), parseSchema(t, after, nil))
+	assertAsyncGraphConnected(t, r.Changerator.ChangedNodes, r.Changerator.ChangedEdges)
+	operands, tuple := r.Right.Root.Children[0], r.Right.Root.Children[1]
+	require.Len(t, operands.Children, 1)
+	require.NotEmpty(t, operands.Children[0].RenderedChanges)
+	require.Len(t, tuple.Children, 2)
+	require.NotEmpty(t, tuple.Children[0].RenderedChanges)
+	require.NotEmpty(t, tuple.Children[1].RenderedChanges)
+	require.Equal(t, "#/prefixItems/1", tuple.Children[1].SourcePointer)
+}
+
+func TestJSONSchemaMovedOperandsKeepNestedReferences(t *testing.T) {
+	const defs = "$defs:\n  code: {type: string}\nanyOf:\n"
+	const stable = "  - {type: integer}\n"
+	const nested = "  - oneOf:\n"
+	const ref = "      - {$ref: '#/$defs/code'}\n"
+	const tail = "      - {type: boolean}\n"
+	before := defs + nested + ref + ref + tail + stable
+	after := defs + stable + nested + ref + tail
+	r := compareSchema(t, parseSchema(t, before, nil), parseSchema(t, after, nil))
+	c := r.Changerator
+	edges := assertAsyncGraphConnected(t, c.ChangedNodes, c.ChangedEdges)
+	require.Len(t, c.Changes, 1)
+	branches := r.Right.Root.Children[1].Children[1].Children[0].Children
+	require.Len(t, branches, 3)
+	require.Empty(t, branches[0].RenderedChanges)
+	require.Empty(t, branches[1].RenderedChanges)
+	removed := branches[2]
+	require.Equal(t, "#/anyOf/0/oneOf/1", removed.SourcePointer)
+	require.Len(t, removed.RenderedChanges, 1)
+	require.Same(t, c.Changes[0], removed.RenderedChanges[0])
+	for _, site := range []*v3.Node{branches[0], removed} {
+		edge := edges[site.Id+` -> $["$defs"].code`]
+		require.NotNil(t, edge)
+		require.Equal(t, "#/$defs/code", edge.Ref)
+	}
+}
+
 func TestJSONSchemaReferencesAndDeletedBranch(t *testing.T) {
 	const before = `title: Customer
 $defs:
