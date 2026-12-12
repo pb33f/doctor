@@ -150,11 +150,12 @@ func assertGoldenTreeExcept(t *testing.T, name, outputDir string, excluded []str
 }
 
 // Source paths appear in Markdown and in JSON, where Windows separators are escaped.
-var goldenWindowsPath = regexp.MustCompile(goldenRootMark + `(?:\\+[\w.-]+)+`)
+var goldenWindowsPath = regexp.MustCompile(goldenRootMark + `(?:(?:\\{4}[\w.-]+)+|(?:\\{2}[\w.-]+)+|(?:\\[\w.-]+)+)`)
 var goldenWindowsSeparator = regexp.MustCompile(`\\+`)
 
 func goldenRootReplacer(roots ...string) *strings.Replacer {
-	var replacements []string
+	// The graph's synthetic root is embedded as a JSON string inside a page script.
+	replacements := []string{`\"origin\":\"\\\\root.yaml\"`, `\"origin\":\"/root.yaml\"`}
 	for _, root := range roots {
 		replacements = append(replacements, root, goldenRootMark)
 		if strings.Contains(root, "\\") {
@@ -184,6 +185,8 @@ func TestGoldenSourcePaths(t *testing.T) {
 		require.Equal(t, goldenRootMark+"/services/trains/openapi.yaml", normalizeGoldenPaths(source, roots))
 	}
 	require.Equal(t, `<golden-root> "example\ntext"`, normalizeGoldenPaths(`/tmp/doctor "example\ntext"`, roots))
+	require.Equal(t, `<golden-root>/api.yaml\nIntro`, normalizeGoldenPaths(`D:\\a\\doctor\\api.yaml\nIntro`, roots))
+	require.Equal(t, `\"origin\":\"/root.yaml\"`, normalizeGoldenPaths(`\"origin\":\"\\\\root.yaml\"`, roots))
 }
 
 func goldenManifest(t *testing.T, outputDir string, roots ...string) string {
