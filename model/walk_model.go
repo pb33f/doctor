@@ -354,8 +354,8 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 	return nil, fmt.Errorf("model not found at line %d", key.Line)
 }
 
-// modelsOwningNodes returns the models built from these exact nodes, looking only at the models on the key line
-// and the value line. A model whose own key and value nodes are key and value comes first. If there is none, a
+// modelsOwningNodes starts with the models on the key and value lines, following cached parent
+// properties for a lazy schema field. A model with these exact nodes comes first. If there is none, a
 // model whose mapping holds key with value is the answer, such as the schema that holds a `type` field or an `allOf`
 // list. Only pointers are compared, so the result never crosses files.
 func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundational {
@@ -365,6 +365,7 @@ func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundationa
 	}
 
 	var sites, holders []drV3.Foundational
+	childForRead := schemaFieldAccessor(key, value)
 	for _, bucket := range buckets {
 		for _, object := range bucket {
 			model, ok := object.(drV3.Foundational)
@@ -379,7 +380,25 @@ func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundationa
 				}
 				continue
 			}
-			if len(sites) == 0 && mappingHasPair(lowRootNode(object), key, value) && !slices.Contains(holders, model) {
+			// The line index stops at a cached schema's direct children. A
+			// matching holder can still have a lazy child at this exact site.
+			if (len(sites) != 0 && childForRead == nil) || !mappingHasPair(lowRootNode(object), key, value) {
+				continue
+			}
+			if schema, ok := object.(*drV3.Schema); ok && childForRead != nil {
+				addChild := func(holder *drV3.Schema) {
+					proxy := childForRead(holder)
+					if proxy == nil || proxy.Schema == nil || proxy.Schema.GetKeyNode() != key || proxy.Schema.GetValueNode() != value {
+						return
+					}
+					if !slices.Contains(sites, drV3.Foundational(proxy.Schema)) {
+						sites = append(sites, proxy.Schema)
+					}
+				}
+				addChild(schema)
+				w.visitNestedAliases(schema, addChild)
+			}
+			if len(sites) == 0 && !slices.Contains(holders, model) {
 				holders = append(holders, model)
 			}
 		}
@@ -388,6 +407,74 @@ func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundationa
 		return sites
 	}
 	return holders
+}
+
+// visitNestedAliases follows the authored property path through cached parents
+// whose descendants were never added to the line index.
+func (w *DrDocument) visitNestedAliases(s *drV3.Schema, visit func(*drV3.Schema)) {
+	proxy, ok := s.GetParent().(*drV3.SchemaProxy)
+	if !ok || proxy.GetPathSegment() != "properties" {
+		return
+	}
+	parent, ok := proxy.GetParent().(*drV3.Schema)
+	if !ok || parent.IsAlias() {
+		return
+	}
+	if parent.Value == nil || parent.Value.GoLow() == nil || parent.Value.GoLow().RootNode == nil {
+		return
+	}
+	descend := func(alias *drV3.Schema) {
+		if properties := alias.PropertiesForRead(); properties != nil {
+			if child := properties.GetOrZero(proxy.Key); child != nil && child.Schema != nil {
+				visit(child.Schema)
+			}
+		}
+	}
+	for _, object := range w.lineObjects[parent.Value.GoLow().RootNode.Line] {
+		alias, ok := object.(*drV3.Schema)
+		if ok && alias != parent && alias.Value == parent.Value && alias.IsAlias() {
+			descend(alias)
+		}
+	}
+	w.visitNestedAliases(parent, descend)
+}
+
+// schemaFieldAccessor selects a single child before scanning the line buckets.
+// Only a holder of the exact node pair needs to materialize its children.
+func schemaFieldAccessor(key, value *yaml.Node) func(*drV3.Schema) *drV3.SchemaProxy {
+	if value == nil || value.Kind != yaml.MappingNode {
+		return nil
+	}
+	switch key.Value {
+	case "items":
+		return func(s *drV3.Schema) *drV3.SchemaProxy { return dynamicSchemaChild(s.ItemsForRead()) }
+	case "additionalProperties":
+		return func(s *drV3.Schema) *drV3.SchemaProxy { return dynamicSchemaChild(s.AdditionalPropertiesForRead()) }
+	case "unevaluatedProperties":
+		return func(s *drV3.Schema) *drV3.SchemaProxy { return dynamicSchemaChild(s.UnevaluatedPropertiesForRead()) }
+	case "contains":
+		return (*drV3.Schema).ContainsForRead
+	case "not":
+		return (*drV3.Schema).NotForRead
+	case "if":
+		return (*drV3.Schema).IfForRead
+	case "then":
+		return (*drV3.Schema).ThenForRead
+	case "else":
+		return (*drV3.Schema).ElseForRead
+	case "propertyNames":
+		return (*drV3.Schema).PropertyNamesForRead
+	case "unevaluatedItems":
+		return (*drV3.Schema).UnevaluatedItemsForRead
+	}
+	return nil
+}
+
+func dynamicSchemaChild(v *drV3.DynamicValue[*highbase.SchemaProxy, bool, *drV3.SchemaProxy, bool]) *drV3.SchemaProxy {
+	if v == nil {
+		return nil
+	}
+	return v.A
 }
 
 // isListMember reports whether model is an element of the list value, by the list index that model or its parent
@@ -431,7 +518,8 @@ func mappingHasPair(mapping, key, value *yaml.Node) bool {
 	}
 	for i := 0; i+1 < len(mapping.Content); i += 2 {
 		if mapping.Content[i] == key {
-			return value == key || mapping.Content[i+1] == value
+			slot := mapping.Content[i+1]
+			return value == key || slot == value || (value != nil && slot != nil && slot.Kind == yaml.AliasNode && slot.Alias == value)
 		}
 	}
 	return false

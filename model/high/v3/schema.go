@@ -389,11 +389,12 @@ func (s *Schema) Walk(ctx context.Context, schema *base.Schema, depth int) {
 		dynamicValue.KeyNode = lowSchema.UnevaluatedProperties.KeyNode
 		if schema.UnevaluatedProperties.IsA() {
 			sch := &SchemaProxy{}
-			sch.Parent = s
+			sch.Parent = dynamicValue
 			sch.Value = schema.UnevaluatedProperties.A
 			sch.NodeParent = s
 			sch.ValueNode = lowSchema.UnevaluatedProperties.ValueNode
 			sch.KeyNode = lowSchema.UnevaluatedProperties.KeyNode
+			dynamicValue.A = sch
 			v := schema.UnevaluatedProperties.A
 			sch.Walk(ctx, v, depth)
 		} else {
