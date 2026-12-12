@@ -149,10 +149,51 @@ func assertGoldenTreeExcept(t *testing.T, name, outputDir string, excluded []str
 	require.Equal(t, string(want), got, "output changed; if intended, run go test -run TestGolden -update and review the diff")
 }
 
+// Source paths appear in Markdown and in JSON, where Windows separators are escaped.
+var goldenWindowsPath = regexp.MustCompile(goldenRootMark + `(?:\\+[\w.-]+)+`)
+var goldenWindowsSeparator = regexp.MustCompile(`\\+`)
+
+func goldenRootReplacer(roots ...string) *strings.Replacer {
+	var replacements []string
+	for _, root := range roots {
+		replacements = append(replacements, root, goldenRootMark)
+		if strings.Contains(root, "\\") {
+			// Page scripts can contain JSON encoded inside another JSON string.
+			for _, separator := range []string{"/", `\\`, `\\\\`} {
+				replacements = append(replacements, strings.ReplaceAll(root, "\\", separator), goldenRootMark)
+			}
+		}
+	}
+	return strings.NewReplacer(replacements...)
+}
+
+func normalizeGoldenPaths(text string, roots *strings.Replacer) string {
+	text = roots.Replace(text)
+	if !strings.Contains(text, goldenRootMark+"\\") {
+		return text
+	}
+	return goldenWindowsPath.ReplaceAllStringFunc(text, func(path string) string {
+		return goldenWindowsSeparator.ReplaceAllString(path, "/")
+	})
+}
+
+func TestGoldenSourcePaths(t *testing.T) {
+	roots := goldenRootReplacer(`D:\a\doctor`, "/tmp/doctor")
+	for _, source := range []string{`D:\a\doctor\services\trains\openapi.yaml`, `D:\\a\\doctor\\services\\trains\\openapi.yaml`,
+		`D:\\\\a\\\\doctor\\\\services\\\\trains\\\\openapi.yaml`, "D:/a/doctor/services/trains/openapi.yaml", "/tmp/doctor/services/trains/openapi.yaml"} {
+		require.Equal(t, goldenRootMark+"/services/trains/openapi.yaml", normalizeGoldenPaths(source, roots))
+	}
+	require.Equal(t, `<golden-root> "example\ntext"`, normalizeGoldenPaths(`/tmp/doctor "example\ntext"`, roots))
+}
+
 func goldenManifest(t *testing.T, outputDir string, roots ...string) string {
 	t.Helper()
+	// Byte-backed specs resolve their source files against the package directory.
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+	normalizeRoots := goldenRootReplacer(append(roots, wd)...)
 	var lines []string
-	err := filepath.WalkDir(outputDir, func(path string, entry fs.DirEntry, walkErr error) error {
+	err = filepath.WalkDir(outputDir, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() {
 			return walkErr
 		}
@@ -160,10 +201,7 @@ func goldenManifest(t *testing.T, outputDir string, roots ...string) string {
 		if err != nil {
 			return err
 		}
-		text := string(data)
-		for _, root := range roots {
-			text = strings.ReplaceAll(text, root, goldenRootMark)
-		}
+		text := normalizeGoldenPaths(string(data), normalizeRoots)
 		// Explorer graph nodes carry libopenapi's low-level model hash, which
 		// is not stable across processes. Blank it; everything else stays exact.
 		text = goldenNodeHashPattern.ReplaceAllString(text, `${1}<hash>${2}`)
