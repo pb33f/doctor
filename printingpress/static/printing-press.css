@@ -1696,6 +1696,15 @@ a.pp-breadcrumb-label:hover {
 }
 
 @media (max-width: 780px) {
+    .pp-security-scheme {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-security-name {
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
     .pp-asyncapi-meta-row {
         grid-template-columns: 1fr;
     }
