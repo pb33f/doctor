@@ -65,7 +65,7 @@ func schemaChangeNode(l, r *dr.SourceGraph, byID map[string]*v3.Node, change *wc
 		return n
 	}
 	if n := l.SchemaChangeNode(change, false); n != nil {
-		if current := byID[n.Id]; current != nil {
+		if current := byID[dr.SchemaChangeTargetID(n, change)]; current != nil {
 			return current
 		}
 		return n

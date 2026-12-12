@@ -137,6 +137,34 @@ func TestJSONSchemaCollectionMovedEmbeddedDefinition(t *testing.T) {
 	require.Equal(t, 2, r.Right.Root.SubtreeChanges.Total)
 }
 
+func TestJSONSchemaMovedOperandRetainsChangedDefinitionAndConsumer(t *testing.T) {
+	site := []byte("properties: {kind: {$ref: 'urn:part'}}")
+	left := schemaCollection(t, map[string][]byte{
+		"app.yaml":  []byte("anyOf: [{$id: 'urn:part', type: string, minLength: 4}, {type: integer}]"),
+		"site.yaml": site,
+	})
+	right := schemaCollection(t, map[string][]byte{
+		"app.yaml":  []byte("anyOf: [{type: integer}]"),
+		"part.yaml": []byte("$id: 'urn:part'\ntype: string"),
+		"site.yaml": site,
+	})
+	r := compareSchema(t, left, right)
+	c := r.Changerator
+	edges := assertAsyncGraphConnected(t, c.ChangedNodes, c.ChangedEdges)
+	require.Contains(t, edges, `schema["site.yaml"].properties.kind -> schema["urn:part"]`)
+	c.PrepareChangeViewGraph(r.Right.Root)
+	require.Equal(t, 2, r.Right.Root.SubtreeChanges.Total)
+	require.Len(t, r.Right.Root.Children, 3)
+	owners := make(map[string]string)
+	for _, node := range c.ChangedNodes {
+		for _, change := range node.RenderedChanges {
+			owners[change.Property] = node.SourcePointer
+		}
+	}
+	require.Equal(t, "#/anyOf/0", owners["anyOf"])
+	require.Equal(t, "#", owners["minLength"])
+}
+
 func TestJSONSchemaCollectionRenamedID(t *testing.T) {
 	left := schemaCollection(t, map[string][]byte{"member.yaml": []byte("$id: urn:old\nproperties: {gone: true}")})
 	right := schemaCollection(t, map[string][]byte{"member.yaml": []byte("$id: urn:new")})
