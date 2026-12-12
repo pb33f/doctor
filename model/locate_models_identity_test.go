@@ -223,6 +223,60 @@ components:
 	}
 }
 
+func TestLocateModelsByKeyAndValue_MixedCachedPaths(t *testing.T) {
+	for _, step := range []string{"items", "additionalProperties", "not", "oneOf", "allOf", "anyOf", "prefixItems", "patternProperties", "dependentSchemas"} {
+		t.Run(step, func(t *testing.T) {
+			field := "{items: {type: string}}"
+			switch step {
+			case "oneOf", "allOf", "anyOf", "prefixItems":
+				field = "[{type: number}, " + field + "]"
+			case "patternProperties", "dependentSchemas":
+				field = "{x: " + field + "}"
+			}
+			doc, err := libopenapi.NewDocument([]byte(`openapi: 3.1.0
+info: {title: Nested lists, version: 1.0.0}
+components:
+  schemas:
+    Envelope:
+      properties:
+        payload:
+          properties:
+            container:
+              ` + step + ": " + field + `
+    Copy: {$ref: '#/components/schemas/Envelope'}
+    Copy2: {$ref: '#/components/schemas/Envelope'}
+`))
+			require.NoError(t, err)
+			v3Doc, err := doc.BuildV3Model()
+			require.NoError(t, err)
+			var want []string
+			for _, cached := range []bool{false, true} {
+				w := NewDrDocumentWithConfig(v3Doc, &DrConfig{UseSchemaCache: cached, SyncWalk: true})
+				// Select the innermost items definition, including when its parent is also items.
+				var key, value *yaml.Node
+				for _, s := range w.Schemas {
+					if items := s.Value.GoLow().Items; items.ValueNode != nil && (key == nil || items.KeyNode.Column > key.Column) {
+						key, value = items.KeyNode, items.ValueNode
+					}
+				}
+				require.NotNil(t, key)
+				owners, err := w.LocateModelsByKeyAndValue(key, value)
+				require.NoError(t, err)
+				var paths []string
+				for _, owner := range owners {
+					paths = append(paths, owner.GenerateJSONPath())
+				}
+				if !cached {
+					require.Len(t, paths, 3)
+					want = paths
+				} else {
+					require.ElementsMatch(t, want, paths)
+				}
+			}
+		})
+	}
+}
+
 func TestLocateModelsByKeyAndValue_UnbuiltChildKeepsHolder(t *testing.T) {
 	document, err := libopenapi.NewDocument([]byte(`openapi: 3.1.0
 components:
@@ -235,13 +289,17 @@ components:
 	require.NoError(t, err)
 	// A depth-limited walk can leave the high-level value without its child models.
 	holder := &drV3.Schema{Value: doc.Model.Components.Schemas.GetOrZero("Names").Schema()}
-	holder.Parent = &drV3.SchemaProxy{Foundation: drV3.Foundation{PathSegment: "properties", Parent: &drV3.Schema{}}}
+	proxy := &drV3.SchemaProxy{Foundation: drV3.Foundation{PathSegment: "properties", NodeParent: &drV3.Schema{}}}
+	require.Nil(t, matchingSchemaProxy(holder, proxy))
 	items := holder.Value.GoLow().Items
 	w := &DrDocument{lineObjects: map[int][]any{items.KeyNode.Line: {holder}}}
-	owners, err := w.LocateModelsByKeyAndValue(items.KeyNode, items.ValueNode)
-	require.NoError(t, err)
-	require.Len(t, owners, 1)
-	require.Same(t, holder, owners[0])
+	for _, parent := range []any{nil, proxy} {
+		holder.Parent = parent
+		owners, err := w.LocateModelsByKeyAndValue(items.KeyNode, items.ValueNode)
+		require.NoError(t, err)
+		require.Len(t, owners, 1)
+		require.Same(t, holder, owners[0])
+	}
 }
 
 // valueOnly has a value that is not a high-level model.

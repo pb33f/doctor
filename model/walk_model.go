@@ -409,14 +409,15 @@ func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundationa
 	return holders
 }
 
-// visitNestedAliases follows the authored property path through cached parents
+// visitNestedAliases follows the authored schema path through cached parents
 // whose descendants were never added to the line index.
 func (w *DrDocument) visitNestedAliases(s *drV3.Schema, visit func(*drV3.Schema)) {
 	proxy, ok := s.GetParent().(*drV3.SchemaProxy)
-	if !ok || proxy.GetPathSegment() != "properties" {
+	if !ok {
 		return
 	}
-	parent, ok := proxy.GetParent().(*drV3.Schema)
+	// NodeParent skips the dynamic value wrapper used for items and additionalProperties.
+	parent, ok := proxy.GetNodeParent().(*drV3.Schema)
 	if !ok || parent.IsAlias() {
 		return
 	}
@@ -424,10 +425,8 @@ func (w *DrDocument) visitNestedAliases(s *drV3.Schema, visit func(*drV3.Schema)
 		return
 	}
 	descend := func(alias *drV3.Schema) {
-		if properties := alias.PropertiesForRead(); properties != nil {
-			if child := properties.GetOrZero(proxy.Key); child != nil && child.Schema != nil {
-				visit(child.Schema)
-			}
+		if child := matchingSchemaProxy(alias, proxy); child != nil && child.Schema != nil {
+			visit(child.Schema)
 		}
 	}
 	for _, object := range w.lineObjects[parent.Value.GoLow().RootNode.Line] {
@@ -439,10 +438,43 @@ func (w *DrDocument) visitNestedAliases(s *drV3.Schema, visit func(*drV3.Schema)
 	w.visitNestedAliases(parent, descend)
 }
 
+// matchingSchemaProxy selects the same property, list slot or field in a cached occurrence.
+func matchingSchemaProxy(alias *drV3.Schema, proxy *drV3.SchemaProxy) *drV3.SchemaProxy {
+	var properties *orderedmap.Map[string, *drV3.SchemaProxy]
+	var list []*drV3.SchemaProxy
+	switch proxy.GetPathSegment() {
+	case "properties":
+		properties = alias.PropertiesForRead()
+	case "patternProperties":
+		properties = alias.PatternPropertiesForRead()
+	case "dependentSchemas":
+		properties = alias.DependentSchemasForRead()
+	case "allOf":
+		list = alias.AllOfForRead()
+	case "anyOf":
+		list = alias.AnyOfForRead()
+	case "oneOf":
+		list = alias.OneOfForRead()
+	case "prefixItems":
+		list = alias.PrefixItemsForRead()
+	default:
+		if field := schemaFieldAccessor(proxy.GetKeyNode(), proxy.GetValueNode()); field != nil {
+			return field(alias)
+		}
+	}
+	if properties != nil {
+		return properties.GetOrZero(proxy.Key)
+	}
+	if i := proxy.GetIndexValue(); i != nil && *i >= 0 && *i < len(list) {
+		return list[*i]
+	}
+	return nil
+}
+
 // schemaFieldAccessor selects a single child before scanning the line buckets.
 // Only a holder of the exact node pair needs to materialize its children.
 func schemaFieldAccessor(key, value *yaml.Node) func(*drV3.Schema) *drV3.SchemaProxy {
-	if value == nil || value.Kind != yaml.MappingNode {
+	if key == nil || value == nil || value.Kind != yaml.MappingNode {
 		return nil
 	}
 	switch key.Value {
