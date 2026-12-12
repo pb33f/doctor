@@ -298,6 +298,11 @@ func readConfig(themeFS fs.FS, selection string) (Config, error) {
 	if strings.TrimSpace(config.Name) == "" {
 		return Config{}, fmt.Errorf("theme %q: %s needs a name", selection, configFile)
 	}
+	// The name becomes a directory under static/themes on every platform.
+	if config.Name == "." || !filepath.IsLocal(config.Name) || strings.TrimSpace(config.Name) != config.Name ||
+		strings.ContainsAny(config.Name, "/\\:\x00") {
+		return Config{}, fmt.Errorf("theme %q: %s name must be a single directory name", selection, configFile)
+	}
 	return config, nil
 }
 
