@@ -165,6 +165,37 @@ func TestJSONSchemaMovedOperandRetainsChangedDefinitionAndConsumer(t *testing.T)
 	require.Equal(t, "#", owners["minLength"])
 }
 
+func TestJSONSchemaMovedOperandKeepsNestedRemoval(t *testing.T) {
+	site := []byte("properties: {kind: {$ref: 'urn:part'}}")
+	left := schemaCollection(t, map[string][]byte{
+		"app.yaml":  []byte("anyOf: [{$id: 'urn:part', oneOf: [{type: string}, {type: integer}]}, {type: boolean}]"),
+		"site.yaml": site,
+	})
+	right := schemaCollection(t, map[string][]byte{
+		"app.yaml":  []byte("anyOf: [{type: boolean}]"),
+		"part.yaml": []byte("$id: 'urn:part'\noneOf: [{type: integer}]"),
+		"site.yaml": site,
+	})
+	r := compareSchema(t, left, right)
+	c := r.Changerator
+	assertAsyncGraphConnected(t, c.ChangedNodes, c.ChangedEdges)
+	var removed *v3.Node
+	for _, node := range c.ChangedNodes {
+		for _, change := range node.RenderedChanges {
+			if change.Property == "oneOf" {
+				require.Nil(t, removed)
+				removed = node
+			}
+		}
+	}
+	require.NotNil(t, removed)
+	require.Equal(t, "#/anyOf/0/oneOf/0", removed.SourcePointer)
+	require.Equal(t, "string", removed.Value.Content[1].Value)
+	c.PrepareChangeViewGraph(r.Right.Root)
+	require.Equal(t, 2, r.Right.Root.SubtreeChanges.Total)
+	require.Len(t, r.Right.Root.Children, 3)
+}
+
 func TestJSONSchemaCollectionRenamedID(t *testing.T) {
 	left := schemaCollection(t, map[string][]byte{"member.yaml": []byte("$id: urn:old\nproperties: {gone: true}")})
 	right := schemaCollection(t, map[string][]byte{"member.yaml": []byte("$id: urn:new")})
