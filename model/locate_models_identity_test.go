@@ -110,6 +110,140 @@ components:
 	}
 }
 
+func TestLocateModelsByKeyAndValue_CachedItemsKeepEveryOccurrence(t *testing.T) {
+	data, err := os.ReadFile("../test_specs/train-travel.yaml")
+	require.NoError(t, err)
+	document, err := libopenapi.NewDocument(data)
+	require.NoError(t, err)
+	v3Doc, err := document.BuildV3Model()
+	require.NoError(t, err)
+	paths := func(w *DrDocument) []string {
+		t.Helper()
+		wrapper := w.V3Document.Components.Schemas.GetOrZero("Wrapper-Collection").Schema
+		items := wrapper.PropertiesForRead().GetOrZero("data").Schema.Value.GoLow().Items
+		models, err := w.LocateModelsByKeyAndValue(items.KeyNode, items.ValueNode)
+		require.NoError(t, err)
+		var paths []string
+		for _, model := range models {
+			assert.Same(t, items.KeyNode, model.GetKeyNode())
+			assert.Same(t, items.ValueNode, model.GetValueNode())
+			paths = append(paths, model.GenerateJSONPath())
+		}
+		return paths
+	}
+	// The definition and the JSON and XML response schemas for each of three routes.
+	want := paths(NewDrDocumentWithConfig(v3Doc, &DrConfig{SyncWalk: true}))
+	require.Len(t, want, 7)
+	assert.ElementsMatch(t, want, paths(NewDrDocument(v3Doc)))
+	canonical := paths(NewDrDocumentWithConfig(v3Doc, &DrConfig{UseSchemaCache: true, DeterministicPaths: true}))
+	assert.Equal(t, []string{"$.components.schemas['Wrapper-Collection'].properties['data'].items"}, canonical)
+}
+
+func TestLocateModelsByKeyAndValue_CachedSchemaFields(t *testing.T) {
+	document, err := libopenapi.NewDocument([]byte(`openapi: 3.1.0
+info: {title: Validation, version: 1.0.0}
+components:
+  schemas:
+    Shared: {type: string}
+    Envelope:
+      properties:
+        payload:
+          items: {$ref: '#/components/schemas/Shared'}
+          contains: {type: string}
+          not: {type: boolean}
+          if: {type: object}
+          then: {type: object}
+          else: {type: array}
+          propertyNames: {type: string}
+          additionalProperties: {type: integer}
+          unevaluatedItems: {type: number}
+          unevaluatedProperties: {type: string}
+    Copy:
+      $ref: '#/components/schemas/Envelope'
+`))
+	require.NoError(t, err)
+	doc, err := document.BuildV3Model()
+	require.NoError(t, err)
+	w := NewDrDocumentWithConfig(doc, &DrConfig{UseSchemaCache: true, SyncWalk: true})
+	schema := w.V3Document.Components.Schemas.GetOrZero("Envelope").Schema
+	fields := schema.PropertiesForRead().GetOrZero("payload").Schema.Value.GoLow().RootNode.Content
+	for i := 0; i < len(fields); i += 2 {
+		key, value := fields[i], fields[i+1]
+		t.Run(key.Value, func(t *testing.T) {
+			models, err := w.LocateModelsByKeyAndValue(key, value)
+			require.NoError(t, err)
+			var paths []string
+			for _, model := range models {
+				require.Same(t, key, model.GetKeyNode())
+				require.Same(t, value, model.GetValueNode())
+				paths = append(paths, model.GenerateJSONPath())
+			}
+			assert.ElementsMatch(t, []string{
+				"$.components.schemas['Envelope'].properties['payload']." + key.Value,
+				"$.components.schemas['Copy'].properties['payload']." + key.Value,
+			}, paths)
+		})
+	}
+}
+
+func TestLocateModelsByKeyAndValue_NestedAliasedItems(t *testing.T) {
+	document, err := libopenapi.NewDocument([]byte(`openapi: 3.1.0
+info: {title: Lists, version: 1.0.0}
+components:
+  schemas:
+    Name: &name {type: string}
+    List:
+      properties:
+        payload:
+          properties:
+            detail:
+              properties:
+                names:
+                  items: *name
+    Copy: {$ref: '#/components/schemas/List'}
+    Copy2: {$ref: '#/components/schemas/List'}
+`))
+	require.NoError(t, err)
+	doc, err := document.BuildV3Model()
+	require.NoError(t, err)
+	for _, cached := range []bool{false, true} {
+		w := NewDrDocumentWithConfig(doc, &DrConfig{UseSchemaCache: cached, SyncWalk: true})
+		s := w.V3Document.Components.Schemas.GetOrZero("List").Schema
+		for _, field := range []string{"payload", "detail", "names"} {
+			s = s.PropertiesForRead().GetOrZero(field).Schema
+		}
+		items := s.Value.GoLow().Items
+		owners, err := w.LocateModelsByKeyAndValue(items.KeyNode, items.ValueNode)
+		require.NoError(t, err)
+		require.Len(t, owners, 3, "cache %v", cached)
+		for _, owner := range owners {
+			require.Same(t, items.KeyNode, owner.GetKeyNode())
+			require.Same(t, items.ValueNode, owner.GetValueNode())
+		}
+	}
+}
+
+func TestLocateModelsByKeyAndValue_UnbuiltChildKeepsHolder(t *testing.T) {
+	document, err := libopenapi.NewDocument([]byte(`openapi: 3.1.0
+components:
+  schemas:
+    Names:
+      items: {type: string}
+`))
+	require.NoError(t, err)
+	doc, err := document.BuildV3Model()
+	require.NoError(t, err)
+	// A depth-limited walk can leave the high-level value without its child models.
+	holder := &drV3.Schema{Value: doc.Model.Components.Schemas.GetOrZero("Names").Schema()}
+	holder.Parent = &drV3.SchemaProxy{Foundation: drV3.Foundation{PathSegment: "properties", Parent: &drV3.Schema{}}}
+	items := holder.Value.GoLow().Items
+	w := &DrDocument{lineObjects: map[int][]any{items.KeyNode.Line: {holder}}}
+	owners, err := w.LocateModelsByKeyAndValue(items.KeyNode, items.ValueNode)
+	require.NoError(t, err)
+	require.Len(t, owners, 1)
+	require.Same(t, holder, owners[0])
+}
+
 // valueOnly has a value that is not a high-level model.
 type valueOnly struct{ value any }
 
