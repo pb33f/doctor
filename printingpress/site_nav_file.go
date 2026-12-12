@@ -151,6 +151,14 @@ func (r *siteNavFileResolver) page(ref string) *ppmodel.ContentPage {
 	return page
 }
 
+// A heading can have a Markdown landing page even when no HTML page is built.
+func landingLinks(page *ppmodel.ContentPage) (html, markdown string) {
+	if page.Audience.ForHumans() {
+		html = page.Href
+	}
+	return html, page.MarkdownHref
+}
+
 // buildSiteNavFromFile builds the navigation tree from nav.yaml.
 func buildSiteNavFromFile(file *siteNavFile, resolver *siteNavFileResolver) *ppmodel.SiteNav {
 	nav := &ppmodel.SiteNav{}
@@ -163,13 +171,13 @@ func buildSiteNavFromFile(file *siteNavFile, resolver *siteNavFileResolver) *ppm
 			tab.Slug = fmt.Sprintf("tab-%d", tabIndex+1)
 		}
 		if page := resolver.page(fileTab.Page); page != nil {
-			tab.Href = page.Href
+			tab.Href, tab.MarkdownHref = landingLinks(page)
 		}
 		for _, fileSection := range fileTab.Sections {
 			section := &ppmodel.SiteNavSection{Title: strings.TrimSpace(fileSection.Title)}
 			section.Slug = strings.ToLower(strings.ReplaceAll(section.Title, " ", "-"))
 			if page := resolver.page(fileSection.Page); page != nil {
-				section.Href = page.Href
+				section.Href, section.MarkdownHref = landingLinks(page)
 			}
 			section.Items = resolver.items(fileSection.Items)
 			tab.Sections = append(tab.Sections, section)
@@ -219,7 +227,7 @@ func (r *siteNavFileResolver) items(fileItems []siteNavFileItem) []*ppmodel.Site
 		case len(fileItem.Items) > 0:
 			group := &ppmodel.SiteNavItem{Kind: ppmodel.SiteNavItemGroup, Title: title}
 			if page := r.page(fileItem.Page); page != nil {
-				group.Href = page.Href
+				group.Href, group.MarkdownHref = landingLinks(page)
 				if group.Title == "" {
 					group.Title = catalogContentPageNavLabel(page)
 				}

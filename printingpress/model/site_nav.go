@@ -50,6 +50,8 @@ type SiteNavTab struct {
 	Slug     string            `json:"slug"`
 	Href     string            `json:"href"`
 	Sections []*SiteNavSection `json:"sections,omitempty"`
+	// MarkdownHref keeps the authored landing page when Href falls back to a public page.
+	MarkdownHref string `json:"markdownHref,omitempty"`
 }
 
 // SiteNavSection is one titled group of items inside a tab.
@@ -58,6 +60,8 @@ type SiteNavSection struct {
 	Slug  string         `json:"slug"`
 	Href  string         `json:"href,omitempty"`
 	Items []*SiteNavItem `json:"items,omitempty"`
+	// MarkdownHref is the section's landing page for agents.
+	MarkdownHref string `json:"markdownHref,omitempty"`
 }
 
 // SiteNavItem is one entry in a section. Children hold nested items.
@@ -70,7 +74,7 @@ type SiteNavItem struct {
 	// Themes choose how to draw it.
 	Icon     string         `json:"icon,omitempty"`
 	Children []*SiteNavItem `json:"children,omitempty"`
-	// MarkdownHref is the page.md of a page item, for agents.
+	// MarkdownHref is the page or group landing page for agents.
 	MarkdownHref string `json:"markdownHref,omitempty"`
 	// Audience is the page item audience. Human surfaces skip agents-only
 	// items; agent files skip humans-only items.
