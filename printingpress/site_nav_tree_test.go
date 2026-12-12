@@ -6,6 +6,7 @@ package printingpress
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
@@ -35,9 +36,10 @@ func TestDocsNavSkipsAgentOnlyLandingPages(t *testing.T) {
 	root := t.TempDir()
 	writeGoldenFile(t, root, "docs/public.md", "---\ntitle: Public\n---\n# Public\n")
 	writeGoldenFile(t, root, "docs/machine.md", "---\ntitle: Machine\naudience: agents\n---\n# Machine\n")
+	writeGoldenFile(t, root, "docs/entry.md", "---\ntitle: Entry\naudience: agents\n---\n# Entry\n")
 	writeGoldenFile(t, root, "docs/nav.yaml", `tabs:
   - title: Guide
-    page: machine.md
+    page: entry.md
     sections:
       - title: Start
         page: machine.md
@@ -54,13 +56,39 @@ func TestDocsNavSkipsAgentOnlyLandingPages(t *testing.T) {
 	assert.Empty(t, tab.Sections[0].Items[0].Href)
 	for _, name := range []string{"index.html", "public.html"} {
 		assert.NotContains(t, readOutput(t, outputDir, name), "machine.html")
+		assert.NotContains(t, readOutput(t, outputDir, name), "entry.html")
 	}
 	assert.NoFileExists(t, filepath.Join(outputDir, "machine.html"))
 	llms := readOutput(t, outputDir, "llms.txt")
+	assert.Contains(t, llms, "## [Guide](entry.md)")
 	assert.Contains(t, llms, "[Start](machine.md)")
 	assert.Contains(t, llms, "[Learn](machine.md)")
 	assert.NotContains(t, llms, "More pages")
 	assert.Contains(t, readOutput(t, outputDir, "machine.md"), "Machine")
+}
+
+func TestDocsFolderNavSkipsAgentOnlyIndexes(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"guides", "guides/start", "guides/start/setup"} {
+		writeGoldenFile(t, root, "docs/"+dir+"/_index.md", "---\ntitle: "+dir+"\naudience: agents\n---\n# Notes\n")
+	}
+	writeGoldenFile(t, root, "docs/guides/start/setup/install.md", "# Install\n")
+	catalog, outputDir := buildDocsSiteFixture(t, root, nil)
+	tab := catalog.Nav.Tabs[1]
+	assert.Equal(t, "guides/start/setup/install.html", tab.Href)
+	assert.Empty(t, tab.Sections[0].Href)
+	assert.Empty(t, tab.Sections[1].Href)
+	assert.Empty(t, tab.Sections[1].Items[0].Href)
+	full := readOutput(t, outputDir, "llms-full.txt")
+	first := strings.Index(full, "<!-- guides/index.md -->")
+	require.GreaterOrEqual(t, first, 0)
+	assert.Greater(t, strings.Index(full, "<!-- guides/start/setup/install.md -->"), first)
+	index := readOutput(t, outputDir, "index.html")
+	llms := readOutput(t, outputDir, "llms.txt")
+	for _, dir := range []string{"guides", "guides/start", "guides/start/setup"} {
+		assert.NotContains(t, index, dir+"/index.html")
+		assert.Contains(t, llms, "]("+dir+"/index.md)")
+	}
 }
 
 func TestDocsFolderNavTabsSectionsAndGroups(t *testing.T) {

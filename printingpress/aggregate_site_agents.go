@@ -74,7 +74,8 @@ func (p *siteAgentPages) readingOrder(catalog *ppmodel.CatalogSite) []*ppmodel.C
 	}
 	if catalog.Nav != nil {
 		for _, tab := range catalog.Nav.Tabs {
-			add(cmp.Or(tab.MarkdownHref, tab.Href))
+			// An inferred tab link is only a shortcut to the first public child.
+			add(tab.MarkdownHref)
 			for _, section := range tab.Sections {
 				add(cmp.Or(section.MarkdownHref, section.Href))
 				walk(section.Items)
@@ -114,11 +115,12 @@ func writeSiteAgentPagesMarkdown(builder *strings.Builder, catalog *ppmodel.Cata
 				tabBody.WriteString(sectionBody.String())
 				tabBody.WriteString("\n")
 			}
-			if tabBody.Len() == 0 {
+			landing := pages.page(tab.MarkdownHref)
+			if tabBody.Len() == 0 && landing == nil {
 				continue
 			}
 			builder.WriteString("## ")
-			builder.WriteString(tab.Title)
+			builder.WriteString(agentHeadingLink(tab.Title, landing, listed))
 			builder.WriteString("\n\n")
 			builder.WriteString(tabBody.String())
 		}

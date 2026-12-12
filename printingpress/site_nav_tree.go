@@ -140,7 +140,7 @@ func (f *docsFolder) sections(indexes map[string]*ppmodel.ContentPage) []*ppmode
 	if len(f.pages) > 0 || indexes[f.path] != nil {
 		section := &ppmodel.SiteNavSection{Title: docsFolderTitle(f.path, indexes[f.path]), Slug: f.path}
 		if index := indexes[f.path]; index != nil {
-			section.Href = index.Href
+			section.Href, section.MarkdownHref = landingLinks(index)
 		}
 		for _, page := range f.pages {
 			section.Items = append(section.Items, pageNavItem(page))
@@ -150,7 +150,7 @@ func (f *docsFolder) sections(indexes map[string]*ppmodel.ContentPage) []*ppmode
 	for _, child := range f.sortedChildren(indexes) {
 		section := &ppmodel.SiteNavSection{Title: docsFolderTitle(child.path, indexes[child.path]), Slug: child.path}
 		if index := indexes[child.path]; index != nil {
-			section.Href = index.Href
+			section.Href, section.MarkdownHref = landingLinks(index)
 		}
 		section.Items = child.items(indexes)
 		sections = append(sections, section)
@@ -167,7 +167,7 @@ func (f *docsFolder) items(indexes map[string]*ppmodel.ContentPage) []*ppmodel.S
 	for _, child := range f.sortedChildren(indexes) {
 		group := &ppmodel.SiteNavItem{Kind: ppmodel.SiteNavItemGroup, Title: docsFolderTitle(child.path, indexes[child.path])}
 		if index := indexes[child.path]; index != nil {
-			group.Href = index.Href
+			group.Href, group.MarkdownHref = landingLinks(index)
 			group.Description = index.Description
 			group.Icon = index.Icon
 		}
