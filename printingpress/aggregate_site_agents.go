@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,19 +15,20 @@ import (
 )
 
 // siteAgentPages indexes the pages agents read (those with a page.md) by
-// their HTML href, so navigation entries can be turned into page.md links.
+// either link, including headings with only a Markdown landing page.
 type siteAgentPages struct {
 	byHref map[string]*ppmodel.ContentPage
 	order  []*ppmodel.ContentPage
 }
 
 func newSiteAgentPages(catalog *ppmodel.CatalogSite) *siteAgentPages {
-	pages := &siteAgentPages{byHref: make(map[string]*ppmodel.ContentPage)}
+	pages := &siteAgentPages{byHref: make(map[string]*ppmodel.ContentPage, 2*len(catalog.ContentPages))}
 	add := func(page *ppmodel.ContentPage) {
 		if page == nil || page.MarkdownHref == "" || page.Markdown == "" {
 			return
 		}
 		pages.byHref[page.Href] = page
+		pages.byHref[page.MarkdownHref] = page
 		pages.order = append(pages.order, page)
 	}
 	add(catalog.HomePage)
@@ -66,15 +68,15 @@ func (p *siteAgentPages) readingOrder(catalog *ppmodel.CatalogSite) []*ppmodel.C
 	var walk func(items []*ppmodel.SiteNavItem)
 	walk = func(items []*ppmodel.SiteNavItem) {
 		for _, item := range items {
-			add(item.Href)
+			add(cmp.Or(item.MarkdownHref, item.Href))
 			walk(item.Children)
 		}
 	}
 	if catalog.Nav != nil {
 		for _, tab := range catalog.Nav.Tabs {
-			add(tab.Href)
+			add(cmp.Or(tab.MarkdownHref, tab.Href))
 			for _, section := range tab.Sections {
-				add(section.Href)
+				add(cmp.Or(section.MarkdownHref, section.Href))
 				walk(section.Items)
 			}
 		}
@@ -102,7 +104,7 @@ func writeSiteAgentPagesMarkdown(builder *strings.Builder, catalog *ppmodel.Cata
 			for _, section := range tab.Sections {
 				var sectionBody strings.Builder
 				writeAgentNavItems(&sectionBody, section.Items, pages, listed, "")
-				landing := pages.page(section.Href)
+				landing := pages.page(cmp.Or(section.MarkdownHref, section.Href))
 				if sectionBody.Len() == 0 && landing == nil {
 					continue
 				}
@@ -166,7 +168,7 @@ func writeAgentNavItems(builder *strings.Builder, items []*ppmodel.SiteNavItem, 
 		case ppmodel.SiteNavItemGroup:
 			var children strings.Builder
 			writeAgentNavItems(&children, item.Children, pages, listed, indent+"  ")
-			landing := pages.page(item.Href)
+			landing := pages.page(cmp.Or(item.MarkdownHref, item.Href))
 			if children.Len() == 0 && landing == nil {
 				continue
 			}

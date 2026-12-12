@@ -31,6 +31,38 @@ func writeDocsTreeFixture(t *testing.T) string {
 	return root
 }
 
+func TestDocsNavSkipsAgentOnlyLandingPages(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/public.md", "---\ntitle: Public\n---\n# Public\n")
+	writeGoldenFile(t, root, "docs/machine.md", "---\ntitle: Machine\naudience: agents\n---\n# Machine\n")
+	writeGoldenFile(t, root, "docs/nav.yaml", `tabs:
+  - title: Guide
+    page: machine.md
+    sections:
+      - title: Start
+        page: machine.md
+        items:
+          - title: Learn
+            page: machine.md
+            items:
+              - page: public.md
+`)
+	catalog, outputDir := buildDocsSiteFixture(t, root, nil)
+	tab := catalog.Nav.Tabs[0]
+	assert.Equal(t, "public.html", tab.Href)
+	assert.Empty(t, tab.Sections[0].Href)
+	assert.Empty(t, tab.Sections[0].Items[0].Href)
+	for _, name := range []string{"index.html", "public.html"} {
+		assert.NotContains(t, readOutput(t, outputDir, name), "machine.html")
+	}
+	assert.NoFileExists(t, filepath.Join(outputDir, "machine.html"))
+	llms := readOutput(t, outputDir, "llms.txt")
+	assert.Contains(t, llms, "[Start](machine.md)")
+	assert.Contains(t, llms, "[Learn](machine.md)")
+	assert.NotContains(t, llms, "More pages")
+	assert.Contains(t, readOutput(t, outputDir, "machine.md"), "Machine")
+}
+
 func TestDocsFolderNavTabsSectionsAndGroups(t *testing.T) {
 	catalog, outputDir := buildDocsSiteFixture(t, writeDocsTreeFixture(t), nil)
 	nav := catalog.Nav
