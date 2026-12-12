@@ -230,11 +230,13 @@ func (f *schemaFormat) place(value *yaml.Node, parent *v3.Node, path string) (st
 	// membership must not share the surviving definition's graph ID.
 	if moved := f.moved[value]; moved != "" {
 		occurrence = moved
-		if !declared || strings.HasPrefix(moved, "removed:") {
+		if !declared {
 			path = moved
+		} else if strings.HasPrefix(moved, "removed:") {
+			path = removedMembership + resource.path
 		}
 	} else if declared && f.lists != nil && parent != nil && parent.IsArray && unorderedOperands(parent.Label) && f.lists[parent.Id] == nil {
-		path = "removed:" + occurrence
+		path = removedMembership + resource.path
 	}
 	if !declared || resource.unmatchedEmbedded {
 		if paired := f.inlinePaths[occurrence]; paired != "" {
@@ -266,6 +268,18 @@ func (f *schemaFormat) childType(_, _, key string, child *yaml.Node) string {
 func (f *schemaFormat) isSchema(value *yaml.Node) bool { return f.doc.IsSchema(value) }
 
 func (f *schemaFormat) collectsReferences() bool { return false }
+
+const removedMembership = "removed-membership:"
+
+// SchemaChangeTargetID returns the matching graph ID for an original-side edit.
+// The enclosing schema owns the membership removal. Edits within a surviving
+// resource follow that resource, even when it moved to a different source file.
+func SchemaChangeTargetID(n *v3.Node, change *wc.Change) string {
+	if id, ok := strings.CutPrefix(n.Id, removedMembership); ok && strings.HasPrefix(id, SchemaResourceNodeID(change.SchemaResource)) {
+		return id
+	}
+	return n.Id
+}
 
 // SchemaChangeNode locates an edit in its authored side and source.
 func (d *SourceGraph) SchemaChangeNode(change *wc.Change, modified bool) *v3.Node {
