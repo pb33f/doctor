@@ -158,32 +158,26 @@ func (pp *PrintingPress) initEngine(config *pressEngineConfig) {
 	config.LLMMaxAggregateFileBytes = llmOptions.MaxAggregateFileBytes
 	config.LLMGenerateMonoliths = llmOptions.GenerateMonoliths
 
-	mg := renderer.NewMockGenerator(renderer.JSON)
-	applyMockGenerationLimits(mg, limits)
-	mg.SetPretty()
-	mg.DisableRequiredCheck()
-
-	mgYAML := renderer.NewMockGenerator(renderer.YAML)
-	applyMockGenerationLimits(mgYAML, limits)
-	mgYAML.SetPretty()
-	mgYAML.DisableRequiredCheck()
-
-	mgXML := renderer.NewMockGenerator(renderer.XML)
-	applyMockGenerationLimits(mgXML, limits)
-	mgXML.SetPretty()
-	mgXML.DisableRequiredCheck()
-
-	if config.mockSeed != 0 {
-		mg.SetSeed(config.mockSeed)
-		mgYAML.SetSeed(config.mockSeed)
-		mgXML.SetSeed(config.mockSeed)
+	newGenerator := func(format renderer.MockType) *renderer.MockGenerator {
+		var gen *renderer.MockGenerator
+		if config.mockSeed != 0 {
+			// Seeded fixtures must not depend on the host's /usr/share/dict/words.
+			gen = renderer.NewMockGeneratorWithDictionary("", format)
+			gen.SetSeed(config.mockSeed)
+		} else {
+			gen = renderer.NewMockGenerator(format)
+		}
+		applyMockGenerationLimits(gen, limits)
+		gen.SetPretty()
+		gen.DisableRequiredCheck()
+		return gen
 	}
 
 	pp.engineConfig = config
 	pp.slugs = slugpkg.NewSlugRegistry()
-	pp.mockGen = mg
-	pp.mockGenYAML = mgYAML
-	pp.mockGenXML = mgXML
+	pp.mockGen = newGenerator(renderer.JSON)
+	pp.mockGenYAML = newGenerator(renderer.YAML)
+	pp.mockGenXML = newGenerator(renderer.XML)
 	pp.rawArtifacts = newRawArtifactCache()
 	pp.schemaArtifacts = newSchemaArtifactCache()
 	pp.asyncMediaArtifacts = make(map[string]*MediaTypeInfo)
