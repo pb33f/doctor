@@ -5,6 +5,7 @@
 package theme_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,6 +30,15 @@ func siteView() *theme.PageView {
 		Site:    theme.SiteInfo{Title: "Site"},
 		Footer:  theme.FooterView{Enabled: true},
 		Content: "<p>BODY</p>",
+	}
+}
+
+func TestThemeNameIsOneDirectory(t *testing.T) {
+	for _, name := range []string{".", "..", "../other", "nested/theme", "nested\\theme", "C:theme", "/root", " .. ", "bad\x00name"} {
+		root := t.TempDir()
+		writeFile(t, root, "theme.yaml", fmt.Sprintf("name: %q\nextends: simple\n", name))
+		_, err := render.LoadTheme(root, "")
+		require.ErrorContains(t, err, "single directory name", name)
 	}
 }
 
