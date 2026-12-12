@@ -11,6 +11,7 @@ import (
 
 	v3 "github.com/pb33f/doctor/model/high/v3"
 	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/libopenapi/jsonschema"
 	wc "github.com/pb33f/libopenapi/what-changed/model"
@@ -18,7 +19,7 @@ import (
 
 // NewSchemaGraph builds a tree for a schema or a collection and connects its indexed references.
 func NewSchemaGraph(doc *jsonschema.Document) (*SourceGraph, error) {
-	return newSchemaGraph(doc, nil, nil)
+	return newSchemaGraph(doc, nil, schemaFormat{})
 }
 
 // NewSchemaComparisonGraphs builds both source trees with shared IDs for matched
@@ -29,7 +30,13 @@ func NewSchemaComparisonGraphs(left, right *jsonschema.Document) (*SourceGraph, 
 		return nil, nil, err
 	}
 	matches := jsonschema.MatchResources(left, right)
-	l, err := newSchemaGraph(left, matches, inlineSchemaPaths(left, right, matches, r))
+	format := schemaFormat{inlinePaths: inlineSchemaPaths(left, right, matches, r), lists: make(map[string]*yaml.Node)}
+	for _, n := range r.Nodes {
+		if n.IsArray && unorderedOperands(n.Label) {
+			format.lists[n.Id] = n.Value
+		}
+	}
+	l, err := newSchemaGraph(left, matches, format)
 	if err != nil {
 		r.Release()
 		return nil, nil, err
@@ -90,12 +97,13 @@ func inlineSchemaPaths(left, right *jsonschema.Document, matches map[*jsonschema
 	return paths
 }
 
-func newSchemaGraph(doc *jsonschema.Document, matches map[*jsonschema.Resource]*jsonschema.Resource, inlinePaths map[string]string) (*SourceGraph, error) {
+func newSchemaGraph(doc *jsonschema.Document, matches map[*jsonschema.Resource]*jsonschema.Resource, format schemaFormat) (*SourceGraph, error) {
 	if doc == nil {
 		return nil, fmt.Errorf("JSON Schema document required")
 	}
-	format := &schemaFormat{doc: doc, inlinePaths: inlinePaths, resources: make(map[*yaml.Node]schemaGraphResource, len(doc.Resources))}
-	d := newSourceGraph(format)
+	format.doc = doc
+	format.resources = make(map[*yaml.Node]schemaGraphResource, len(doc.Resources))
+	d := newSourceGraph(&format)
 	var files []*jsonschema.Resource
 	for _, resource := range doc.Resources {
 		id := resource.ID
@@ -150,6 +158,62 @@ type schemaFormat struct {
 	doc         *jsonschema.Document
 	resources   map[*yaml.Node]schemaGraphResource
 	inlinePaths map[string]string
+	lists       map[string]*yaml.Node
+	moved       map[*yaml.Node]string
+}
+
+func unorderedOperands(keyword string) bool {
+	return keyword == "anyOf" || keyword == "oneOf" || keyword == "allOf"
+}
+
+// Match unordered operands the same way as jsonschema.Compare. Identical
+// operands pair in source order, then the remaining edits pair by position.
+// Only graph IDs move. The original pointer and report path stay authored.
+func (f *schemaFormat) pairOperands(path string, left, right []*yaml.Node) {
+	if len(left) == 1 && len(right) == 1 {
+		return
+	}
+	byHash := make(map[string][]int, len(right))
+	for i, n := range right {
+		h := low.HashYAMLNodeSlice([]*yaml.Node{n})
+		byHash[h] = append(byHash[h], i)
+	}
+	taken := make([]bool, len(right))
+	positions := make([]int, len(left))
+	for i, n := range left {
+		h := low.HashYAMLNodeSlice([]*yaml.Node{n})
+		if queue := byHash[h]; len(queue) > 0 {
+			positions[i], taken[queue[0]] = queue[0], true
+			byHash[h] = queue[1:]
+		} else {
+			positions[i] = -1
+		}
+	}
+	next := 0
+	for i, j := range positions {
+		if j < 0 {
+			for next < len(right) && taken[next] {
+				next++
+			}
+			if next < len(right) {
+				j = next
+				next++
+			}
+		}
+		// A removed inline tail slot cannot be occupied on the modified side.
+		_, named := f.resources[left[i]]
+		if i == j || (j < 0 && i >= len(right) && !named) {
+			continue
+		}
+		if f.moved == nil {
+			f.moved = make(map[*yaml.Node]string)
+		}
+		if j < 0 {
+			f.moved[left[i]] = "removed:" + path + "[" + strconv.Itoa(i) + "]"
+		} else {
+			f.moved[left[i]] = path + "[" + strconv.Itoa(j) + "]"
+		}
+	}
 }
 
 func (f *schemaFormat) place(value *yaml.Node, parent *v3.Node, path string) (string, string) {
@@ -162,10 +226,23 @@ func (f *schemaFormat) place(value *yaml.Node, parent *v3.Node, path string) (st
 		// resource prefix to distinguish equal paths across files.
 		local = parent.DrInstance.(*v3.Foundation).JSONPath + path[len(parent.Id):]
 	}
+	// A named resource can survive elsewhere after leaving a list. Its old
+	// membership must not share the surviving definition's graph ID.
+	if moved := f.moved[value]; moved != "" {
+		occurrence = moved
+		if !declared || strings.HasPrefix(moved, "removed:") {
+			path = moved
+		}
+	} else if declared && f.lists != nil && parent != nil && parent.IsArray && unorderedOperands(parent.Label) && f.lists[parent.Id] == nil {
+		path = "removed:" + occurrence
+	}
 	if !declared || resource.unmatchedEmbedded {
 		if paired := f.inlinePaths[occurrence]; paired != "" {
 			path = paired
 		}
+	}
+	if value.Kind == yaml.SequenceNode && parent != nil && f.lists[path] != nil && f.doc.IsSchema(parent.Value) {
+		f.pairOperands(path, value.Content, f.lists[path].Content)
 	}
 	return path, local
 }
