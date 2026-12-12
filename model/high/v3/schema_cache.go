@@ -4,6 +4,7 @@
 package v3
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/pb33f/libopenapi/datamodel/high/base"
@@ -509,7 +510,8 @@ func schemaFromCache(cached *Schema, parent any, nodeParent any, options schemaC
 		aliasCanonicalPaths: options.aliasCanonicalPath,
 	}
 	alias.setDefinitionSourceLocked(source)
-	alias.Foundation = cloneFoundation(&source.Foundation, parent, nodeParent)
+	// Flatten the definition, but keep the nodes authored at this reference site.
+	alias.Foundation = cloneFoundation(&cached.Foundation, parent, nodeParent)
 	alias.applyAliasCachePath(source, nil, options.aliasCanonicalPath)
 	return alias
 }
@@ -706,6 +708,10 @@ func cloneFoundation(cached *Foundation, parent any, nodeParent any) Foundation 
 		return Foundation{Parent: parent, NodeParent: nodeParent}
 	}
 
+	// Rules can attach findings while a lookup hydrates this alias. Each
+	// occurrence needs its own slice storage for later appends.
+	cached.Mutex.RLock()
+	defer cached.Mutex.RUnlock()
 	return Foundation{
 		PathSegment:  cached.PathSegment,
 		InstanceType: cached.InstanceType,
@@ -715,10 +721,10 @@ func cloneFoundation(cached *Foundation, parent any, nodeParent any) Foundation 
 		PolyType:     cached.PolyType,
 		Parent:       parent,
 		NodeParent:   nodeParent,
-		RuleResults:  cached.RuleResults,
+		RuleResults:  slices.Clone(cached.RuleResults),
 		KeyNode:      cached.KeyNode,
 		ValueNode:    cached.ValueNode,
-		Changes:      cached.Changes,
+		Changes:      slices.Clone(cached.Changes),
 		CacheSplit:   cached.CacheSplit,
 	}
 }

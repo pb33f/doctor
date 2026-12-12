@@ -11,6 +11,34 @@ import (
 	"github.com/pb33f/testify/require"
 )
 
+func TestLazyAliasSnapshotsConcurrentFindings(t *testing.T) {
+	source := &Schema{}
+	source.Changes = make([]*NodeChange, 0, 2)
+	source.RuleResults = make([]*RuleFunctionResult, 0, 2)
+	source.AddChange(&NodeChange{})
+	source.AddRuleFunctionResult(&RuleFunctionResult{})
+	alias := schemaFromCache(source, nil, nil, aliasSchemaCacheCopyOptions(false))
+	alias.AddChange(&NodeChange{})
+	alias.AddRuleFunctionResult(&RuleFunctionResult{})
+	source.AddChange(&NodeChange{})
+	source.AddRuleFunctionResult(&RuleFunctionResult{})
+	require.NotSame(t, source.Changes[1], alias.Changes[1])
+	require.NotSame(t, source.RuleResults[1], alias.RuleResults[1])
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for range 32 {
+			source.AddChange(&NodeChange{})
+			source.AddRuleFunctionResult(&RuleFunctionResult{})
+		}
+	})
+	for range 32 {
+		child := schemaFromCache(source, nil, nil, aliasSchemaCacheCopyOptions(false))
+		require.Same(t, source, child.Definition)
+	}
+	wg.Wait()
+}
+
 func TestSchemaWalkCacheHitHydratesCompletedSchema(t *testing.T) {
 	document, err := libopenapi.NewDocument([]byte(`openapi: 3.1.0
 info:
