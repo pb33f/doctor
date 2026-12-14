@@ -226,8 +226,20 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 		return nil, fmt.Errorf("DrDocument is nil, cannot locate model")
 	}
 
-	// Cache the hash of the value node to avoid recomputing it in loops
+	// compute the value hash at most once, and only for plausible matches.
 	var valueHash string
+	matchesRoot := func(root *yaml.Node) bool {
+		if value == root {
+			return true
+		}
+		if differentHashPrefix(value, root) {
+			return false
+		}
+		if valueHash == "" {
+			valueHash = index.HashNode(value)
+		}
+		return valueHash == index.HashNode(root)
+	}
 
 	// now we have an origin, we can locate that model.
 	if w.lineObjects[key.Line] == nil {
@@ -279,15 +291,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 
 								if o.(drV3.Foundational).GetParent().GetKeyNode() != nil &&
 									o.(drV3.Foundational).GetParent().GetKeyNode().Line == key.Line {
-									if value == rn { // check if the nodes match
-										filteredObjects = append(filteredObjects, o.(drV3.Foundational))
-										continue
-									}
-									// check hash - compute value hash once and reuse
-									if valueHash == "" {
-										valueHash = index.HashNode(value)
-									}
-									if valueHash == index.HashNode(rn) {
+									if matchesRoot(rn) {
 										filteredObjects = append(filteredObjects, o.(drV3.Foundational))
 										continue
 									}
@@ -329,15 +333,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 							rn := hrn.GetRootNode()
 							if rn != nil {
 
-								if value == rn { // check if the nodes match
-									filteredObjects = append(filteredObjects, o.(drV3.Foundational))
-									continue
-								}
-								// check hash - compute value hash once and reuse
-								if valueHash == "" {
-									valueHash = index.HashNode(value)
-								}
-								if valueHash == index.HashNode(rn) {
+								if matchesRoot(rn) {
 									filteredObjects = append(filteredObjects, o.(drV3.Foundational))
 									continue
 								}
@@ -352,6 +348,32 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 		}
 	}
 	return nil, fmt.Errorf("model not found at line %d", key.Line)
+}
+
+// HashNode writes the tag, decimal line and column, then the value and
+// children without separators. Reject only a mismatch within the common
+// prefix. For example, (1, 23) and (12, 3) both contribute "123".
+func differentHashPrefix(a, b *yaml.Node) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	if a.Tag != b.Tag {
+		n := min(len(a.Tag), len(b.Tag))
+		return a.Tag[:n] != b.Tag[:n]
+	}
+	if a.Line == b.Line && a.Column == b.Column {
+		return false
+	}
+	if a.Line < 0 || b.Line < 0 || a.Column < 0 || b.Column < 0 {
+		return false
+	}
+	var left, right [40]byte
+	x := strconv.AppendInt(left[:0], int64(a.Line), 10)
+	x = strconv.AppendInt(x, int64(a.Column), 10)
+	y := strconv.AppendInt(right[:0], int64(b.Line), 10)
+	y = strconv.AppendInt(y, int64(b.Column), 10)
+	n := min(len(x), len(y))
+	return string(x[:n]) != string(y[:n])
 }
 
 // modelsOwningNodes starts with the models on the key and value lines, following cached parent
