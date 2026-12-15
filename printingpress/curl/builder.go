@@ -24,7 +24,8 @@ type queryPair struct {
 	value string
 }
 
-// BuildCurlCommands builds cURL command variants for an operation.
+// BuildCurlCommands keeps the first occurrence of each cURL choice per server,
+// in the order the operation declares its security alternatives.
 func BuildCurlCommands(
 	op *ppmodel.OperationPage,
 	globalServers []*ppmodel.ServerInfo,
@@ -50,16 +51,24 @@ func BuildCurlCommands(
 		securityGroups = []*ppmodel.SecurityRequirementGroup{{}}
 	}
 
+	type authChoice struct{ label, command string }
 	var variants []*ppmodel.CurlVariant
 	for _, server := range servers {
 		resolvedServerURL := ResolveServerURL(server)
 		serverLabel := curlServerLabel(server, resolvedServerURL)
 
+		seen := make(map[authChoice]struct{})
 		for _, group := range securityGroups {
 			securityLabel := curlSecurityLabel(group)
 			command := buildCurlCommand(op, resolvedServerURL, group)
-			if command == "" {
-				continue
+			// Named bearer schemes can produce the same choice. OpenID
+			// Connect shares the command but has a distinct label.
+			if len(securityGroups) > 1 {
+				choice := authChoice{securityLabel, command}
+				if _, exists := seen[choice]; exists {
+					continue
+				}
+				seen[choice] = struct{}{}
 			}
 
 			label := strings.TrimSpace(serverLabel)
