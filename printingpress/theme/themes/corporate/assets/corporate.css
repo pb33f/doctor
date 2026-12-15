@@ -1160,14 +1160,39 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate :is(.pp-code-copy, .pp-card-command) > .pp-copy:hover { background: rgb(255 255 255 / 10%); color: var(--corporate-code-ink); }
 
 /* ---------------------------------------------------------------- schema and example split */
-/* The example takes about half the width: its smaller mono face fits more
-   per line. The divider is a hairline with a soft grip. */
-.corporate .schema-split {
-  --schema-split-position: 52%;
-  --schema-split-min: min(28rem, 44%);
-  --schema-split-max: calc(100% - min(22rem, 34%));
-  border-color: var(--corporate-line-row);
+/* A single header keeps the actions clear of the first line of code. */
+.corporate .schema-example-pane .example-toolbar {
+  color: var(--corporate-code-muted);
+  padding: 5px 9px 5px 17px;
+  border: 1px solid var(--corporate-code-edge);
+  border-bottom-color: color-mix(in srgb, var(--corporate-code-ink) 11%, var(--corporate-code-bg));
+  border-radius: var(--corporate-card-radius) var(--corporate-card-radius) 0 0;
+  background: color-mix(in srgb, var(--corporate-code-ink) 4%, var(--corporate-code-bg));
 }
+.corporate .schema-example-pane .example-language {
+  color: inherit;
+  font: 500 11.5px/1.3 var(--corporate-font-mono);
+  letter-spacing: .04em;
+}
+.corporate .schema-example-pane .example-toolbar .floating-action { color: inherit; }
+.corporate .schema-example-pane .example-toolbar .floating-action:hover { color: var(--corporate-code-ink); }
+.corporate .schema-example-pane .example-toolbar select.pp-example-select {
+  height: 26px;
+  padding-inline-start: 9px;
+  border: 0;
+  border-inline-start: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--corporate-code-ink);
+  font-size: 12.5px;
+}
+.corporate .schema-example-pane .example-toolbar option { background: var(--corporate-code-bg); }
+.corporate .schema-example-pane pp-code-viewer pre {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.corporate .schema-split { border-color: var(--corporate-line-row); }
 .corporate .schema-split-divider { background-color: var(--corporate-line-card); }
 .corporate .schema-split-divider:focus-visible { background-color: var(--corporate-accent); }
 .corporate .schema-split-divider wa-icon {

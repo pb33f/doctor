@@ -90,15 +90,17 @@ type exampleOptions struct {
 }
 
 func inlineExampleLabel(key string) string {
+	if key == "" {
+		return "Generated example"
+	}
 	if strings.Contains(strings.ToLower(key), "example") {
 		return key
 	}
 	return key + " Example"
 }
 
-// exampleSelector writes an inline pp-example-selector with the examples it
-// shows. With several, every code block is written and a select chooses one;
-// the first shows.
+// exampleSelector writes one toolbar for all entries. The actions read the
+// visible code block, so changing examples keeps the controls in place.
 func (c *contentRenderer) exampleSelector(entries []exampleEntry, opts exampleOptions) string {
 	if len(entries) == 0 {
 		return ""
@@ -127,37 +129,54 @@ func (c *contentRenderer) exampleSelector(entries []exampleEntry, opts exampleOp
 	}
 	var w strings.Builder
 	w.WriteString(`<pp-example-selector` + attrs + ` data-pp-owner="` + owner + `" data-pp-ssr>`)
-	if !opts.HideLabel {
-		label := "Example"
-		if len(entries) == 1 {
-			label = inlineExampleLabel(entries[0].Key)
+	// Compare the displayed text. A generated mock can be the supplied
+	// example with different whitespace. Named examples retain their labels.
+	if language == "json" {
+		for i := range entries {
+			entries[i].JSON = jsPretty([]byte(entries[i].JSON))
 		}
-		w.WriteString(`<div class="inline-example-label">` + html.EscapeString(label) + `</div>`)
 	}
+	if last := len(entries) - 1; last > 0 && entries[last].Key == "" {
+		for _, entry := range entries[:last] {
+			if entry.JSON == entries[last].JSON {
+				entries = entries[:last]
+				break
+			}
+		}
+	}
+
+	w.WriteString(`<div class="example-toolbar">`)
+	if opts.HideLabel {
+		w.WriteString(`<span class="example-language">` + html.EscapeString(strings.ToUpper(language)) + `</span>`)
+	} else if len(entries) == 1 {
+		w.WriteString(`<span class="inline-example-label">` + html.EscapeString(inlineExampleLabel(entries[0].Key)) + `</span>`)
+	}
+	if len(entries) > 1 {
+		w.WriteString(`<select class="pp-example-select" aria-label="Example">`)
+		for i, entry := range entries {
+			fmt.Fprintf(&w, `<option value="%d">%s</option>`, i, html.EscapeString(inlineExampleLabel(entry.Key)))
+		}
+		w.WriteString(`</select>`)
+	}
+	w.WriteString(`<div class="floating-actions">`)
+	if opts.ShowVisibilityToggle {
+		w.WriteString(c.exampleAction("hide", "eye-slash", "Hide example", "Hide example"))
+	}
+	if opts.ShowExpand {
+		w.WriteString(c.exampleAction("expand", "arrows-fullscreen", "Expand", "View expanded example"))
+	}
+	w.WriteString(c.exampleAction("copy", "copy", "Copy example to clipboard", "Copy example to clipboard"))
+	w.WriteString(`</div></div>`)
+
 	for i, entry := range entries {
 		hidden := ""
 		if i > 0 {
 			hidden = " hidden"
 		}
-		fmt.Fprintf(&w, `<div class="pp-example-entry" data-index="%d"%s>%s</div>`, i, hidden, c.exampleCodeBlock(entry.JSON, language, opts))
-	}
-	if len(entries) > 1 {
-		w.WriteString(`<div class="inline-selector-row"><select class="pp-example-select" aria-label="Example">`)
-		for i, entry := range entries {
-			fmt.Fprintf(&w, `<option value="%d">%s</option>`, i, html.EscapeString(inlineExampleLabel(entry.Key)))
-		}
-		w.WriteString(`</select>`)
-		for i, entry := range entries {
-			if entry.Description == "" {
-				continue
-			}
-			hidden := ""
-			if i > 0 {
-				hidden = " hidden"
-			}
+		fmt.Fprintf(&w, `<div class="pp-example-entry" data-index="%d"%s>%s</div>`, i, hidden, c.codeViewer(entry.JSON, language, "pp-example-selector"))
+		if entry.Description != "" {
 			fmt.Fprintf(&w, `<div class="pp-example-desc" data-index="%d"%s>%s</div>`, i, hidden, c.markdown(entry.Description, "inline-example-desc pp-markdown"))
 		}
-		w.WriteString(`</div>`)
 	}
 	w.WriteString(`</pp-example-selector>`)
 	return w.String()
@@ -168,21 +187,4 @@ func (c *contentRenderer) exampleAction(action, icon, label, tooltip string) str
 	id := c.nextID("pp-example-" + action)
 	return fmt.Sprintf(`<button type="button" id="%s" class="floating-action floating-%s" data-pp-example-action="%s" aria-label="%s"><wa-icon name="%s" aria-hidden="true"></wa-icon></button><wa-tooltip for="%s">%s</wa-tooltip>`,
 		id, action, action, html.EscapeString(label), icon, id, html.EscapeString(tooltip))
-}
-
-func (c *contentRenderer) exampleCodeBlock(code, language string, opts exampleOptions) string {
-	if language == "json" {
-		code = jsPretty([]byte(code))
-	}
-	var w strings.Builder
-	w.WriteString(`<div class="code-container"><div class="floating-actions">`)
-	if opts.ShowVisibilityToggle {
-		w.WriteString(c.exampleAction("hide", "eye-slash", "Hide example", "Hide example"))
-	}
-	if opts.ShowExpand {
-		w.WriteString(c.exampleAction("expand", "arrows-fullscreen", "Expand", "View expanded example"))
-	}
-	w.WriteString(c.exampleAction("copy", "copy", "Copy example to clipboard", "Copy example to clipboard"))
-	w.WriteString(`</div>` + c.codeViewer(code, language, "pp-example-selector") + `</div>`)
-	return w.String()
 }

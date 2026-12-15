@@ -43,21 +43,50 @@ button:hover {
     color: var(--font-color-sub1);
     text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.inline-selector-row {
+.example-toolbar {
     display: flex;
-    align-items: flex-start;
-    gap: var(--global-padding-double);
-    margin-top: var(--global-padding-double);
+    align-items: center;
+    gap: var(--global-padding);
+    padding: var(--global-padding-half) var(--global-padding);
+    border-bottom: 1px solid var(--hrcolor);
+}
+
+.example-language {
+    color: var(--font-color-sub1);
+    font: 0.8rem var(--font-stack), monospace;
+    letter-spacing: var(--label-spacing);
+}
+
+.example-toolbar .floating-actions {
+    position: static;
+    gap: 0.2rem;
+    margin-inline-start: auto;
+}
+
+.example-toolbar .floating-action {
+    min-width: 30px;
+    min-height: 30px;
+    justify-content: center;
+}
+
+.example-toolbar .floating-action:hover {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.example-toolbar .pp-example-select {
+    min-width: 0;
+    max-width: 60%;
 }
 
 .inline-example-desc {
     color: var(--font-color-sub1);
     font-family: var(--font-stack), monospace;
     display: block;
-    flex: 1;
-    min-width: 0;
+    margin-block-start: var(--global-padding);
     border-left: 2px solid var(--secondary-color);
     padding-left: var(--global-padding-double);
     padding-top: 0;
@@ -105,12 +134,7 @@ pp-code-viewer {
     margin-bottom: 0;
 }
 .schema-example-pane :scope .pp-example-entry:not([hidden]),
-.schema-example-pane :scope .code-container {
-    display: flex;
-    flex: 1 0 auto;
-    flex-direction: column;
-}
-.schema-example-pane :scope .code-container > pp-code-viewer {
+.schema-example-pane :scope .pp-example-entry > pp-code-viewer {
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;

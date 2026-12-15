@@ -34,6 +34,31 @@ func TestCodeViewer_HighlightsJSONAndLeavesOtherLanguagesForTheClient(t *testing
 	assert.Contains(t, yamlOut, `<code>a: &lt;1&gt;</code>`)
 }
 
+func TestExampleSelector_SharesActionsAndOmitsOnlyDuplicateMocks(t *testing.T) {
+	c := &contentRenderer{}
+	opts := exampleOptions{HideLabel: true, ShowExpand: true, ShowVisibilityToggle: true}
+	out := c.exampleSelector([]exampleEntry{
+		{Key: "Order", JSON: `{"id":1}`},
+		{JSON: `{ "id": 1 }`},
+	}, opts)
+	assert.NotContains(t, out, "<select")
+	assert.Equal(t, 1, strings.Count(out, "<pp-code-viewer"))
+	assert.Contains(t, out, `<span class="example-language">JSON</span>`)
+
+	out = c.exampleSelector([]exampleEntry{
+		{Key: "First & last", JSON: `{"value":"a b"}`},
+		{Key: "Same value", JSON: `{"value":"a b"}`, Description: "Another use"},
+		{JSON: `{"value":"ab"}`},
+	}, opts)
+	assert.Equal(t, 3, strings.Count(out, "<pp-code-viewer"))
+	assert.Equal(t, 1, strings.Count(out, `data-pp-example-action="copy"`))
+	assert.Less(t, strings.Index(out, `class="example-toolbar"`), strings.Index(out, "<pp-code-viewer"))
+	assert.Contains(t, out, `<option value="0">First &amp; last Example</option>`)
+	assert.Contains(t, out, `<option value="1">Same value Example</option>`)
+	assert.Contains(t, out, `<option value="2">Generated example</option>`)
+	assert.Contains(t, out, `class="pp-example-desc" data-index="1" hidden`)
+}
+
 func TestNameColumnWidth_CountsInlineNamesOnly(t *testing.T) {
 	c := &contentRenderer{}
 	short := parseContentSchema([]byte(`{"properties":{"id":{"type":"string"},"items":{"type":"array","items":{"$ref":"#/components/schemas/LongNames"}}}}`))

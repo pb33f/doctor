@@ -103,6 +103,9 @@
 /* ── Location bar ── */
 
 /* In a schema split the code box fills the height its pane gives it. */
+
+/* Soft wraps leave the source used by Copy and Expand untouched. Keep
+   continued strings inset and let long unbroken values fit a narrow pane. */
   }
 
   @scope (pp-cross-refs) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -225,8 +228,8 @@
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
- * three quarters of the viewport. The divider keeps the limits the split
- * panel had. Below 900px a container query stacks it, example first.
+ * three quarters of the viewport. Below 900px a container query
+ * stacks the panes, example first.
  */
 :where(:scope:not(pp-slot)) {
     container: pp-split / inline-size;
@@ -307,8 +310,8 @@
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
- * three quarters of the viewport. The divider keeps the limits the split
- * panel had. Below 900px a container query stacks it, example first.
+ * three quarters of the viewport. Below 900px a container query
+ * stacks the panes, example first.
  */
 :where(:scope:not(pp-slot)) {
     container: pp-split / inline-size;
@@ -701,6 +704,9 @@
 /* ── Location bar ── */
 
 /* In a schema split the code box fills the height its pane gives it. */
+
+/* Soft wraps leave the source used by Copy and Expand untouched. Keep
+   continued strings inset and let long unbroken values fit a narrow pane. */
   }
 
   @scope (pp-cross-refs[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *, :scope pp-slot > *) {
@@ -823,8 +829,8 @@
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
- * three quarters of the viewport. The divider keeps the limits the split
- * panel had. Below 900px a container query stacks it, example first.
+ * three quarters of the viewport. Below 900px a container query
+ * stacks the panes, example first.
  */
 :where(:scope:not(pp-slot)) {
     container: pp-split / inline-size;
@@ -905,8 +911,8 @@
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
- * three quarters of the viewport. The divider keeps the limits the split
- * panel had. Below 900px a container query stacks it, example first.
+ * three quarters of the viewport. Below 900px a container query
+ * stacks the panes, example first.
  */
 :where(:scope:not(pp-slot)) {
     container: pp-split / inline-size;
@@ -2171,6 +2177,15 @@ pre.language-mermaid .token.text,
 .schema-example-pane :scope pre {
     flex: 1 0 auto;
 }
+
+/* Soft wraps leave the source used by Copy and Expand untouched. Keep
+   continued strings inset and let long unbroken values fit a narrow pane. */
+pp-example-selector :scope pre.language-json,
+pp-example-drawer :scope:not([line-numbers]) pre.language-json {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-indent: min(8ch, 18%) hanging each-line;
+}
 }
 
 @scope (pp-curl-command) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-curl-command"])), :scope pp-slot:not([data-pp-owner="pp-curl-command"]) > *) {
@@ -3041,21 +3056,50 @@ button:hover {
     color: var(--font-color-sub1);
     text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.inline-selector-row {
+.example-toolbar {
     display: flex;
-    align-items: flex-start;
-    gap: var(--global-padding-double);
-    margin-top: var(--global-padding-double);
+    align-items: center;
+    gap: var(--global-padding);
+    padding: var(--global-padding-half) var(--global-padding);
+    border-bottom: 1px solid var(--hrcolor);
+}
+
+.example-language {
+    color: var(--font-color-sub1);
+    font: 0.8rem var(--font-stack), monospace;
+    letter-spacing: var(--label-spacing);
+}
+
+.example-toolbar .floating-actions {
+    position: static;
+    gap: 0.2rem;
+    margin-inline-start: auto;
+}
+
+.example-toolbar .floating-action {
+    min-width: 30px;
+    min-height: 30px;
+    justify-content: center;
+}
+
+.example-toolbar .floating-action:hover {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.example-toolbar .pp-example-select {
+    min-width: 0;
+    max-width: 60%;
 }
 
 .inline-example-desc {
     color: var(--font-color-sub1);
     font-family: var(--font-stack), monospace;
     display: block;
-    flex: 1;
-    min-width: 0;
+    margin-block-start: var(--global-padding);
     border-left: 2px solid var(--secondary-color);
     padding-left: var(--global-padding-double);
     padding-top: 0;
@@ -3097,12 +3141,7 @@ pp-code-viewer {
 
 /* In a schema split the shown example grows to the bottom of its pane. */
 .schema-example-pane :scope .pp-example-entry:not([hidden]),
-.schema-example-pane :scope .code-container {
-    display: flex;
-    flex: 1 0 auto;
-    flex-direction: column;
-}
-.schema-example-pane :scope .code-container > pp-code-viewer {
+.schema-example-pane :scope .pp-example-entry > pp-code-viewer {
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
@@ -3494,14 +3533,14 @@ wa-dropdown-item:hover,
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
- * three quarters of the viewport. The divider keeps the limits the split
- * panel had. Below 900px a container query stacks it, example first.
+ * three quarters of the viewport. Below 900px a container query
+ * stacks the panes, example first.
  */
 
 .schema-split {
-    --schema-split-position: 60%;
-    --schema-split-min: min(44rem, 58%);
-    --schema-split-max: calc(100% - min(28rem, 40%));
+    --schema-split-position: 45%;
+    --schema-split-min: 35%;
+    --schema-split-max: 65%;
     display: grid;
     grid-template-columns:
         clamp(0%, clamp(var(--schema-split-min), calc(var(--schema-split-position) - 1px), var(--schema-split-max)), calc(100% - 2px))
@@ -3520,8 +3559,12 @@ wa-dropdown-item:hover,
 }
 
 .schema-split[data-example-hidden] {
-    --schema-split-position: 100%;
-    --schema-split-max: calc(100% - 2.75rem);
+    /* Keep the user's divider position for when they restore the example. */
+    grid-template-columns: minmax(0, 1fr) 0 2.75rem;
+}
+
+.schema-split[data-example-hidden] .schema-split-divider {
+    visibility: hidden;
 }
 
 .schema-split-divider {
@@ -4390,14 +4433,14 @@ a:hover {
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
- * three quarters of the viewport. The divider keeps the limits the split
- * panel had. Below 900px a container query stacks it, example first.
+ * three quarters of the viewport. Below 900px a container query
+ * stacks the panes, example first.
  */
 
 .schema-split {
-    --schema-split-position: 60%;
-    --schema-split-min: min(44rem, 58%);
-    --schema-split-max: calc(100% - min(28rem, 40%));
+    --schema-split-position: 45%;
+    --schema-split-min: 35%;
+    --schema-split-max: 65%;
     display: grid;
     grid-template-columns:
         clamp(0%, clamp(var(--schema-split-min), calc(var(--schema-split-position) - 1px), var(--schema-split-max)), calc(100% - 2px))
@@ -4416,8 +4459,12 @@ a:hover {
 }
 
 .schema-split[data-example-hidden] {
-    --schema-split-position: 100%;
-    --schema-split-max: calc(100% - 2.75rem);
+    /* Keep the user's divider position for when they restore the example. */
+    grid-template-columns: minmax(0, 1fr) 0 2.75rem;
+}
+
+.schema-split[data-example-hidden] .schema-split-divider {
+    visibility: hidden;
 }
 
 .schema-split-divider {

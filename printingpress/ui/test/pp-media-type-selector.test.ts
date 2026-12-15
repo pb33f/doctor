@@ -156,6 +156,24 @@ describe('pp-media-type-selector', () => {
         expect(dropdown).toBeNull();
     });
 
+    it('keeps named examples and offers a generated choice only for different content', async () => {
+        const el = document.createElement('pp-example-selector') as HTMLElement & {updateComplete: Promise<unknown>};
+        el.setAttribute('mode', 'inline');
+        el.setAttribute('examples-json', JSON.stringify({Order: '{"code":"a b"}'}));
+        el.setAttribute('mock-json', '{ "code": "a b" }');
+        document.body.appendChild(el);
+        await el.updateComplete;
+        expect(el.querySelector('select')).toBeNull();
+        el.setAttribute('mock-json', '{"code":"ab"}');
+        await el.updateComplete;
+        const select = el.querySelector('select')!;
+        expect(Array.from(select.options, o => o.text)).toEqual(['Order Example', 'Generated example']);
+        select.selectedIndex = 1;
+        select.dispatchEvent(new Event('change'));
+        await el.updateComplete;
+        expect(el.querySelector('pp-code-viewer')).toHaveProperty('code', '{"code":"ab"}');
+    });
+
     it('should collapse and restore split examples', async () => {
         const el = create(JSON.stringify([jsonMT]));
         await el.updateComplete;
@@ -166,6 +184,7 @@ describe('pp-media-type-selector', () => {
         const exampleSelector = el.querySelector('pp-example-selector') as HTMLElement;
         expect(exampleSelector).toBeTruthy();
         expect(exampleSelector.hasAttribute('show-visibility-toggle')).toBe(true);
+        expect(el.querySelector('wa-split-panel')!.getAttribute('position')).toBe('45');
 
         exampleSelector.dispatchEvent(new CustomEvent('pp-hide-example'));
         await el.updateComplete;

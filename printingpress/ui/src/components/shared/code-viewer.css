@@ -289,3 +289,12 @@ pre.language-mermaid .token.text,
 .schema-example-pane :scope pre {
     flex: 1 0 auto;
 }
+
+/* Soft wraps leave the source used by Copy and Expand untouched. Keep
+   continued strings inset and let long unbroken values fit a narrow pane. */
+pp-example-selector :scope pre.language-json,
+pp-example-drawer :scope:not([line-numbers]) pre.language-json {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-indent: min(8ch, 18%) hanging each-line;
+}

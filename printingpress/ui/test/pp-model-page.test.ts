@@ -212,6 +212,7 @@ describe('pp-model-page', () => {
     const exampleSelector = el.querySelector('pp-example-selector') as HTMLElement;
     expect(exampleSelector).toBeTruthy();
     expect(exampleSelector.hasAttribute('show-visibility-toggle')).toBe(true);
+    expect(el.querySelector('wa-split-panel')!.getAttribute('position')).toBe('45');
 
     exampleSelector.dispatchEvent(new CustomEvent('pp-hide-example'));
     await el.updateComplete;

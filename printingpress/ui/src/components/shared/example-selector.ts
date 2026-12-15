@@ -51,7 +51,7 @@ export class PpExampleSelector extends LightElement {
   }
 
   willUpdate(changed: Map<string, unknown>) {
-    if (changed.has('examplesData') || changed.has('mockJson') || changed.has('examplesJson') || changed.has('descriptionsJson')) {
+    if (changed.has('examplesData') || changed.has('mockJson') || changed.has('examplesJson') || changed.has('descriptionsJson') || changed.has('codeLanguage') || changed.has('mode')) {
       this.buildEntries();
     }
   }
@@ -84,7 +84,10 @@ export class PpExampleSelector extends LightElement {
 
     // Generated mock last
     if (mock) {
-      entries.push({key: '', json: mock});
+      const duplicate = entries.some(entry => entry.json === mock);
+      if (!duplicate && !this.matchesFormattedExample(mock, entries)) {
+        entries.push({key: '', json: mock});
+      }
     }
 
     this.entries = entries;
@@ -99,18 +102,25 @@ export class PpExampleSelector extends LightElement {
     }
   }
 
-  private showExample(entry: {key: string; json: string}) {
-    let formatted = entry.json;
-    if (this.codeLanguage === 'json') {
-      try {
-        formatted = JSON.stringify(JSON.parse(entry.json), null, 2);
-      } catch { /* use as-is */ }
-    }
+  // Only compare formatted JSON for inline mocks with a named alternative.
+  // Keep the original text for Copy, including whitespace inside strings.
+  private matchesFormattedExample(mock: string, entries: {json: string}[]) {
+    if (this.mode !== 'inline' || this.codeLanguage !== 'json' || !entries.length) return false;
+    const formatted = this.formatExample(mock);
+    return entries.some(entry => this.formatExample(entry.json) === formatted);
+  }
 
+  private formatExample(code: string) {
+    if (this.codeLanguage !== 'json') return code;
+    try { return JSON.stringify(JSON.parse(code), null, 2); }
+    catch { return code; }
+  }
+
+  private showExample(entry: {key: string; json: string}) {
     const event = new CustomEvent<ShowExampleDetail>('pp-show-example', {
       bubbles: true,
       composed: true,
-      detail: {title: entry.key, json: formatted, language: this.codeLanguage},
+      detail: {title: entry.key, json: this.formatExample(entry.json), language: this.codeLanguage},
     });
     this.dispatchEvent(event);
   }
@@ -155,6 +165,7 @@ export class PpExampleSelector extends LightElement {
   }
 
   private inlineLabel(key: string) {
+    if (!key) return 'Generated example';
     return key.toLowerCase().includes('example') ? key : `${key} Example`;
   }
 
@@ -184,9 +195,21 @@ export class PpExampleSelector extends LightElement {
       @click=${onClick}><wa-icon name=${icon} aria-hidden="true"></wa-icon></button><wa-tooltip for=${id}>${tooltip}</wa-tooltip>`;
   }
 
-  private renderCodeBlock(code: string) {
+  private renderInline() {
+    const current = this.entries[this.selectedIndex];
+    const desc = this.descriptions[current.key];
+    const code = current.json;
     return html`
-      <div class="code-container">
+      <div class="example-toolbar">
+        ${this.hideLabel
+          ? html`<span class="example-language">${this.codeLanguage.toUpperCase()}</span>`
+          : this.entries.length === 1 ? html`<span class="inline-example-label">${this.inlineLabel(current.key)}</span>` : nothing}
+        ${this.entries.length > 1 ? html`
+          <select class="pp-example-select" aria-label="Example"
+              @change=${(event: Event) => this.selectedIndex = (event.currentTarget as HTMLSelectElement).selectedIndex}>
+            ${this.entries.map((entry, i) => html`<option value=${i} .selected=${i === this.selectedIndex}>${this.inlineLabel(entry.key)}</option>`)}
+          </select>
+        ` : nothing}
         <div class="floating-actions">
           ${this.showVisibilityToggle
             ? this.renderAction('hide', 'eye-slash', 'Hide example', 'Hide example', () => this.requestHideExample())
@@ -197,41 +220,12 @@ export class PpExampleSelector extends LightElement {
           ${this.renderAction('copy', 'copy', 'Copy example to clipboard', 'Copy example to clipboard',
             () => void navigator.clipboard.writeText(code))}
         </div>
+      </div>
+      <div class="pp-example-entry">
         <pp-code-viewer .code=${code} .language=${this.codeLanguage}
             ?pretty=${this.codeLanguage === 'json'}></pp-code-viewer>
       </div>
+      ${desc ? renderMarkdown(desc, {className: 'inline-example-desc pp-markdown'}) : nothing}
     `;
-  }
-
-  private renderInline() {
-    const current = this.entries[this.selectedIndex];
-
-    if (this.entries.length === 1) {
-      return html`
-        ${this.hideLabel ? nothing : html`<div class="inline-example-label">${this.inlineLabel(current.key)}</div>`}
-        ${this.renderCodeBlock(current.json)}
-      `;
-    }
-
-    const desc = this.descriptions[current.key];
-    return html`
-      ${this.hideLabel ? nothing : html`<div class="inline-example-label">Example</div>`}
-      ${this.renderCodeBlock(current.json)}
-      <div class="inline-selector-row">
-        <wa-dropdown skidding="5" distance="5" @wa-select=${this.handleInlineSelect}>
-          <wa-button slot="trigger" with-caret>${this.inlineLabel(current.key)}</wa-button>
-          ${this.entries.map((e, i) => html`
-            <wa-dropdown-item value="${i}">${this.inlineLabel(e.key)}</wa-dropdown-item>
-          `)}
-        </wa-dropdown>
-        ${desc ? renderMarkdown(desc, {className: 'inline-example-desc pp-markdown'}) : nothing}
-      </div>
-    `;
-  }
-
-  private handleInlineSelect(e: CustomEvent) {
-    const value = e.detail?.item?.value;
-    if (value === undefined) return;
-    this.selectedIndex = parseInt(value, 10);
   }
 }

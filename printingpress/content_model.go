@@ -268,7 +268,7 @@ func (c *contentRenderer) modelSchema(page *ppmodel.ModelPage, schema *contentSc
 	return `<div class="schema-split" data-pp-model-split style="--schema-split-min-height: ` + strconv.Itoa(minHeight) + `px;">` +
 		`<div class="split-pane schema-props-pane"><h2>` + heading + `</h2>` +
 		c.schemaProperties(page.SchemaJSON, schemaPropertiesOptions{Compact: true, Owner: owner}) + `</div>` +
-		`<div class="schema-split-divider" role="separator" aria-orientation="vertical" aria-label="Resize the example" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" tabindex="0"><wa-icon name="grip-vertical" aria-hidden="true"></wa-icon></div>` +
+		schemaSplitDivider +
 		`<div class="split-pane schema-example-pane">` +
 		c.exampleSelector([]exampleEntry{{JSON: example}}, exampleOptions{
 			HideLabel: true, ShowExpand: true, ShowVisibilityToggle: true, Title: page.Name + " Example", Owner: owner,
