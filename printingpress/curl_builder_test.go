@@ -1,6 +1,7 @@
 package printingpress
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -102,6 +103,58 @@ func TestBuildCurlCommandsSecurityGroupsCreateVariants(t *testing.T) {
 	require.Len(t, variants, 2)
 	assert.Contains(t, variants[0].Command+variants[1].Command, "Authorization: Bearer YOUR_TOKEN")
 	assert.Contains(t, variants[0].Command+variants[1].Command, "X-Api-Key: YOUR_API_KEY")
+}
+
+func TestBuildCurlCommandsShowsIdenticalBearerChoicesOnce(t *testing.T) {
+	site := pressFromSpec(t, `openapi: 3.1.0
+info: {title: Catalog, version: "1"}
+paths:
+  /items:
+    get:
+      security:
+        - personalToken: []
+        - serviceToken: []
+      responses:
+        "200": {description: Items}
+components:
+  securitySchemes:
+    personalToken: {type: http, scheme: bearer, bearerFormat: Personal}
+    serviceToken: {type: http, scheme: bearer, bearerFormat: Service}
+`)
+	require.Len(t, site.Operations, 1)
+	op := site.Operations[0]
+	require.Len(t, op.SecurityGroups, 2)
+	var variants []*CurlVariant
+	require.NoError(t, json.Unmarshal([]byte(op.CurlJSON), &variants))
+	require.Len(t, variants, 1)
+	assert.Equal(t, "Bearer Auth", variants[0].SecurityLabel)
+	assert.Contains(t, variants[0].Command, "Authorization: Bearer YOUR_TOKEN")
+	html := curlCommand(op.CurlJSON)
+	assert.NotContains(t, html, "pp-curl-select")
+	assert.Equal(t, 1, strings.Count(html, "<pp-terminal-example "))
+}
+
+func TestBuildCurlCommandsPreservesDistinctChoicesInOrder(t *testing.T) {
+	servers := []*ServerInfo{{URL: "https://api.example.com"}, {URL: "https://preview.example.com"}}
+	groups := []*SecurityRequirementGroup{
+		{Requirements: []*SecurityRequirement{{SchemeType: "http", Scheme: "bearer"}}},
+		{Requirements: []*SecurityRequirement{{SchemeType: "apiKey", In: "header", ParameterName: "key"}}},
+		{Requirements: []*SecurityRequirement{{SchemeType: "http", Scheme: "bearer"}}},
+		{Requirements: []*SecurityRequirement{{SchemeType: "openIdConnect"}}},
+		{Requirements: []*SecurityRequirement{{SchemeType: "apiKey", In: "query", ParameterName: "key"}}},
+	}
+	variants := BuildCurlCommands(&OperationPage{Path: "/items"}, servers, groups)
+	require.Len(t, variants, 8)
+	for i, server := range servers {
+		first := i * 4
+		for j, label := range []string{"Bearer Auth", "key", "OpenID Connect", "key"} {
+			assert.Equal(t, server.URL, variants[first+j].ServerURL)
+			assert.Equal(t, label, variants[first+j].SecurityLabel)
+		}
+		assert.Equal(t, variants[first].Command, variants[first+2].Command)
+		assert.Contains(t, variants[first+1].Command, "key: YOUR_API_KEY")
+		assert.Contains(t, variants[first+3].Command, "?key=YOUR_API_KEY")
+	}
 }
 
 func TestBuildCurlCommandsRespectsExplicitUnauthenticatedOverride(t *testing.T) {
