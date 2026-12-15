@@ -6,17 +6,17 @@
 /*
  * Side by side (the server writes it): properties, divider, example. The
  * grid is as tall as its content, at least the estimated height and at most
- * three quarters of the viewport. The divider keeps the limits the split
- * panel had. Below 900px a container query stacks it, example first.
+ * three quarters of the viewport. Below 900px a container query
+ * stacks the panes, example first.
  */
 :where(:scope:not(pp-slot)) {
     container: pp-split / inline-size;
 }
 
 .schema-split {
-    --schema-split-position: 60%;
-    --schema-split-min: min(44rem, 58%);
-    --schema-split-max: calc(100% - min(28rem, 40%));
+    --schema-split-position: 45%;
+    --schema-split-min: 35%;
+    --schema-split-max: 65%;
     display: grid;
     grid-template-columns:
         clamp(0%, clamp(var(--schema-split-min), calc(var(--schema-split-position) - 1px), var(--schema-split-max)), calc(100% - 2px))
@@ -35,8 +35,12 @@
 }
 
 .schema-split[data-example-hidden] {
-    --schema-split-position: 100%;
-    --schema-split-max: calc(100% - 2.75rem);
+    /* Keep the user's divider position for when they restore the example. */
+    grid-template-columns: minmax(0, 1fr) 0 2.75rem;
+}
+
+.schema-split[data-example-hidden] .schema-split-divider {
+    visibility: hidden;
 }
 
 .schema-split-divider {

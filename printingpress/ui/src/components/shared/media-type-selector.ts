@@ -16,7 +16,7 @@ import '../shared/example-selector.js';
 import '../class-diagram/class-diagram.js';
 import '../shared/code-viewer.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
-import {bindMediaTypeChoice, bindSplits} from '../../utils/content-behaviour.js';
+import {bindMediaTypeChoice, bindSplits, SCHEMA_SPLIT_POSITION} from '../../utils/content-behaviour.js';
 
 @customElement('pp-media-type-selector')
 export class PpMediaTypeSelector extends LightElement {
@@ -339,7 +339,7 @@ export class PpMediaTypeSelector extends LightElement {
         const hasExamples = mt.examples && Object.keys(mt.examples).length > 0;
         const title = mt.mediaType || 'Example';
         const splitClass = this.exampleHidden ? 'schema-split example-hidden' : 'schema-split';
-        const position = this.exampleHidden ? '100' : '60';
+        const position = this.exampleHidden ? 100 : SCHEMA_SPLIT_POSITION;
         return html`
             <wa-split-panel class=${splitClass} position=${position} @wa-reposition=${(event: Event) => event.target === event.currentTarget && this.handleSplitReposition()}>
                 <div slot="start" class="split-pane schema-props-pane">

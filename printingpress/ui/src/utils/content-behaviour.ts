@@ -111,8 +111,8 @@ export function bindExampleActions(root: HTMLElement, title: () => string, langu
   });
 }
 
-const SPLIT_MIN = 1;
-const SPLIT_MAX = 100;
+/** Initial property-pane width in percent, shared by model and media splits. */
+export const SCHEMA_SPLIT_POSITION = 45;
 
 /** The components that bind the schema splits they hold. */
 const SPLIT_OWNERS = 'pp-model-page, pp-media-type-selector';
@@ -132,8 +132,10 @@ export function bindSplits(root: HTMLElement) {
 function bindSplit(split: HTMLElement) {
   const divider = split.querySelector<HTMLElement>(':scope > .schema-split-divider');
   const restore = split.querySelector<HTMLElement>('[data-pp-example-restore]');
+  const min = Number(divider?.getAttribute('aria-valuemin'));
+  const max = Number(divider?.getAttribute('aria-valuemax')) || 100;
   const setPosition = (position: number) => {
-    const clamped = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, position));
+    const clamped = Math.min(max, Math.max(min, position));
     split.style.setProperty('--schema-split-position', `${clamped}%`);
     divider?.setAttribute('aria-valuenow', String(Math.round(clamped)));
   };
@@ -168,9 +170,9 @@ function bindSplit(split: HTMLElement) {
     document.addEventListener('pointercancel', onEnd);
   });
   divider?.addEventListener('keydown', (event) => {
-    const current = Number(divider.getAttribute('aria-valuenow')) || 60;
+    const current = Number(divider.getAttribute('aria-valuenow')) || SCHEMA_SPLIT_POSITION;
     const step = event.shiftKey ? 10 : 1;
-    const next = ({ArrowLeft: current - step, ArrowRight: current + step, Home: SPLIT_MIN, End: SPLIT_MAX} as Record<string, number>)[event.key];
+    const next = ({ArrowLeft: current - step, ArrowRight: current + step, Home: min, End: max} as Record<string, number>)[event.key];
     if (next !== undefined) {
       event.preventDefault();
       setPosition(next);

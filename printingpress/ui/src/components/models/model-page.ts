@@ -12,7 +12,7 @@ import '../shared/media-type-selector.js';
 
 import {TYPE_SLUG_PATH_ITEMS, collectConstraints} from '../../utils/schema.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
-import {bindSplits} from '../../utils/content-behaviour.js';
+import {bindSplits, SCHEMA_SPLIT_POSITION} from '../../utils/content-behaviour.js';
 
 const refSegmentToTypeSlug: Record<string, string> = {
   schemas: 'schemas',
@@ -446,7 +446,7 @@ export class PpModelPage extends LightElement {
   private renderSchemaSplit(heading: string) {
     const splitStyle = this.estimatedSplitHeight > 0 ? `height: ${this.estimatedSplitHeight}px;` : '';
     const splitClass = this.exampleHidden ? 'schema-split example-hidden' : 'schema-split';
-    const position = this.exampleHidden ? '100' : '60';
+    const position = this.exampleHidden ? 100 : SCHEMA_SPLIT_POSITION;
     return html`
       <wa-split-panel class=${splitClass} position=${position} style=${splitStyle} @wa-reposition=${(event: Event) => event.target === event.currentTarget && this.handleSplitReposition()}>
         <div slot="start" class="split-pane schema-props-pane">

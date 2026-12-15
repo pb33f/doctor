@@ -299,6 +299,9 @@ func (c *contentRenderer) mediaTypeBlock(mt, propsFrom *ppmodel.MediaTypeInfo, c
 	return w.String()
 }
 
+// Both operation and model examples start with 55% of the split.
+const schemaSplitDivider = `<div class="schema-split-divider" role="separator" aria-orientation="vertical" aria-label="Resize the example" aria-valuemin="35" aria-valuemax="65" aria-valuenow="45" tabindex="0"><wa-icon name="grip-vertical" aria-hidden="true"></wa-icon></div>`
+
 func (c *contentRenderer) mediaTypeSplit(mt *ppmodel.MediaTypeInfo, mock, language string) string {
 	const owner = "pp-media-type-selector"
 	title := mt.MediaType
@@ -312,7 +315,7 @@ func (c *contentRenderer) mediaTypeSplit(mt *ppmodel.MediaTypeInfo, mock, langua
 	return fmt.Sprintf(`<div class="schema-split" data-pp-model-split style="--schema-split-min-height: %dpx;">`, minHeight) +
 		`<div class="split-pane schema-props-pane">` +
 		c.schemaProperties(mediaTypeSchemaJSON(mt), schemaPropertiesOptions{Compact: true, Constrained: true, Owner: owner}) + `</div>` +
-		`<div class="schema-split-divider" role="separator" aria-orientation="vertical" aria-label="Resize the example" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" tabindex="0"><wa-icon name="grip-vertical" aria-hidden="true"></wa-icon></div>` +
+		schemaSplitDivider +
 		`<div class="split-pane schema-example-pane">` +
 		c.exampleSelector(mediaTypeExamples(mt, mock), exampleOptions{
 			HideLabel: true, ShowExpand: true, ShowVisibilityToggle: true, Title: title, Language: language, Owner: owner,
