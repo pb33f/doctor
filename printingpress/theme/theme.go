@@ -61,9 +61,12 @@ type Config struct {
 	// Extends names the parent theme: a built-in theme, or a theme folder
 	// relative to this theme's folder.
 	Extends string `yaml:"extends"`
-	// Palettes are the palette names a palette switcher offers. A theme with
-	// none uses its parent's.
-	Palettes []string `yaml:"palettes"`
+	// Palettes are the theme's colour palettes. A theme with none uses its
+	// parent's. See Palette.
+	Palettes []Palette `yaml:"palettes"`
+	// DefaultPalette is the palette a reader sees before choosing one. Empty
+	// follows the system: the first palette whose scheme matches it.
+	DefaultPalette string `yaml:"defaultPalette"`
 	// CSS and JS are the theme's stylesheets and script modules, as paths
 	// in its assets folder. Pages load the parent's first.
 	CSS []string `yaml:"css"`
@@ -100,14 +103,25 @@ type Stack struct {
 // Name is the theme's name.
 func (s *Stack) Name() string { return s.config.Name }
 
-// Palettes are the theme's palette names, or its nearest parent's.
-func (s *Stack) Palettes() []string {
+// Palettes are the theme's palettes, or its nearest parent's.
+func (s *Stack) Palettes() []Palette {
+	return append([]Palette(nil), s.paletteLayer().Palettes...)
+}
+
+// DefaultPalette is the palette a reader sees first, from the theme that
+// defines the palettes; empty follows the system.
+func (s *Stack) DefaultPalette() string {
+	return s.paletteLayer().DefaultPalette
+}
+
+// paletteLayer is the nearest theme in the chain that defines palettes.
+func (s *Stack) paletteLayer() Config {
 	for i := len(s.chain) - 1; i >= 0; i-- {
-		if palettes := s.chain[i].config.Palettes; len(palettes) > 0 {
-			return append([]string(nil), palettes...)
+		if len(s.chain[i].config.Palettes) > 0 {
+			return s.chain[i].config
 		}
 	}
-	return append([]string(nil), s.config.Palettes...)
+	return s.config
 }
 
 // Parents are the names of the themes this theme extends, nearest first.
@@ -298,6 +312,9 @@ func readConfig(themeFS fs.FS, selection string) (Config, error) {
 	if strings.TrimSpace(config.Name) == "" {
 		return Config{}, fmt.Errorf("theme %q: %s needs a name", selection, configFile)
 	}
+	if err := checkPalettes(config); err != nil {
+		return Config{}, fmt.Errorf("theme %q: %s: %w", selection, configFile, err)
+	}
 	// The name becomes a directory under static/themes on every platform.
 	if config.Name == "." || !filepath.IsLocal(config.Name) || strings.TrimSpace(config.Name) != config.Name ||
 		strings.ContainsAny(config.Name, "/\\:\x00") {
@@ -364,7 +381,7 @@ func parseLayers(layers []fs.FS, funcs template.FuncMap) (*template.Template, er
 
 // Render draws one page through layout.html.
 func (s *Stack) Render(w io.Writer, view *PageView) error {
-	view.Theme = ThemeView{Name: s.config.Name, Palettes: s.Palettes(), CSS: s.Stylesheets(), JS: s.Scripts()}
+	view.Theme = ThemeView{Name: s.config.Name, Palettes: s.Palettes(), DefaultPalette: s.DefaultPalette(), CSS: s.Stylesheets(), JS: s.Scripts()}
 	return s.templates.ExecuteTemplate(w, LayoutTemplate, view)
 }
 

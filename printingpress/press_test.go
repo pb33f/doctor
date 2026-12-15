@@ -449,7 +449,7 @@ func TestPrintingPress_WriteHTMLSite(t *testing.T) {
 	assert.Greater(t, footerStart, mainStart)
 	assert.Less(t, footerStart, mainEnd)
 	assert.NotContains(t, string(indexHTML), `nav-preview:rendered`)
-	assert.Contains(t, string(indexHTML), `localStorage.getItem('pb33f-theme')`)
+	assert.Contains(t, string(indexHTML), `pp-palette.js" data-pp-theme="pb33f"`)
 	assert.NotContains(t, string(indexHTML), "pp-schema-registry")
 	assert.NotContains(t, string(indexHTML), "data-nav=")
 	assert.NotContains(t, string(indexHTML), "data-models=")

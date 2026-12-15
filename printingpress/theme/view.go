@@ -166,10 +166,12 @@ type NavView struct {
 
 // NavTabView is one tab.
 type NavTabView struct {
-	Title    string
-	Href     string
-	Active   bool
-	IsHome   bool
+	Title  string
+	Href   string
+	Active bool
+	IsHome bool
+	// Icon is the tab's icon name from front matter, or empty.
+	Icon     string
 	Sections []*NavSectionView
 }
 
@@ -195,8 +197,12 @@ type NavItemView struct {
 
 // ThemeView names the theme that draws a page, and its files.
 type ThemeView struct {
-	Name     string
-	Palettes []string
+	Name string
+	// Palettes are the theme's palettes, in theme order.
+	Palettes []Palette
+	// DefaultPalette is the palette a reader sees first; empty follows the
+	// system.
+	DefaultPalette string
 	// CSS and JS are asset names in load order, the furthest parent first.
 	// Pass each one to Head.Asset for its href.
 	CSS []string

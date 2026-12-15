@@ -15,6 +15,9 @@ import (
 
 const docsAPIsTabSlug = "apis"
 
+// docsAPIsTabIcon is the icon of the APIs tab the engine adds; a base icon.
+const docsAPIsTabIcon = "plug"
+
 // buildDocsFolderNav builds a docs site's navigation from its folders:
 //   - top-level pages form the home tab's Guides section;
 //   - each top-level folder is a tab, and folders whose _index.md name the
@@ -68,6 +71,9 @@ func buildDocsFolderNav(catalog *ppmodel.CatalogSite) *ppmodel.SiteNav {
 			tabByTitle[tabTitle] = tab
 			tabs = append(tabs, tab)
 		}
+		if tab.Icon == "" && index != nil {
+			tab.Icon = strings.TrimSpace(index.Icon)
+		}
 		tab.Sections = append(tab.Sections, top.sections(indexes)...)
 		if tab.Href == "" {
 			tab.Href = firstSectionsHref(tab.Sections)
@@ -82,6 +88,7 @@ func buildDocsFolderNav(catalog *ppmodel.CatalogSite) *ppmodel.SiteNav {
 		tabs = append(tabs, &ppmodel.SiteNavTab{
 			Title:    siteServicesLabel(ppmodel.SiteKindDocs),
 			Slug:     docsAPIsTabSlug,
+			Icon:     docsAPIsTabIcon,
 			Href:     firstSectionsHref([]*ppmodel.SiteNavSection{section}),
 			Sections: []*ppmodel.SiteNavSection{section},
 		})

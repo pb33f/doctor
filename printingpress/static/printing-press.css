@@ -116,7 +116,7 @@ pp-layout {
     vertical-align: bottom;
 }
 
-html[theme="light"] .pp-doc-header > .logo .name {
+html[data-pp-palette="light"] .pp-doc-header > .logo .name {
     text-shadow: none;
 }
 
@@ -141,7 +141,7 @@ html[theme="light"] .pp-doc-header > .logo .name {
     text-shadow: 0 0 5px var(--secondary-color-text-shadow), 0 0 10px var(--secondary-color-text-shadow-outer);
 }
 
-html[theme="light"] .pp-doc-header > .logo .name > a:active {
+html[data-pp-palette="light"] .pp-doc-header > .logo .name > a:active {
     text-shadow: none;
 }
 
@@ -284,7 +284,7 @@ html[theme="light"] .pp-doc-header > .logo .name > a:active {
     outline-offset: 2px;
 }
 
-.pp-doc-header .theme-icon-button.tek-active {
+.pp-doc-header .theme-icon-button[aria-pressed="true"] {
     color: #33ff33;
     text-shadow: 0 0 8px rgba(51, 255, 51, 0.6);
 }
@@ -1086,8 +1086,8 @@ pp-layout[embedded] .content-panel {
 :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-head { color: var(--pp-head); }
 :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-trace { color: var(--pp-trace); }
 
-html[theme="light"] :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method,
-html[theme="tektronix"] :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method {
+html[data-pp-palette="light"] :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method,
+html[data-pp-palette="tektronix"] :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method {
     color: var(--font-color);
 }
 
@@ -2024,8 +2024,8 @@ pp-asyncapi-action[action="send"] {
 }
 
 /* Force monochrome HTTP method badges in light/tektronix modes */
-html[theme="light"] pp-http-method,
-html[theme="tektronix"] pp-http-method {
+html[data-pp-palette="light"] pp-http-method,
+html[data-pp-palette="tektronix"] pp-http-method {
     --pp-http-get: var(--font-color);
     --pp-http-post: var(--font-color);
     --pp-http-put: var(--font-color);

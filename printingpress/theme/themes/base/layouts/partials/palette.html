@@ -1,0 +1,5 @@
+{{/* The palette script: it puts the reader's palette on <html> before the
+     first paint, and makes palette buttons work. theme-assets.html includes
+     it last, after every stylesheet, so the first paint also waits for the
+     styles. A theme with no palettes loads nothing. */}}
+{{with .Theme.Palettes}}<script src="{{$.Head.Static "pp-palette.js"}}" data-pp-theme="{{$.Theme.Name}}" data-pp-palettes="{{$.Theme.PaletteSpec}}"{{with $.Theme.DefaultPalette}} data-pp-default="{{.}}"{{end}}></script>{{end}}

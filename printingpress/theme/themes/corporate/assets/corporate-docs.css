@@ -18,12 +18,10 @@
   --corporate-card-shadow: 0 1px 2px rgb(26 24 21 / 4%), 0 10px 22px -18px rgb(26 24 21 / 26%);
   --corporate-card-shadow-hover: 0 2px 4px rgb(26 24 21 / 5%), 0 16px 30px -22px rgb(26 24 21 / 34%);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root:where([data-pp-scheme="dark"]) {
     --corporate-card-shadow: 0 1px 2px rgb(0 0 0 / 20%), 0 10px 22px -18px rgb(0 0 0 / 55%);
     --corporate-card-shadow-hover: 0 2px 4px rgb(0 0 0 / 22%), 0 16px 30px -22px rgb(0 0 0 / 65%);
   }
-}
 
 /* ---------------------------------------------------------------- page shapes */
 .corporate-page { position: relative; }

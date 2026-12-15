@@ -4,7 +4,6 @@ import {hydratePrintingPressPage} from './utils/hydration.js';
 import {attentionInlineIcons} from './utils/attention-icons.js';
 import {enhanceContentCodeBlocks} from './utils/content-code-copy.js';
 import {printingPressStaticAssetHref} from './utils/static-assets.js';
-import {applyTheme, bindThemeSwitches, type ThemeName} from './utils/theme.js';
 import {bindVersionMenus} from './utils/version-menu.js';
 
 // Web Awesome (the free package) components the page and theme markup use:
@@ -126,8 +125,6 @@ import './components/class-diagram/class-diagram.js';
 import './components/mermaid/mermaid.js';
 import './components/explorer/focused-explorer.js';
 
-const hostThemes = new Set<ThemeName>(['dark', 'light', 'tektronix']);
-
 function expectedHostOrigin() {
   try {
     return document.referrer ? new URL(document.referrer).origin : window.location.origin;
@@ -136,23 +133,19 @@ function expectedHostOrigin() {
   }
 }
 
-function isHostThemeName(value: unknown): value is ThemeName {
-  return typeof value === 'string' && hostThemes.has(value as ThemeName);
-}
-
 window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== expectedHostOrigin()) {
     return;
   }
   const data = event.data as {type?: unknown; theme?: unknown};
-  if (!data || typeof data !== 'object' || data.type !== 'doctor:theme' || !isHostThemeName(data.theme)) {
+  if (!data || typeof data !== 'object' || data.type !== 'doctor:theme' || typeof data.theme !== 'string') {
     return;
   }
-  applyTheme(data.theme);
+  // pp-palette.js owns the palette; a name the theme does not have is ignored.
+  (window as {ppPalette?: {set(name: string): boolean}}).ppPalette?.set(data.theme);
 });
 
 function bootPrintingPressPage() {
-  bindThemeSwitches();
   bindVersionMenus();
   enhanceContentCodeBlocks();
   void hydratePrintingPressPage();

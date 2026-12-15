@@ -46,9 +46,12 @@ type SiteNav struct {
 
 // SiteNavTab is one top-level tab.
 type SiteNavTab struct {
-	Title    string            `json:"title"`
-	Slug     string            `json:"slug"`
-	Href     string            `json:"href"`
+	Title string `json:"title"`
+	Slug  string `json:"slug"`
+	Href  string `json:"href"`
+	// Icon is the tab's icon name: its first folder's _index.md icon, or the
+	// landing page's in nav.yaml. Empty when none names one.
+	Icon     string            `json:"icon,omitempty"`
 	Sections []*SiteNavSection `json:"sections,omitempty"`
 	// MarkdownHref keeps the authored landing page when Href falls back to a public page.
 	MarkdownHref string `json:"markdownHref,omitempty"`

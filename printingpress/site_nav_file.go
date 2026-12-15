@@ -172,6 +172,7 @@ func buildSiteNavFromFile(file *siteNavFile, resolver *siteNavFileResolver) *ppm
 		}
 		if page := resolver.page(fileTab.Page); page != nil {
 			tab.Href, tab.MarkdownHref = landingLinks(page)
+			tab.Icon = strings.TrimSpace(page.Icon)
 		}
 		for _, fileSection := range fileTab.Sections {
 			section := &ppmodel.SiteNavSection{Title: strings.TrimSpace(fileSection.Title)}

@@ -31,7 +31,13 @@ export class PpPageNav extends LightElement {
     connectedCallback() {
         super.connectedCallback();
         this.collapsed = localStorage.getItem(COLLAPSED_KEY) === 'true';
-        this.navHidden = localStorage.getItem(HIDDEN_KEY) === 'true';
+        // The reader's own choice wins. Without one, a theme may start the
+        // panel folded to its edge tab (--pp-page-nav-start: hidden), when
+        // its pages have no free column for it.
+        const stored = localStorage.getItem(HIDDEN_KEY);
+        this.navHidden = stored !== null
+            ? stored === 'true'
+            : getComputedStyle(this).getPropertyValue('--pp-page-nav-start').trim() === 'hidden';
         document.addEventListener('pp:hydrated', this.boundHydrationHandler);
     }
 

@@ -1,7 +1,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-{{/* simple follows the system palette; the engine's components read it from the theme attribute, and Web Awesome from wa-dark. simple.css sets the Web Awesome colours. */}}<script>try{var d=matchMedia('(prefers-color-scheme: dark)').matches,r=document.documentElement;r.setAttribute('theme',d?'dark':'light');if(d){r.classList.add('wa-dark')}}catch(_){}</script>
 <title>{{.Page.Title}}</title>
 {{with .Page.Description}}<meta name="description" content="{{.}}">{{end}}
 {{with .Page.MarkdownHref}}<link rel="alternate" type="text/markdown" href="{{.}}">{{end}}

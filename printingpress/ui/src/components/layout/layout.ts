@@ -8,7 +8,6 @@
 // screens, and wires the header's palette buttons.
 
 import '@awesome.me/webawesome/dist/components/icon/icon.js';
-import {bindThemeSwitches, syncThemeButtons} from '../../utils/theme.js';
 
 const SPLIT_POS_KEY = 'pp-split-position';
 const SPLIT_POS_VAR = '--pp-split-position';
@@ -80,8 +79,6 @@ export class PpLayout extends HTMLElement {
     this.navToggle?.addEventListener('click', this.onToggleNav);
     this.split?.addEventListener('click', this.onSplitClick);
     document.addEventListener('keydown', this.onDocumentKey);
-    bindThemeSwitches();
-    syncThemeButtons(this);
   }
 
   disconnectedCallback() {

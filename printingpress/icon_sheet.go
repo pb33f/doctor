@@ -98,8 +98,9 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 	for _, source := range sources {
 		selector := fmt.Sprintf(".pp-icon[data-icon=%q]", source.icon.Name)
 		if source.icon.Mode == theme.IconModeDark {
-			// Every theme's head sets the theme attribute from the palette.
-			selector = `:root[theme="dark"] ` + selector
+			// pp-palette.js puts the active palette's scheme on the root, in
+			// every theme, so every dark palette takes the dark file.
+			selector = `:root[data-pp-scheme="dark"] ` + selector
 		}
 		if source.icon.Color {
 			// An icon that keeps its own colours is a picture, not a shape.

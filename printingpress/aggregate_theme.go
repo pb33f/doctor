@@ -187,7 +187,7 @@ func siteNavView(siteNav *ppmodel.SiteNav, relPath, fromDir string) *theme.NavVi
 	}
 	nav := &theme.NavView{}
 	for _, tab := range siteNav.Tabs {
-		tabView := &theme.NavTabView{Title: tab.Title, Href: href(tab.Href), IsHome: isHomeTab(tab)}
+		tabView := &theme.NavTabView{Title: tab.Title, Href: href(tab.Href), IsHome: isHomeTab(tab), Icon: tab.Icon}
 		for _, section := range tab.Sections {
 			sectionView := &theme.NavSectionView{Title: section.Title, Href: href(section.Href), Active: section.Href != "" && section.Href == relPath}
 			sectionView.Items = items(section.Items)

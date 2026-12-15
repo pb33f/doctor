@@ -18,7 +18,7 @@ import (
 // writeParentAndChild writes two theme folders: child extends parent.
 func writeParentAndChild(t *testing.T) (root string) {
 	root = t.TempDir()
-	writeFile(t, root, "parent/theme.yaml", "name: parent\npalettes: [day, night]\ncss: [parent.css]\njs: [parent.js]\n")
+	writeFile(t, root, "parent/theme.yaml", "name: parent\npalettes: [{name: day, scheme: light}, {name: night, scheme: dark}]\ncss: [parent.css]\njs: [parent.js]\n")
 	writeFile(t, root, "parent/layouts/layout.html", `<html><head>{{template "partials/theme-assets.html" .}}</head><body>{{template "partials/header.html" .}}{{template "partials/footer.html" .}}{{.Content}}</body></html>`)
 	writeFile(t, root, "parent/layouts/partials/header.html", `<header>PARENT HEADER</header>`)
 	writeFile(t, root, "parent/layouts/partials/footer.html", `<footer>PARENT FOOTER</footer>`)
@@ -38,7 +38,7 @@ func TestExtends_ChildReplacesOnlyItsOwnFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "child", stack.Name())
 	assert.Equal(t, []string{"parent"}, stack.Parents())
-	assert.Equal(t, []string{"day", "night"}, stack.Palettes(), "a theme with no palettes uses its parent's")
+	assert.Equal(t, []string{"day", "night"}, paletteNames(stack), "a theme with no palettes uses its parent's")
 
 	html, err := stack.RenderString(siteView())
 	require.NoError(t, err)

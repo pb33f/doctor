@@ -4853,7 +4853,7 @@ func TestAggregatePrintingPress_PrintHTML_RendersCatalogAndEntrySites(t *testing
 	assert.Contains(t, string(rootHTML), "Platform Catalog")
 	assert.Contains(t, string(rootHTML), `<header class="pb33f-header"><div class="logo fluid"><span class="caret">$</span> <span class="name"><a href="index.html">Platform Catalog</a></span>`)
 	assert.NotContains(t, string(rootHTML), `pp-layout-fallback-header`, "a server-rendered header needs no fallback")
-	assert.Contains(t, string(rootHTML), `data-pp-theme-toggle="tektronix"`)
+	assert.Contains(t, string(rootHTML), `data-pp-palette-toggle="tektronix"`)
 	assert.Contains(t, string(rootHTML), `href="services/users/versions/v2/specs/users-api/index.html"`)
 	assert.Contains(t, string(rootHTML), "static/printing-press.css")
 	assert.Contains(t, string(rootHTML), "pp-catalog-card-summary")
