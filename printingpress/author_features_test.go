@@ -65,7 +65,7 @@ func TestDocsSite_SiteIconsCardsAndCopy(t *testing.T) {
 	assert.Contains(t, sheet, `.pp-icon[data-icon="compass"] { --pp-icon: url("site-icons/compass.svg"); }`, "a site icon is a shape, drawn from the site's folder")
 	assert.Contains(t, sheet, `.pp-icon[data-icon="logo"] { background: url("site-icons/logo.color.svg")`, "a .color icon keeps its colours")
 	light := strings.Index(sheet, `.pp-icon[data-icon="globe"] { background: url("site-icons/globe.light.color.svg")`)
-	dark := strings.Index(sheet, `:root[theme="dark"] .pp-icon[data-icon="globe"] { background: url("site-icons/globe.dark.color.svg")`)
+	dark := strings.Index(sheet, `:root[data-pp-scheme="dark"] .pp-icon[data-icon="globe"] { background: url("site-icons/globe.dark.color.svg")`)
 	require.GreaterOrEqual(t, light, 0, "the light file is the icon's rule")
 	assert.Greater(t, dark, light, "the dark file follows it, for the dark palette")
 	assert.Equal(t, iconFile, readOutput(t, outputDir, "static/site-icons/compass.svg"))

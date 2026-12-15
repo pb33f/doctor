@@ -55,7 +55,7 @@ func TestBuiltinThemesLoadAndRender(t *testing.T) {
 	stack, err := render.LoadTheme("", "")
 	require.NoError(t, err)
 	assert.Equal(t, theme.DefaultName, stack.Name(), "empty selects the default theme")
-	assert.Equal(t, []string{"dark", "light", "tektronix"}, stack.Palettes())
+	assert.Equal(t, []string{"dark", "light", "tektronix"}, paletteNames(stack))
 }
 
 func TestPb33fThemeHoldsThePb33fLook(t *testing.T) {
@@ -147,4 +147,12 @@ func TestThemeErrorsNameTheProblem(t *testing.T) {
 	require.NoError(t, err)
 	_, err = stack.RenderString(siteView())
 	assert.ErrorContains(t, err, "layout.html:1", "an execution error names the file and line")
+}
+
+func paletteNames(stack *theme.Stack) []string {
+	var names []string
+	for _, palette := range stack.Palettes() {
+		names = append(names, palette.Name)
+	}
+	return names
 }

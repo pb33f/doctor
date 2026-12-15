@@ -51,7 +51,7 @@ func TestSimpleThemeOnASpecLessSiteHasNoPb33fValue(t *testing.T) {
 
 func TestDefaultThemeIsPb33f(t *testing.T) {
 	_, outputDir := buildDocsSiteFixture(t, writeDocsTreeFixture(t), nil)
-	assert.Contains(t, readOutput(t, outputDir, "index.html"), "pb33f-theme")
+	assert.Contains(t, readOutput(t, outputDir, "index.html"), `data-pp-theme="pb33f"`)
 }
 
 func TestSiteLayoutsFolderOverridesTheTheme(t *testing.T) {

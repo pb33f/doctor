@@ -371,7 +371,7 @@
 
 /* The badge holds only its count, so the empty start and end boxes go: the first would set the badge baseline. */
 
-/* global html[theme] override in printing-press.css cannot reach into shadow DOM,
+/* global html[data-pp-palette] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
 /* The operations icon. Hidden unless a theme shows it, so the default look
@@ -405,7 +405,7 @@
 
 /* The badge holds only its count, so the empty start and end boxes go: the first would set the badge baseline. */
 
-/* global html[theme] override in printing-press.css cannot reach into shadow DOM,
+/* global html[data-pp-palette] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
 /* The operations icon. Hidden unless a theme shows it, so the default look
@@ -972,7 +972,7 @@
 
 /* The badge holds only its count, so the empty start and end boxes go: the first would set the badge baseline. */
 
-/* global html[theme] override in printing-press.css cannot reach into shadow DOM,
+/* global html[data-pp-palette] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
 /* The operations icon. Hidden unless a theme shows it, so the default look
@@ -1006,7 +1006,7 @@
 
 /* The badge holds only its count, so the empty start and end boxes go: the first would set the badge baseline. */
 
-/* global html[theme] override in printing-press.css cannot reach into shadow DOM,
+/* global html[data-pp-palette] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
 /* The operations icon. Hidden unless a theme shows it, so the default look
@@ -5808,10 +5808,10 @@ li a .violation-badge {
     border: 0;
 }
 
-/* global html[theme] override in printing-press.css cannot reach into shadow DOM,
+/* global html[data-pp-palette] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
-:is(html[theme="light"]) :scope pp-http-method,:is(html[theme="tektronix"]) :scope pp-http-method {
+:is(html[data-pp-palette="light"]) :scope pp-http-method,:is(html[data-pp-palette="tektronix"]) :scope pp-http-method {
     --pp-http-get: var(--font-color);
     --pp-http-post: var(--font-color);
     --pp-http-put: var(--font-color);
@@ -6249,10 +6249,10 @@ li a .violation-badge {
     border: 0;
 }
 
-/* global html[theme] override in printing-press.css cannot reach into shadow DOM,
+/* global html[data-pp-palette] override in printing-press.css cannot reach into shadow DOM,
        so replicate the monochrome override here via :host-context */
 
-:is(html[theme="light"]) :scope pp-http-method,:is(html[theme="tektronix"]) :scope pp-http-method {
+:is(html[data-pp-palette="light"]) :scope pp-http-method,:is(html[data-pp-palette="tektronix"]) :scope pp-http-method {
     --pp-http-get: var(--font-color);
     --pp-http-post: var(--font-color);
     --pp-http-put: var(--font-color);

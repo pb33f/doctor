@@ -53,14 +53,16 @@ func TestWriteSiteStylesWithoutStyles(t *testing.T) {
 
 // Every theme links the site stylesheet after its own.
 func TestThemesLinkSiteStylesLast(t *testing.T) {
-	for _, file := range []string{
-		"theme/themes/base/layouts/partials/theme-assets.html",
-		"theme/themes/pb33f/layouts/partials/head.html",
+	// theme-assets.html ends with the site stylesheet; the pb33f head, which
+	// writes its own head, includes it after its last stylesheet.
+	for file, include := range map[string]string{
+		"theme/themes/base/layouts/partials/theme-assets.html": `partials/site-assets.html`,
+		"theme/themes/pb33f/layouts/partials/head.html":        `partials/theme-assets.html`,
 	} {
 		data, err := os.ReadFile(file)
 		require.NoError(t, err)
 		body := string(data)
-		site := strings.Index(body, `partials/site-assets.html`)
+		site := strings.Index(body, include)
 		require.GreaterOrEqual(t, site, 0, "%s links no site stylesheet", file)
 		assert.Greater(t, site, strings.LastIndex(body, `rel="stylesheet"`), "%s links the site stylesheet before a theme stylesheet", file)
 	}

@@ -116,8 +116,7 @@
   --simple-code-bg: var(--corporate-surface2);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root:where([data-pp-scheme="dark"]) {
     --corporate-field: #0f1013;
     --corporate-paper: #1c1d22;
     --corporate-card: #24252c;
@@ -156,7 +155,6 @@
     --corporate-rail-icon: #b6b2c0;
     --corporate-rail-edge: rgb(255 255 255 / 8%);
   }
-}
 
 /* ---------------------------------------------------------------- page frame */
 html { font-size: 16px; }
@@ -196,6 +194,11 @@ body.corporate {
   font-size: 13.5px;
 }
 .corporate-brand-row { display: flex; flex: none; align-items: center; height: 50px; }
+/* Beside the canvas, the wordmark sits on the page bar's centre line: the
+   canvas gap and its 1px edge are added above it, as the app's rail does. */
+@media (min-width: 801px) {
+  .corporate-brand-row { box-sizing: border-box; height: calc(50px + var(--corporate-inset) + 1px); padding-top: calc(var(--corporate-inset) + 1px); }
+}
 .corporate .corporate-brand {
   display: flex;
   align-items: center;
@@ -225,6 +228,10 @@ body.corporate {
   min-height: 0;
   padding: 4px var(--corporate-row-r) 14px var(--corporate-row-l);
   overflow-y: auto;
+  /* The scrollbar's room is kept on every page, so the rows do not move
+     when a long API tree makes the rail scroll. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 
 .corporate .corporate-row {
@@ -252,7 +259,8 @@ body.corporate {
   color: var(--corporate-rail-ink);
   font-weight: 600;
 }
-.corporate .corporate-row.is-on .corporate-icon { color: var(--corporate-rail-icon-on); }
+/* The accent marks the page you are on, nothing else in the rail. */
+.corporate .corporate-row[aria-current="page"] .corporate-icon { color: var(--corporate-rail-icon-on); }
 /* Only the page you are on carries the pill. A tab whose page below is the
    current one stays bold, with no pill, as the app's rail does. */
 .corporate .corporate-nav:has(.corporate-row[aria-current="page"]) .corporate-row.is-on[aria-current="true"] {
@@ -261,16 +269,17 @@ body.corporate {
 }
 
 .corporate-group, .corporate-group-items { display: flex; flex-direction: column; gap: 2px; }
-/* A group's heading leads its pages: larger and stronger than the rows. */
+/* A group's name is a quiet label on the rows' grid, as the app's rail draws
+   it: never louder than the rows it heads. */
 .corporate-group-label {
   display: flex;
   align-items: center;
-  height: 30px;
-  margin: 14px 0 2px;
+  height: 24px;
+  margin: 12px 0 0;
   padding: 0 10px 0 11px;
-  color: var(--corporate-rail-ink);
-  font: 600 14.5px/1.25 var(--corporate-font-nav);
-  letter-spacing: -0.012em;
+  color: var(--corporate-rail-muted);
+  font: 500 11.5px/1 var(--corporate-font-nav);
+  letter-spacing: 0.01em;
 }
 .corporate .corporate-group-label a { color: inherit; text-decoration: none; }
 .corporate .corporate-group-label a:hover { color: var(--corporate-rail-ink); }
@@ -289,7 +298,7 @@ body.corporate {
     radial-gradient(circle closest-side, var(--corporate-rail-edge) 92%, transparent) 50% 100% / var(--guide-stop) var(--guide-stop) no-repeat;
 }
 .corporate-threads li { margin: 0; padding: 0; }
-.corporate .corporate-thread { height: 30px; padding-left: 39px; font: 400 12.5px/1.4 var(--corporate-font-row); letter-spacing: 0; }
+.corporate .corporate-thread { position: relative; height: 30px; padding-left: 39px; font: 400 12.5px/1.4 var(--corporate-font-row); letter-spacing: 0; }
 
 .corporate-rail-foot {
   display: flex;
@@ -327,18 +336,20 @@ body.corporate {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+/* The trail is set as the app's page bar sets it: the UI face at 14px, with a
+   quiet "/" between steps. */
 .corporate-crumbs {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font: 500 13.5px/1 var(--corporate-font-nav);
-  letter-spacing: -0.008em;
+  font: 500 14px/1.2 var(--corporate-font-ui);
+  letter-spacing: 0;
 }
 .corporate-crumbs > * { flex: none; }
 .corporate .corporate-crumbs a { color: var(--corporate-ink3); text-decoration: none; }
 .corporate .corporate-crumbs a:hover { color: var(--corporate-ink); }
-.corporate-crumbs > span[aria-hidden] { color: var(--corporate-ink-placeholder); }
+.corporate-crumbs > span[aria-hidden] { color: var(--corporate-line-control); font: 500 12px/1 var(--corporate-font-ui); }
 .corporate-crumb-current { flex: 0 1 auto; overflow: hidden; line-height: 1.25; color: var(--corporate-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .corporate-tools { margin-left: auto; }
 .corporate .corporate-md {
@@ -367,7 +378,9 @@ body.corporate {
   padding: 40px 0 72px;
   color: var(--corporate-ink-reading);
 }
-.corporate .simple-api-main { padding: 24px 40px 64px; }
+/* API pages sit on the same content width as the docs pages, so the text
+   edge holds when a reader moves from a guide to the reference. */
+.corporate .simple-api-main { box-sizing: border-box; width: 100%; max-width: calc(var(--corporate-wide) + 80px); margin-inline: auto; padding: 24px 40px 64px; }
 .corporate .simple-footer { margin-top: auto; border-top: 1px solid var(--corporate-line-row); background: none; color: var(--corporate-ink3); font: 400 13px/1.4 var(--corporate-font-ui); }
 
 /* The hero: the page title and its lead. */
@@ -404,6 +417,41 @@ body.corporate {
   text-underline-offset: 3px;
 }
 .corporate .pp-content-page-body a:not(.pp-card, .pp-guide-card, .corporate-button):hover { text-decoration-color: currentColor; }
+/* A link to a schema, a type or a security scheme looks like a link before
+   the pointer finds it: the prose link's accent and underline. Type names are
+   set in the mono face, as code is. */
+.corporate .corporate-main :is(a.ref-link, a.ref-type-link, a.pp-ref-link, .pp-component-ref a[href]) {
+  color: var(--corporate-accent-ink);
+  font-family: var(--corporate-font-mono);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--corporate-accent-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.corporate .corporate-main :is(a.ref-link, a.ref-type-link, a.pp-ref-link, .pp-component-ref a[href]):hover { text-decoration-color: currentColor; }
+/* Response headers, errors, the server address and the contact links are
+   links too. */
+.corporate .corporate-main :is(a.header-anchor, a.error-anchor, a.pp-server-url, .pp-contact a, .pp-license a) {
+  color: var(--corporate-accent-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--corporate-accent-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.corporate .corporate-main :is(a.header-anchor, a.error-anchor, a.pp-server-url, .pp-contact a, .pp-license a):hover { text-decoration-color: currentColor; }
+/* The cross-reference lists (what uses a model, what it uses) draw their links
+   with inline styles: plain ink and no underline. Their colour comes from
+   --terminal-text, set here on the link; the underline needs !important to
+   beat the inline style. */
+.corporate .corporate-main :is(pp-paginated-list a[href], a.operation-ref-link) {
+  --terminal-text: var(--corporate-accent-ink);
+  text-decoration: underline !important;
+  text-decoration-color: var(--corporate-accent-line) !important;
+  text-decoration-thickness: 1px !important;
+  text-underline-offset: 3px;
+}
+.corporate .corporate-main :is(pp-paginated-list a[href], a.operation-ref-link):hover { text-decoration-color: currentColor !important; }
 .corporate .corporate-main :is(ul, ol) { margin: 0 0 14px; padding-left: 22px; }
 .corporate .corporate-main li { margin: 0 0 6px; padding-left: 2px; }
 .corporate .corporate-main li::marker { color: var(--corporate-ink3); }
@@ -520,14 +568,18 @@ body.corporate {
 /* The engine's terminal spacing goes: labels and titles are set as written. */
 body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --global-font-spacing: 0; --hrcolor: var(--corporate-line-row); }
 
-.corporate .pp-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0 0 18px; font: 500 12.5px/1.4 var(--corporate-font-nav); }
+.corporate .pp-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0 0 18px; font: 500 14px/1.2 var(--corporate-font-ui); }
 .corporate .pp-breadcrumb-label { color: var(--corporate-ink3); font: inherit; letter-spacing: 0; }
 .corporate a.pp-breadcrumb-label:hover { color: var(--corporate-ink); text-decoration: none; }
 .corporate .pp-breadcrumb-item:last-child .pp-breadcrumb-label { color: var(--corporate-ink); font-weight: 600; }
-.corporate .pp-breadcrumb-separator { margin: 0 6px; color: var(--corporate-ink-placeholder); font-size: 10px; }
+/* The engine's chevron gives way to the page bar's "/", so docs and API pages
+   share one trail. */
+.corporate .pp-breadcrumb-separator { margin: 0 8px; color: var(--corporate-line-control); font: 500 12px/1 var(--corporate-font-ui); }
+.corporate .pp-breadcrumb-separator wa-icon { display: none; }
+.corporate .pp-breadcrumb-separator::before { content: "/"; }
 
 .corporate .pp-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
-.corporate .pp-hero h1 { margin: 0; padding: 0; color: var(--corporate-ink); font: 600 30px/1.15 var(--corporate-font-display); letter-spacing: -0.025em; }
+.corporate .pp-hero h1 { margin: 0; padding: 0; color: var(--corporate-ink); font: 600 34px/1.12 var(--corporate-font-display); letter-spacing: -0.025em; }
 .corporate .pp-version {
   padding: 4px 9px;
   border: 1px solid var(--corporate-line-control);
@@ -635,7 +687,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate pp-render-operation-path .param { color: var(--corporate-accent-ink); }
 .corporate pp-render-operation-path :is(.slash, .bracket) { color: var(--corporate-ink3); }
 
-.corporate.simple-api pp-icon-title h1 { color: var(--corporate-ink); font: 600 28px/1.2 var(--corporate-font-display); letter-spacing: -0.02em; }
+.corporate.simple-api pp-icon-title h1 { color: var(--corporate-ink); font: 600 34px/1.12 var(--corporate-font-display); letter-spacing: -0.025em; }
 .corporate.simple-api pp-icon-title wa-icon { color: var(--corporate-accent); font-size: 26px; }
 .corporate.simple-api pp-icon-title pp-model-icon { margin-top: 3px; }
 .corporate.simple-api .name-path-block > pp-raw-viewer-btn { margin-top: 2px; }
@@ -652,13 +704,13 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate-rail .corporate-api-nav .nav-section h4 {
   display: flex;
   align-items: center;
-  height: 30px;
-  margin: 14px 0 2px;
+  height: 24px;
+  margin: 12px 0 0;
   padding: 0 10px 0 11px;
   border: 0;
-  color: var(--corporate-rail-ink);
-  font: 600 14.5px/1.25 var(--corporate-font-nav);
-  letter-spacing: -0.012em;
+  color: var(--corporate-rail-muted);
+  font: 500 11.5px/1 var(--corporate-font-nav);
+  letter-spacing: 0.01em;
   text-transform: none;
 }
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header) {
@@ -700,13 +752,11 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 }
 .corporate-rail .corporate-api-nav .tag-header { grid-template-columns: minmax(0, 1fr); }
 .corporate-rail .corporate-api-nav .group-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
-.corporate-rail .corporate-api-nav :is(.group-header.open, .group-header.active) .group-icon { color: var(--corporate-rail-icon-on); }
 /* Top-level operation groups are operations, a fixed kind, so they carry the
    operations icon as model kinds carry theirs; tags nested under them stay
    plain on the thread. */
 .corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header { grid-template-columns: 18px minmax(0, 1fr); }
 .corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header > .tag-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
-.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header:is(.open, .active) > .tag-icon { color: var(--corporate-rail-icon-on); }
 /* Kind icons are masks, as the rail's own icons are, so they paint with
    the page instead of waiting for the script, and sit in the same 18px
    column. The glyphs are pb33f's Bootstrap icons, drawn at 16px in the
@@ -783,6 +833,26 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   font: 400 12.5px/1.2 var(--corporate-font-row);
 }
 .corporate-rail .corporate-api-nav .group-body li a { grid-template-columns: minmax(0, 1fr); }
+/* The API's guides are rail rows like any other: the row font and ink, the
+   label on the rail's label edge, the glass pill when current. They are
+   pages, not folds, so they carry no chevron. */
+.corporate-rail .corporate-api-nav .nav-pages-section { margin-top: 0; }
+.corporate-rail .corporate-api-nav .nav-pages-list { gap: 1px; margin-top: 2px; }
+.corporate-rail .corporate-api-nav .nav-page-link {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 6px 8px 6px 39px;
+  border: 0;
+  border-radius: var(--corporate-row-radius);
+  background: none;
+  color: var(--corporate-rail-item-ink);
+  font: 400 12.5px/1.2 var(--corporate-font-row);
+}
+.corporate-rail .corporate-api-nav .nav-page-link:hover { border: 0; background: var(--corporate-glass-hover); color: var(--corporate-rail-ink); }
+.corporate-rail .corporate-api-nav .nav-page-link.active { border: 0; background: var(--corporate-glass); box-shadow: var(--corporate-glass-shadow); color: var(--corporate-rail-ink); font-weight: 600; }
+.corporate-rail .corporate-api-nav .nav-page-chevron { display: none; }
 /* In the tree, an operation's method label sits in the rail's left gutter,
    the empty column left of the top level's thread, whatever the depth of its
    row. The labels line up down the whole tree, and the summary takes its
@@ -805,7 +875,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
    section's edge), so a label's right edge lines up and never meets the line. */
 .corporate-rail .corporate-api-nav .nav-operations-section .tag-body li a :is(pp-http-method, pp-asyncapi-action) {
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: calc(14px - var(--row-x, 22px));
   margin: 0;
   transform: translateX(-100%);
@@ -960,7 +1030,11 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate .pp-server-icon { order: -1; color: var(--corporate-ink3); }
 .corporate .pp-server-url { color: var(--corporate-accent-ink); font: 500 13px/1.5 var(--corporate-font-mono); }
 .corporate .pp-security-name { padding: 0; color: var(--corporate-accent-ink); font: 600 14px/1.5 var(--corporate-font-ui); }
-.corporate .pp-security-details { display: flex; align-items: center; gap: 8px; color: var(--corporate-ink2); font: 400 13.5px/1.5 var(--corporate-font-ui); }
+/* The scheme's type and the scopes it needs sit on one line, as pills of one
+   height. A scope is a value a key carries, so it is set in the mono face. */
+.corporate .pp-security-details { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--corporate-ink2); font: 400 13.5px/1.5 var(--corporate-font-ui); }
+.corporate .pp-security-scopes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.corporate .pp-security-scope { display: inline-flex; align-items: center; box-sizing: border-box; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--corporate-surface2); color: var(--corporate-ink); font: 500 12px/1 var(--corporate-font-mono); letter-spacing: 0; }
 .corporate .pp-security-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: var(--corporate-surface2); }
 
 /* ---------------------------------------------------------------- operation and model pages */
@@ -989,21 +1063,34 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate .prop-name-col { display: flex; align-items: baseline; justify-content: flex-start; gap: 8px; text-align: left; }
 .corporate .prop-name-col .prop-name { margin: 0; color: var(--corporate-ink); font: 500 13.5px/1.5 var(--corporate-font-mono); }
 .corporate .prop-name.required { color: var(--corporate-ink); }
-.corporate .prop-type-col .prop-type, .corporate .prop-type { color: var(--corporate-accent-ink); font: 500 13px/1.5 var(--corporate-font-mono); }
+/* A type is a value, not a link: quiet ink. A type that links to its schema
+   is drawn as a link by the reference link rules. */
+.corporate .prop-type-col .prop-type, .corporate .prop-type { color: var(--corporate-ink2); font: 400 12.5px/1.5 var(--corporate-font-mono); }
+/* Required and optional are marked as the class diagrams mark them: a filled
+   dot for required, a ring for optional, in one column before the name. The
+   badge's text stays for screen readers. */
 .corporate .required-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 6px;
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  padding: 0;
   border: 0;
-  border-radius: 4px;
-  background: var(--corporate-crit-soft);
-  color: var(--corporate-crit);
-  font: 600 10.5px/18px var(--corporate-font-mono);
-  letter-spacing: 0.02em;
+  border-radius: 50%;
+  background: var(--corporate-accent);
+  color: transparent;
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
 }
-.corporate .required-badge-placeholder { visibility: hidden; }
-.corporate :is(.constraint-label, .constraint-name) { color: var(--corporate-ink3); font: 400 12.5px/1.5 var(--corporate-font-ui); }
+.corporate .required-badge-placeholder { visibility: visible; border: 1.5px solid var(--corporate-ink-placeholder); background: none; }
+/* A type's attributes (enum, maxLength, pattern) are one quiet mono line
+   each: the name muted, the value in ink, enum values as small chips. */
+.corporate :is(.constraint-label, .constraint-name) { color: var(--corporate-ink3); font: 400 12px/1.6 var(--corporate-font-mono); }
+.corporate .constraint-value { color: var(--corporate-ink2); font: 400 12px/1.6 var(--corporate-font-mono); }
+.corporate .enum-value { padding: 0 6px; border-radius: 4px; background: var(--corporate-surface2); color: var(--corporate-ink2); font: 400 12px/1.6 var(--corporate-font-mono); }
 .corporate :is(.media-type-ref, .media-type-name) { font-family: var(--corporate-font-mono); }
 
 /* The "On this page" tab on the right edge: a quiet pill, not a hard block. */
@@ -1071,15 +1158,15 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   margin: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  font: 500 13.5px/1.25 var(--corporate-font-nav);
-  letter-spacing: -0.008em;
+  font: 500 14px/1.25 var(--corporate-font-ui);
+  letter-spacing: 0;
   white-space: nowrap;
 }
 .corporate .corporate-crumbs-engine .pp-breadcrumb::-webkit-scrollbar { display: none; }
 .corporate .corporate-crumbs-engine .pp-breadcrumb-item { display: inline-flex; flex: none; align-items: center; }
 .corporate .corporate-crumbs-engine .pp-breadcrumb-label { color: var(--corporate-ink3); }
 .corporate .corporate-crumbs-engine .pp-breadcrumb-item:last-child .pp-breadcrumb-label { color: var(--corporate-ink); font-weight: 600; }
-.corporate .corporate-crumbs-engine .pp-breadcrumb-separator { margin: 0 6px; color: var(--corporate-ink-placeholder); font-size: 10px; }
+.corporate .corporate-crumbs-engine .pp-breadcrumb-separator { margin: 0 8px; color: var(--corporate-line-control); font: 500 12px/1 var(--corporate-font-ui); }
 .corporate-crumbs-engine + .corporate-md { margin-left: 12px; }
 @media (max-width: 800px) {
   /* Phones keep the last two steps. */
@@ -1106,9 +1193,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   --corporate-console-ink: #86e3ad;
   --corporate-console-prompt: #7d8794;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --corporate-code-bg: #121316; }
-}
+:root:where([data-pp-scheme="dark"]) { --corporate-code-bg: #121316; }
 .corporate :is(pp-code-viewer pre, pre.chroma, .corporate-main pre) {
   --font-color: var(--corporate-code-ink);
   --font-color-sub1: var(--corporate-code-muted);
@@ -1127,7 +1212,9 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   color: var(--corporate-code-ink);
   font: 400 12.5px/1.6 var(--corporate-font-mono);
 }
-.corporate pre.chroma code, .corporate .corporate-main pre code { background: none; color: inherit; }
+/* Code inside a block takes the block's face and size: one console, not a
+   second mono size from the inline-code rule or the browser's monospace. */
+.corporate pre.chroma code, .corporate .corporate-main pre code { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 /* The highlighter's sheet gives .cl the number colour, and .cl is on every
    line of code, so all plain code took it (the terminal look). Here plain
    code is the code ink; only a real number, key or string has a colour. */
@@ -1241,8 +1328,13 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate .corporate-main :is(th, td) { border: 0; border-bottom: 1px solid var(--corporate-line-row); padding: 9px 12px; }
 .corporate .corporate-main tr:last-child > td { border-bottom: 0; }
 .corporate .corporate-main th { background: var(--corporate-surface2); color: var(--corporate-ink2); font-weight: 600; }
+/* Rows are divided by hairlines only: the engine's zebra stripe goes. */
+.corporate .corporate-main tr { background: none; }
 
-/* The "On this page" panel: a floating card in the product's type. */
+/* The "On this page" panel: a floating card in the product's type. API pages
+   use the whole content column, so the panel starts folded to its edge tab
+   instead of opening over the text; a reader who opens it keeps it open. */
+.corporate pp-page-nav { --pp-page-nav-start: hidden; }
 .corporate pp-page-nav .nav-container {
   border: 1px solid var(--corporate-line-card);
   border-radius: var(--corporate-card-radius);
@@ -1474,9 +1566,7 @@ body.corporate {
   --wa-tooltip-border-radius: 5px;
   --wa-tooltip-font-size: 12.5px;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --corporate-tooltip-bg: #34353e; --corporate-tooltip-ink: var(--corporate-ink); }
-}
+:root:where([data-pp-scheme="dark"]) { --corporate-tooltip-bg: #34353e; --corporate-tooltip-ink: var(--corporate-ink); }
 /* :root body raises these over the padding some components give their tooltips. */
 :root body.corporate wa-tooltip::part(body) {
   padding: 4px 8px;
@@ -1615,9 +1705,8 @@ body.corporate {
 /* Cards lift off the canvas with a soft shadow: barely there in light,
    a deeper fall in dark, as on the app's workflow canvas. */
 :root { --corporate-graph-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
-@media (prefers-color-scheme: dark) { :root { --corporate-graph-shadow: 0 2px 6px rgb(0 0 0 / 30%); } }
-:root[data-theme="dark"] { --corporate-graph-shadow: 0 2px 6px rgb(0 0 0 / 30%); }
-:root[data-theme="light"] { --corporate-graph-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
+:root[data-pp-scheme="dark"] { --corporate-graph-shadow: 0 2px 6px rgb(0 0 0 / 30%); }
+:root[data-pp-scheme="light"] { --corporate-graph-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
 
 /* Class cards are the app's workflow cards (diagram.css): a 5px frame,
    the kind on a quiet top line, then the name and the rows, all on one
@@ -1711,8 +1800,7 @@ body.corporate {
   --corporate-tab-on-ink: #17150f;
   --corporate-tab-on-shadow: 0 6px 12px -5px rgba(27, 24, 19, 0.1), 0 1px 2px rgba(27, 24, 19, 0.04), inset 0 6px 5px -6px rgba(27, 24, 19, 0.035), inset 1px 0 0 rgba(255, 255, 255, 0.6), inset -1px 0 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+:root[data-pp-scheme="dark"] {
     --corporate-tab-rule: var(--corporate-surface2);
     --corporate-tab-border: var(--corporate-line);
     --corporate-tab-bg: var(--corporate-card);
@@ -1726,21 +1814,6 @@ body.corporate {
     --corporate-tab-on-ink: var(--corporate-ink);
     --corporate-tab-on-shadow: 0 4px 9px -5px rgb(0 0 0 / 40%), inset 0 -2px 0 var(--corporate-accent), inset 0 1px 0 rgb(255 255 255 / 6%);
   }
-}
-:root[data-theme="dark"] {
-  --corporate-tab-rule: var(--corporate-surface2);
-  --corporate-tab-border: var(--corporate-line);
-  --corporate-tab-bg: var(--corporate-card);
-  --corporate-tab-ink: var(--corporate-ink2);
-  --corporate-tab-hover-border: var(--corporate-line);
-  --corporate-tab-hover-bg: var(--corporate-surface2);
-  --corporate-tab-hover-ink: var(--corporate-ink);
-  --corporate-tab-shadow: 0 2px 3px -2px rgb(0 0 0 / 14%), inset 0 2px 3px -2px rgb(0 0 0 / 10%), inset 0 -1px 0 rgb(255 255 255 / 3.6%);
-  --corporate-tab-on-border: color-mix(in srgb, var(--corporate-accent) 45%, var(--corporate-line));
-  --corporate-tab-on-bg: linear-gradient(180deg, color-mix(in srgb, var(--corporate-accent) 14%, var(--corporate-card)), color-mix(in srgb, var(--corporate-accent) 7%, var(--corporate-card)));
-  --corporate-tab-on-ink: var(--corporate-ink);
-  --corporate-tab-on-shadow: 0 4px 9px -5px rgb(0 0 0 / 40%), inset 0 -2px 0 var(--corporate-accent), inset 0 1px 0 rgb(255 255 255 / 6%);
-}
 .corporate wa-tab-group:is(:not([placement]), [placement="top"]) {
   --track-width: 0px;
   --track-color: transparent;
@@ -1814,8 +1887,7 @@ body.corporate {
   body.corporate.simple-api pp-schema-properties .property:last-child { border-bottom: 0; }
   body.corporate.simple-api pp-schema-properties .property > :is(.prop-name-col, .prop-type-col) { display: contents; }
   body.corporate.simple-api pp-schema-properties .property .prop-name { justify-self: auto; text-align: left; overflow-wrap: anywhere; white-space: normal; }
-  body.corporate.simple-api pp-schema-properties .property .required-badge { order: 1; }
-  body.corporate.simple-api pp-schema-properties .property .required-badge-placeholder { display: none; }
+  body.corporate.simple-api pp-schema-properties .property .required-badge { order: 0; }
   body.corporate.simple-api pp-schema-properties .property .prop-type { white-space: normal; overflow-wrap: anywhere; }
   body.corporate.simple-api pp-schema-properties .property > .prop-desc-col {
     display: block;
@@ -1838,11 +1910,11 @@ body.corporate {
     gap: 2px 12px;
     margin-top: 4px;
   }
-  body.corporate.simple-api pp-schema-properties .property .constraint-value { color: var(--corporate-ink2); font: 400 12.5px/1.5 var(--corporate-font-ui); overflow-wrap: anywhere; }
+  body.corporate.simple-api pp-schema-properties .property .constraint-value { overflow-wrap: anywhere; }
 }
 
 /* ---------------------------------------------------------------- scrollers */
-/* Every scroller takes Playing Field's one resting state: an 8px gutter that
+/* Each scroller reserves an 8px gutter that
    is always held, so nothing moves, and a round thumb that stays clear until
    the pointer is over the region or focus is inside it. Chrome drops these
    bar rules from any element that sets scrollbar-width or scrollbar-color,
@@ -1886,11 +1958,8 @@ body.corporate .corporate-crumbs-engine .pp-breadcrumb { scrollbar-width: none !
   --pp-popover-padding: 12px 14px;
   --pp-popover-animation: pp-popover-in 0.16s cubic-bezier(0.19, 0.78, 0.29, 1) both;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --corporate-popover-shadow: 0 6px 12px rgb(0 0 0 / 7%), 0 28px 60px -26px rgb(0 0 0 / 45%); }
-}
-:root[data-theme="dark"] { --corporate-popover-shadow: 0 6px 12px rgb(0 0 0 / 7%), 0 28px 60px -26px rgb(0 0 0 / 45%); }
-:root[data-theme="light"] { --corporate-popover-shadow: 0 6px 12px rgba(27, 24, 19, 0.07), 0 28px 60px -26px rgba(27, 24, 19, 0.45); }
+:root[data-pp-scheme="dark"] { --corporate-popover-shadow: 0 6px 12px rgb(0 0 0 / 7%), 0 28px 60px -26px rgb(0 0 0 / 45%); }
+:root[data-pp-scheme="light"] { --corporate-popover-shadow: 0 6px 12px rgba(27, 24, 19, 0.07), 0 28px 60px -26px rgba(27, 24, 19, 0.45); }
 .corporate pp-ref-popover :is(.popover-body, .popover-example) { border-top: 1px solid var(--corporate-line-row); }
 
 /* ---------------------------------------------------------------- explorer cards */

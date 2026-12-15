@@ -41,7 +41,7 @@
   --wa-panel-border-radius: 0.25rem;
 }
 
-:root[theme="light"] {
+:root[data-pp-palette="light"] {
   --wa-color-surface-default: transparent;
   --wa-color-surface-border: currentColor;
 }
@@ -60,7 +60,7 @@
   --wa-form-control-border-radius: 0.25rem;
 }
 
-:root[theme="light"] {
+:root[data-pp-palette="light"] {
   --wa-color-overlay-modal: hsl(240 3.8% 46.1% / 33%);
   --wa-shadow-l: 0 4px 16px hsl(240 3.8% 46.1% / 12%);
   --wa-shadow-m: 0 2px 8px hsl(240 3.8% 46.1% / 12%);
@@ -75,7 +75,7 @@ wa-icon {
   --secondary-color: inherit;
 }
 
-:root[theme="light"] {
+:root[data-pp-palette="light"] {
   --pp-glow: 0;
   --pp-http-background: #f0f0f0;
   --pp-http-get: #15803d;
@@ -104,7 +104,7 @@ pp-attention-box .pp-attention-box__frame.error {
   animation: pp-error-glow 1.2s infinite alternate;
 }
 
-:root[theme="light"] pp-attention-box .pp-attention-box__frame {
+:root[data-pp-palette="light"] pp-attention-box .pp-attention-box__frame {
   animation: none;
 }
 
@@ -162,7 +162,7 @@ pp-attention-box wa-callout.error {
   --pp-diagram-series-5: var(--tertiary-color);
 }
 
-:root[theme="light"] {
+:root[data-pp-palette="light"] {
   --pp-diagram-node-fill-2: #f8fafc;
   --pp-diagram-node-fill-3: #e2e8f0;
   --pp-diagram-node-border-3: var(--tertiary-color);

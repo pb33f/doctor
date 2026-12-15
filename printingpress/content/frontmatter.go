@@ -4,8 +4,7 @@
 
 // Package content reads Printing Press content: a page's front matter and the
 // shortcodes in its body. It is a leaf package, with no dependency on the rest
-// of the engine, so any program that reads the same content (Playing Field's
-// docs API, for one) uses the same parser.
+// of the engine, so other programs can read the same content with one parser.
 package content
 
 import (

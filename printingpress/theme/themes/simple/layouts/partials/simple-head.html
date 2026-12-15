@@ -12,5 +12,4 @@
 {{/* These pages load no engine script, so the copy script adds the button to each code block. */}}<meta name="pp-copy-code" content="on">
 {{template "partials/theme-assets.html" .}}
 {{template "partials/head-extra.html" .}}
-{{/* simple follows the system palette; the engine's components read it from the theme attribute. As an inline script after the stylesheets, it also holds the first paint until they apply, so the page never draws unstyled first. */}}<script>try{var d=matchMedia('(prefers-color-scheme: dark)').matches,r=document.documentElement;r.setAttribute('theme',d?'dark':'light');if(d){r.classList.add('wa-dark')}}catch(_){}</script>
 </head>

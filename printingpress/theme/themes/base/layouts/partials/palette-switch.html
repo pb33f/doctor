@@ -1,0 +1,6 @@
+{{/* palette-switch.html is the palette buttons, drawn from the theme's
+     palettes: one that swaps light and dark, when the theme has both, and
+     one for each further palette, which turns it on and back off.
+     pp-palette.js makes them work and labels them. */}}
+{{with .Theme.SchemeSwitch}}<button type="button" class="theme-icon-button theme-mode-toggle" data-pp-palette-toggle data-pp-tooltip data-pp-label-dark="Switch to {{.Light.Title}}" data-pp-label-light="Switch to {{.Dark.Title}}" data-pp-icon-dark="sun" data-pp-icon-light="moon" aria-label="Switch palette"><wa-icon name="sun" aria-hidden="true"></wa-icon></button>{{end}}
+{{range .Theme.ExtraPalettes}}<button type="button" class="theme-icon-button theme-palette-toggle theme-{{.Name}}-toggle" data-pp-palette-toggle="{{.Name}}" data-pp-tooltip data-pp-label-on="Disable {{.Title}}" data-pp-label-off="Enable {{.Title}}" aria-label="{{.Title}}"><wa-icon name="{{with .Icon}}{{.}}{{else}}palette{{end}}" aria-hidden="true"></wa-icon></button>{{end}}
