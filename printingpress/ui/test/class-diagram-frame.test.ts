@@ -41,7 +41,7 @@ describe('pp-class-diagram server frame', () => {
   });
 });
 
-type ChoosingDiagram = Diagram & { classData: unknown };
+type ChoosingDiagram = Diagram & { classData: unknown; wide: boolean };
 
 // The theme chooses the renderer with --pp-class-diagram. Cards need the
 // diagram as data; a page without it keeps Mermaid.
@@ -61,6 +61,55 @@ describe('pp-class-diagram renderer choice', () => {
 
   beforeEach(() => {
     document.body.innerHTML = '';
+    localStorage.clear();
+  });
+
+  it.each([null, 'cards'])('opens only the requested source and keeps the %s renderer mounted', async token => {
+    localStorage.setItem('pp-mermaid-source-collapsed', 'false');
+    const el = await draw(token, true);
+    el.wide = true;
+    await el.updateComplete;
+    const view = el.querySelector('pp-mermaid-renderer, pp-class-graph');
+    const pane = el.querySelector('wa-split-panel');
+    expect(view).not.toBeNull();
+    expect(pane).toHaveProperty('position', 100);
+    expect(el.querySelector('pp-code-viewer')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('button[aria-label="Show Mermaid source"]')!.click();
+    await el.updateComplete;
+    expect(pane).toHaveProperty('position', 60);
+    expect(el.querySelector('pp-code-viewer')).toHaveProperty('code', el.diagram);
+    expect(el.querySelector('pp-mermaid-renderer, pp-class-graph')).toBe(view);
+
+    el.querySelector<HTMLElement>('.collapse-btn')!.click();
+    await el.updateComplete;
+    expect(pane).toHaveProperty('position', 100);
+    expect(el.querySelector('pp-code-viewer')).toBeNull();
+    expect(el.querySelector('pp-mermaid-renderer, pp-class-graph')).toBe(view);
+    expect(localStorage.getItem('pp-mermaid-source-collapsed')).toBe('false');
+
+    el.querySelector<HTMLButtonElement>('.collapse-tab')!.click();
+    await el.updateComplete;
+    el.diagram = 'classDiagram\n  class Invoice';
+    await el.updateComplete;
+    expect(el.querySelector('pp-code-viewer')).toBeNull();
+  });
+
+  it('starts with source closed on a fresh visit and when another diagram is open', async () => {
+    const first = await draw(null, true);
+    first.wide = true;
+    await first.updateComplete;
+    expect(first.querySelector('pp-code-viewer')).toBeNull();
+    first.querySelector<HTMLButtonElement>('.collapse-tab')!.click();
+    await first.updateComplete;
+
+    const second = document.body.appendChild(document.createElement('pp-class-diagram')) as ChoosingDiagram;
+    second.wide = true;
+    second.diagram = 'classDiagram\n  class Invoice';
+    await second.updateComplete;
+    expect(first.querySelector('pp-code-viewer')).not.toBeNull();
+    expect(second.querySelector('pp-code-viewer')).toBeNull();
+    expect(localStorage.getItem('pp-mermaid-source-collapsed')).toBeNull();
   });
 
   it('draws Mermaid by default', async () => {
@@ -75,8 +124,25 @@ describe('pp-class-diagram renderer choice', () => {
     expect(graph).not.toBeNull();
     expect(graph!.data).toBe(data);
     expect(el.querySelector('pp-mermaid-renderer')).toBeNull();
-    // The Mermaid source stays: it is the export format.
-    expect(el.querySelector('pp-code-viewer')).not.toBeNull();
+  });
+
+  it('mounts the narrow source only while its disclosure is open', async () => {
+    const el = await draw('cards', true);
+    const details = el.querySelector('wa-details')!;
+    expect(details.hasAttribute('open')).toBe(false);
+    expect(el.querySelector('pp-code-viewer')).toBeNull();
+    details.dispatchEvent(new Event('wa-show'));
+    await el.updateComplete;
+    expect(el.querySelector('pp-code-viewer')).toHaveProperty('code', el.diagram);
+    details.dispatchEvent(new Event('wa-hide'));
+    await el.updateComplete;
+    expect(el.querySelector('pp-code-viewer')).toBeNull();
+    details.dispatchEvent(new Event('wa-show'));
+    await el.updateComplete;
+    el.diagram = 'classDiagram\n  class Invoice';
+    await el.updateComplete;
+    expect(details.hasAttribute('open')).toBe(false);
+    expect(el.querySelector('pp-code-viewer')).toBeNull();
   });
 
   it('zooms the cards in once they say they have drawn', async () => {

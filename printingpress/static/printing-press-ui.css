@@ -1580,6 +1580,10 @@ h2 {
 /* Narrow code section (collapsible) */
 
 .code-section {
+    /* The disclosure measures before the source mounts. Animate neither an
+       empty opening frame nor the blank space left when the code unmounts. */
+    --show-duration: 0ms;
+    --hide-duration: 0ms;
     border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
@@ -1591,6 +1595,8 @@ h2 {
 
 .code-section::part(content) {
     padding: 0;
+    max-height: min(60dvh, 600px);
+    overflow: auto;
 }
 
 /* Wide (split) layout */
@@ -1661,17 +1667,6 @@ h2 {
 }
 
 /* Collapsed state — full-width diagram with thin tab */
-
-.diagram-full {
-    position: relative;
-    border: 1px var(--pp-rule-dashed) var(--secondary-color);
-    height: 600px;
-    overflow: hidden;
-}
-
-.diagram-full :is(pp-mermaid-renderer, pp-class-graph) {
-    height: 100%;
-}
 
 .collapse-tab {
     border: 0;
@@ -4407,6 +4402,10 @@ h2 {
 /* Narrow code section (collapsible) */
 
 .code-section {
+    /* The disclosure measures before the source mounts. Animate neither an
+       empty opening frame nor the blank space left when the code unmounts. */
+    --show-duration: 0ms;
+    --hide-duration: 0ms;
     border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
@@ -4418,6 +4417,8 @@ h2 {
 
 .code-section::part(content) {
     padding: 0;
+    max-height: min(60dvh, 600px);
+    overflow: auto;
 }
 
 /* Wide (split) layout */
@@ -4488,17 +4489,6 @@ h2 {
 }
 
 /* Collapsed state — full-width diagram with thin tab */
-
-.diagram-full {
-    position: relative;
-    border: 1px var(--pp-rule-dashed) var(--secondary-color);
-    height: 600px;
-    overflow: hidden;
-}
-
-.diagram-full :is(pp-mermaid-renderer, pp-class-graph) {
-    height: 100%;
-}
 
 .collapse-tab {
     border: 0;

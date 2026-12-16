@@ -2,9 +2,8 @@ import {html, nothing} from 'lit';
 import {customElement, property, query, state} from 'lit/decorators.js';
 import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import '@awesome.me/webawesome/dist/components/icon/icon.js';
-import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import {diagramSplit, mermaidCode} from './diagram-split.js';
 import type {MermaidRenderer} from '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
-import '../shared/code-viewer.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 import {elementID, iconButton} from '../../utils/icon-button.js';
 import {openExpandedDialog} from '../../utils/expanded-dialog.js';
@@ -283,40 +282,13 @@ export class PpMermaid extends LightElement {
         `;
     }
 
-    renderCode() {
-        return html`<pp-code-viewer .code=${this.diagram} language="mermaid" embedded></pp-code-viewer>`;
-    }
-
     renderWide() {
+        const view = html`<pp-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pp-mermaid-renderer>`;
         return html`
             <div class="diagram-wrapper">
                 <h2>DIAGRAM</h2>
                 ${this.renderToolbar()}
-                <wa-split-panel class="diagram-split" .position=${this.sourceOpen ? 60 : 100} ?disabled=${!this.sourceOpen}>
-                    <div slot="start" class="diagram-view">
-                        <pp-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pp-mermaid-renderer>
-                        ${this.sourceOpen ? nothing : html`
-                            <button type="button" class="collapse-tab" aria-label="Show Mermaid source" aria-expanded="false" @click=${this.toggleSource}>
-                                <wa-icon name="chevron-left"></wa-icon>
-                            </button>
-                        `}
-                    </div>
-                    ${this.sourceOpen ? html`
-                        <wa-icon slot="divider" name="grip-vertical"></wa-icon>
-                        <div slot="end" class="code-view">
-                            <div class="code-header">
-                                MERMAID SOURCE
-                                ${iconButton({id: `${this.ids}-copy-source`, icon: 'copy', label: 'Copy Mermaid source to clipboard',
-                                    tip: 'Copy Mermaid source to clipboard', className: 'copy-source-btn', onClick: () => this.copySource()})}
-                                ${iconButton({id: `${this.ids}-collapse`, icon: 'chevron-right', label: 'Collapse source',
-                                    className: 'collapse-btn', onClick: (event) => this.toggleSource(event)})}
-                            </div>
-                            <div class="code-content">
-                                ${this.renderCode()}
-                            </div>
-                        </div>
-                    ` : nothing}
-                </wa-split-panel>
+                ${diagramSplit(view, this.sourceOpen ? this.diagram : null, this.ids, this.toggleSource)}
             </div>
         `;
     }
@@ -329,7 +301,7 @@ export class PpMermaid extends LightElement {
                     <pp-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pp-mermaid-renderer>
                 </div>
                 ${this.renderToolbar()}
-                ${this.sourceOpen ? this.renderCode() : nothing}
+                ${this.sourceOpen ? mermaidCode(this.diagram) : nothing}
             </div>
         `;
     }
@@ -342,7 +314,7 @@ export class PpMermaid extends LightElement {
                     <h2>DIAGRAM</h2>
                     ${this.renderToolbar()}
                     ${this.renderFailed ? html`<p role="status">Could not render this diagram.</p>` : nothing}
-                    ${this.sourceOpen ? this.renderCode() : nothing}
+                    ${this.sourceOpen ? mermaidCode(this.diagram) : nothing}
                 </div>
             `;
         }
