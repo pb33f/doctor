@@ -794,15 +794,10 @@ func (pp *PrintingPress) captureSchemaHighlight(schema *highbase.Schema) string 
 }
 
 func (pp *PrintingPress) collectResponses(responses *v3.Responses, piOrigin *bundler.ComponentOrigin, piBundledLine int) []*ResponseInfo {
-	if responses.Codes == nil {
-		return nil
-	}
 	var result []*ResponseInfo
-	for pair := responses.Codes.First(); pair != nil; pair = pair.Next() {
-		code := pair.Key()
-		resp := pair.Value()
+	collect := func(code string, resp *v3.Response) {
 		if resp == nil || resp.Value == nil {
-			continue
+			return
 		}
 		ri := &ResponseInfo{
 			StatusCode:  code,
@@ -822,7 +817,7 @@ func (pp *PrintingPress) collectResponses(responses *v3.Responses, piOrigin *bun
 			if link := pp.resolveComponentLink(resp.Value.GetReference()); link != nil {
 				ri.Ref = link
 				result = append(result, ri)
-				continue
+				return
 			}
 		}
 		if resp.Content != nil {
@@ -906,6 +901,13 @@ func (pp *PrintingPress) collectResponses(responses *v3.Responses, piOrigin *bun
 		}
 		result = append(result, ri)
 	}
+	if responses.Codes != nil {
+		for pair := responses.Codes.First(); pair != nil; pair = pair.Next() {
+			collect(pair.Key(), pair.Value())
+		}
+	}
+	// OpenAPI stores the fallback outside the ordered status map.
+	collect("default", responses.Default)
 	return result
 }
 

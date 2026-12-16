@@ -1071,6 +1071,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 /* Required and optional are marked as the class diagrams mark them: a filled
    dot for required, a ring for optional, in one column before the name. The
    badge's text stays for screen readers. */
+.corporate pp-try-schema { --pp-field-legend: flex; }
 .corporate .required-badge {
   display: inline-block;
   flex: none;

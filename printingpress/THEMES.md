@@ -68,6 +68,12 @@ File previews, webhooks and AsyncAPI pages have no live action.
 
 Before the first request, the editor labels the documented success example
 as an example when one is available for the selected JSON response type.
+The model name opens the definition in a new tab. Readers can inspect fields
+without losing their input or sending a request. Inline schemas have a preview
+on the operation page. A live response uses the documented status and media
+type, including error responses. The editor shows a schema only when both
+match.
+
 The editor builds an ordinary browser request when the reader presses Send.
 It uses the first effective server's path on the docs origin. It ignores the
 server's origin, omits credentials by default and rejects redirects. Send
@@ -275,6 +281,7 @@ on `:root[data-pp-scheme]` or `:root[data-pp-palette]` for its other palettes.
 | `--pp-class-*` | Class diagram cards, labels and legends. | may set |
 | `--pp-graph-*` | The dependency explorer. | may set |
 | `--pp-popover-*` | Reference popovers. | may set |
+| `--pp-field-legend` | Set to `flex` to explain required and optional field markers in Try It previews. Defaults to `none`. | may set |
 | `--pp-split-position` | The navigation column width. The layout sets it. | do not set |
 | `--pp-page-nav-start` | Set to `hidden` to start the "on this page" panel folded to its edge tab, for a theme whose pages have no free column. A reader's own choice wins. | may set |
 | `--pp-header-height` | The header height, for sticky offsets. | may set |

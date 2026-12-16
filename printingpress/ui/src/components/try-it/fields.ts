@@ -57,14 +57,14 @@ export function inputField(p: Parameter, choices?: Choice[]) {
       </span>
       ${control()}
     </label>
-    ${p.description ? html`<details class="help">
+    ${p.description || p.ref ? html`<details class="help">
       <summary aria-label=${'Help for ' + p.name} title=${'Help for ' + p.name}>
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
           <circle cx="10" cy="10" r="7.6"/><path d="M10 9.5v4" stroke-linecap="round"/>
           <circle cx="10" cy="6.5" r="1" fill="currentColor" stroke="none"/>
         </svg>
       </summary>
-      <div>${p.description.split(/(`[^`\n]+`)/).map((part, index) =>
+      <div>${p.ref ? html`<pp-try-schema .parameter=${p.ref}></pp-try-schema>` : nothing}${p.description?.split(/(`[^`\n]+`)/).map((part, index) =>
         index % 2 ? html`<code>${part.slice(1, -1)}</code>` : part)}${hint && !items && !multiple && type !== 'date'
           ? html`<span class="example-value">Example <code>${hint}</code></span>` : nothing}</div>
     </details>` : nothing}

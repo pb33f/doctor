@@ -2,6 +2,8 @@
 // https://pb33f.io
 // SPDX-License-Identifier: Apache-2.0
 
+import type {ComponentLinkData, MediaTypeData} from '../../utils/schema.js';
+
 /** Request inputs compiled from a single OpenAPI operation. */
 export interface Operation {
   id: string;
@@ -15,6 +17,7 @@ export interface Operation {
   accept?: string;
   /** Documentation only. Never sent as part of the request. */
   example?: {status: string; json: string};
+  responses?: {status: string; content?: TryMedia[]}[];
 }
 
 /** A named input with the serialization rules of its resolved parameter. */
@@ -27,11 +30,14 @@ export interface Parameter {
   example?: string;
   style?: string;
   explode?: boolean;
+  ref?: ComponentLinkData;
 }
 
+/** Enough of each representation to preview the documented schema on demand. */
+export type TryMedia = Pick<MediaTypeData, 'mediaType' | 'schemaRef' | 'itemsRef'> & {schemaJson?: string};
+
 /** One request representation, including only inline examples. */
-export interface BodyChoice {
-  mediaType: string;
+export interface BodyChoice extends TryMedia {
   examples?: Record<string, string>;
   mock?: string;
   formSchema?: string;

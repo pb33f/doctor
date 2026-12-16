@@ -5,7 +5,7 @@
 import {transferableAbortController} from 'node:util';
 import {describe, expect, it, vi} from 'vitest';
 import {buildRequest, indentJSON, requestURL, type Operation} from '../src/components/try-it/request.js';
-import {byteSize, readReply} from '../src/components/try-it/response.js';
+import {byteSize, readReply, responseMedia} from '../src/components/try-it/response.js';
 
 const array = '{"type":"array","items":{"type":"string"}}';
 const list: Operation = {
@@ -21,6 +21,24 @@ const list: Operation = {
 function build(op: Operation, data: FormData) {
   return buildRequest(op, op.bodies?.[0], data, {}, transferableAbortController().signal);
 }
+
+describe('Try It response schemas', () => {
+  it('uses the most specific status and media range, including explicit empty responses', () => {
+    const op = {...list, responses: [
+      {status: 'default', content: [{mediaType: '*/*'}]},
+      {status: '4XX', content: [{mediaType: 'application/problem+json'}]},
+      {status: '404', content: [{mediaType: 'text/*'}, {mediaType: 'text/plain'}]},
+      {status: '204'},
+    ]};
+    expect(responseMedia(op, '404', 'TEXT/PLAIN; charset=utf-8')?.mediaType).toBe('text/plain');
+    expect(responseMedia(op, '404', 'text/html')?.mediaType).toBe('text/*');
+    expect(responseMedia(op, '404', 'application/problem+json')).toBeUndefined();
+    expect(responseMedia(op, '422', 'application/problem+json')?.mediaType).toBe('application/problem+json');
+    expect(responseMedia(op, '204', 'application/json')).toBeUndefined();
+    expect(responseMedia(op, '500', 'application/json')?.mediaType).toBe('*/*');
+    expect(responseMedia(op, '500', '')).toBeUndefined();
+  });
+});
 
 describe('Try It requests', () => {
   it('uses a same-origin destination, omits credentials and keeps like-named fields separate', () => {
