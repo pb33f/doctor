@@ -199,47 +199,46 @@ export class PpRefPopover extends LightElement {
     }
 
     render() {
+        // The trigger sits inside types such as Array<Parcel>. Template whitespace would change their line breaks.
+        return html`<span class="trigger" @click=${() => { this.active = false; }}>${this.slotted()}</span>${this.renderPopup()}`;
+    }
+
+    private renderPopup() {
+        if (!this.active || !this.entry) return nothing;
         const example = this.resolveExample();
         const schemaJson = this.getSchemaJson();
-        return html`
-            <span class="trigger" @click=${() => { this.active = false; }}>
-                ${this.slotted()}
-            </span>
-            ${this.active && this.entry ? html`
-                <wa-popup
-                    .anchor=${this.trigger}
-                    placement="bottom-start"
-                    active
-                    flip shift
-                    distance="8">
-                    <!-- The popover opens at the width the theme sets and keeps it:
-                         long text wraps and wide code scrolls inside, so it never
-                         resizes while it fills in. -->
-                    <div class="pp-ref-popover-content"
-                        @mouseenter=${this.onPopupEnter}
-                        @mouseleave=${this.onPopupLeave}
-                        @focusin=${this.onPopupFocusIn}
-                        @focusout=${this.onPopupFocusOut}
-                        @wheel=${this.onPopupInteraction}
-                        @scroll=${this.onPopupInteraction}>
-                        <div class="popover-header">
-                            <pp-icon-title icon=${this.entry.componentType} heading=${this.entry.name} level=${3} size="medium"></pp-icon-title>
-                        </div>
-                        <div class="popover-body">
-                            <pp-schema-properties compact condensed constrained popover-context schema-json=${schemaJson}></pp-schema-properties>
-                        </div>
-                        ${example ? html`
-                            <div class="popover-example">
-                                <div class="example-label">Example</div>
-                                <pp-code-viewer
-                                    .code=${this.formatJson(example)}
-                                    language="json">
-                                </pp-code-viewer>
-                            </div>
-                        ` : nothing}
+        return html`<wa-popup
+            .anchor=${this.trigger}
+            placement="bottom-start"
+            active
+            flip shift
+            distance="8">
+            <!-- The popover opens at the width the theme sets and keeps it:
+                 long text wraps and wide code scrolls inside, so it never
+                 resizes while it fills in. -->
+            <div class="pp-ref-popover-content"
+                @mouseenter=${this.onPopupEnter}
+                @mouseleave=${this.onPopupLeave}
+                @focusin=${this.onPopupFocusIn}
+                @focusout=${this.onPopupFocusOut}
+                @wheel=${this.onPopupInteraction}
+                @scroll=${this.onPopupInteraction}>
+                <div class="popover-header">
+                    <pp-icon-title icon=${this.entry.componentType} heading=${this.entry.name} level=${3} size="medium"></pp-icon-title>
+                </div>
+                <div class="popover-body">
+                    <pp-schema-properties compact condensed constrained popover-context schema-json=${schemaJson}></pp-schema-properties>
+                </div>
+                ${example ? html`
+                    <div class="popover-example">
+                        <div class="example-label">Example</div>
+                        <pp-code-viewer
+                            .code=${this.formatJson(example)}
+                            language="json">
+                        </pp-code-viewer>
                     </div>
-                </wa-popup>
-            ` : nothing}
-        `;
+                ` : nothing}
+            </div>
+        </wa-popup>`;
     }
 }

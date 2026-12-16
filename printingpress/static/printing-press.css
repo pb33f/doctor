@@ -1910,12 +1910,19 @@ pp-curl-command {
     padding-bottom: 50px;
 }
 .pp-operation-path {
+    container-type: inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--global-padding);
+    gap: var(--global-padding-half) var(--global-padding);
     margin: var(--global-padding) 0 var(--global-padding-double) 0;
     font-size: 1.4rem;
+}
+
+/* The component sheet sets inline-block and break-all outside the page layer.
+   Override only those two defaults in the operation header. */
+.pp-operation-path > pp-http-method {
+    display: flex !important;
 }
 
 .pp-operation-path code {
@@ -1925,10 +1932,27 @@ pp-curl-command {
     overflow-wrap: anywhere;
 }
 
-.pp-operation-path pp-render-operation-path {
+.pp-operation-path > pp-render-operation-path {
+    flex: 1 1 0;
     min-width: 0;
-    max-width: 100%;
+    font-size: clamp(1rem, 2cqi, 1.125rem);
+    line-height: 1.5;
+    word-break: normal !important;
     overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+/* Allow a break before each segment without adding characters to the copied path. */
+.pp-operation-path > pp-render-operation-path .slash::before {
+    content: "\200B";
+}
+
+/* On a narrow page keep the method and action together above the path. */
+@container (width < 32rem) {
+    .pp-operation-path:has(> pp-try-it) > pp-render-operation-path {
+        order: 1;
+        flex-basis: 100%;
+    }
 }
 
 .pp-operation-path.pp-operation-path-asyncapi {

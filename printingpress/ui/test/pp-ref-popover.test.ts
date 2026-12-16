@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import '../src/components/shared/ref-popover.js';
+import {PpRefPopover} from '../src/components/shared/ref-popover.js';
 import {
   resetRegistry,
   seedCachedSchemaModels,
@@ -18,6 +18,18 @@ describe('pp-ref-popover', () => {
     document.body.replaceChildren();
     vi.useRealTimers();
     resetRegistry();
+  });
+
+  it('preserves the exact inline type when the reference becomes interactive', async () => {
+    const type = document.createElement('span');
+    const ref = new PpRefPopover();
+    const link = document.createElement('a');
+    link.textContent = 'Parcel';
+    ref.append(link);
+    type.append('Array<', ref, '>');
+    document.body.append(type);
+    await ref.updateComplete;
+    expect(type.textContent).toBe('Array<Parcel>');
   });
 
   it('shows a popover when hovering a slotted schema reference link', async () => {
