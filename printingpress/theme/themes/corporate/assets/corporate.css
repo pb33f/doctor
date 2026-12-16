@@ -730,17 +730,13 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 }
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header):hover { background: var(--corporate-glass-hover); color: var(--corporate-rail-ink); }
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header).active { border: 0; background: none; color: var(--corporate-rail-ink); font-weight: 600; }
-/* The API tree takes the rail's row language. Tags are the spec's own and
-   have no fixed icon, so they show no mark at all, not even a chevron; model
-   kinds (schemas, responses, parameters...) are fixed types and show their
-   icon in the rail's 18px icon column. An open row turns bold, and its body
-   hangs from a thread under the row's icon column, as nested pages and chats
-   do in the app's rail. Nested rows take the thread text. */
+/* Top-level labels follow the icon column. Each child steps right from
+   its parent's label, with the guide line under the first letter. */
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header) wa-icon.chevron { display: none; }
 /* An open section shows a down chevron at the right of its header; a closed
    one shows none. The chevron is drawn in CSS, so it paints with the page. */
 .corporate-rail .corporate-api-nav .tag-header.open { grid-template-columns: minmax(0, 1fr) auto; }
-.corporate-rail .corporate-api-nav :is(.nav-operations-section > pp-nav-tag > .tag-header.open, .group-header.open) { grid-template-columns: 18px minmax(0, 1fr) auto; }
+.corporate-rail .corporate-api-nav :is(.nav-section > pp-nav-tag > .tag-header.open, .group-header.open) { grid-template-columns: 18px minmax(0, 1fr) auto; }
 .corporate-rail .corporate-api-nav :is(.tag-header, .group-header).open::after {
   content: "";
   width: 6px;
@@ -753,11 +749,9 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 }
 .corporate-rail .corporate-api-nav .tag-header { grid-template-columns: minmax(0, 1fr); }
 .corporate-rail .corporate-api-nav .group-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
-/* Top-level operation groups are operations, a fixed kind, so they carry the
-   operations icon as model kinds carry theirs; tags nested under them stay
-   plain on the thread. */
-.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header { grid-template-columns: 18px minmax(0, 1fr); }
-.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-header > .tag-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
+/* Operations and webhooks share the same icon column. Nested tags have no icon. */
+.corporate-rail .corporate-api-nav .nav-section > pp-nav-tag > .tag-header { grid-template-columns: 18px minmax(0, 1fr); }
+.corporate-rail .corporate-api-nav .nav-section > pp-nav-tag > .tag-header > .tag-icon { display: flex; flex: none; width: 18px; height: 18px; color: var(--corporate-rail-icon); }
 /* Kind icons are masks, as the rail's own icons are, so they paint with
    the page instead of waiting for the script, and sit in the same 18px
    column. The glyphs are pb33f's Bootstrap icons, drawn at 16px in the
@@ -786,10 +780,15 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate-rail .corporate-api-nav :is(.tag-body, .group-body) .tag-header:is(.open, .active) { font-weight: 600; }
 .corporate-rail .corporate-api-nav :is(.tag-name, .group-header > span:last-child) { display: block; min-width: 0; overflow: hidden; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .corporate-rail .corporate-api-nav :is(.tag-body, .group-body) {
+  /* The first label starts after 11px of padding, an 18px icon and a 10px gap.
+     Each child has the same gap on either side of its row edge. */
   --guide-stop: 5px;
+  --thread-x: 39px;
+  --tree-gap: 5px;
+  --row-inset: calc(var(--thread-x) + var(--tree-gap));
   position: relative;
   margin: 1px 0 4px;
-  padding: 0 0 0 28px;
+  padding: 0 0 0 var(--row-inset);
   border: 0;
 }
 .corporate-rail .corporate-api-nav :is(.tag-body, .group-body)::before {
@@ -797,7 +796,7 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   position: absolute;
   top: 0;
   bottom: calc(14px - var(--guide-stop));
-  left: calc(var(--thread-x, 20px) - var(--guide-stop) / 2);
+  left: calc(var(--thread-x) - var(--guide-stop) / 2);
   width: var(--guide-stop);
   background:
     linear-gradient(var(--corporate-rail-edge), var(--corporate-rail-edge)) 50% 0 / 1px calc(100% - var(--guide-stop)) no-repeat,
@@ -812,15 +811,8 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   padding: 0;
   border: 0;
 }
-/* The API tree is deep (a group, its tags, their child tags, then the
-   operations or models), so it keeps its threads, which show the depth, but
-   indents little. A level under an icon row hangs from the thread under the
-   icon. A level below that hangs from a thread under the first letter of
-   its parent's name. Each level's rows start a few pixels right of its thread, and a
-   nested row's name starts close to its row's edge. */
-.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) { --thread-x: 20px; padding-left: 22px; }
-.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) :is(.tag-body, .group-body) { --thread-x: 6px; padding-left: 10px; }
-.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) :is(.tag-header, li a) { padding-left: 6px; }
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) :is(.tag-body, .group-body) { --thread-x: var(--tree-gap); }
+.corporate-rail .corporate-api-nav :is(.tag-body, .group-body) :is(.tag-header, li a) { padding-left: var(--tree-gap); }
 .corporate-rail .corporate-api-nav :is(.tag-body, .group-body, .nav-filter-list) li a {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
@@ -854,32 +846,22 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
 .corporate-rail .corporate-api-nav .nav-page-link:hover { border: 0; background: var(--corporate-glass-hover); color: var(--corporate-rail-ink); }
 .corporate-rail .corporate-api-nav .nav-page-link.active { border: 0; background: var(--corporate-glass); box-shadow: var(--corporate-glass-shadow); color: var(--corporate-rail-ink); font-weight: 600; }
 .corporate-rail .corporate-api-nav .nav-page-chevron { display: none; }
-/* In the tree, an operation's method label sits in the rail's left gutter,
-   the empty column left of the top level's thread, whatever the depth of its
-   row. The labels line up down the whole tree, and the summary takes its
-   whole row, up to four lines. --row-x is how far a level's rows start from
-   the section's edge, so a label can step back out to the gutter. The labels
-   are cut to four letters at most (DEL, PAT) to fit the gutter. The filter's
-   results put the label in the row's top-right corner, and the summary's
-   first line makes room for it. */
-.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body { --row-x: 22px; }
-.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body pp-nav-tag > .tag-body { --row-x: 32px; }
-.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body pp-nav-tag > .tag-body pp-nav-tag > .tag-body { --row-x: 42px; }
-.corporate-rail .corporate-api-nav .nav-operations-section > pp-nav-tag > .tag-body pp-nav-tag > .tag-body pp-nav-tag > .tag-body pp-nav-tag > .tag-body { --row-x: 52px; }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body li a:has(:is(pp-http-method, pp-asyncapi-action)) {
+/* Align methods under the top-level icon. Capture the parent's offset on
+   the tag, then add this level's padding on its body. */
+.corporate-rail .corporate-api-nav pp-nav-tag { --parent-x: var(--row-x, 0px); }
+.corporate-rail .corporate-api-nav pp-nav-tag > .tag-body { --row-x: calc(var(--parent-x) + var(--row-inset)); }
+.corporate-rail .corporate-api-nav .nav-section .tag-body li a:has(:is(pp-http-method, pp-asyncapi-action)) {
   display: block;
   position: relative;
-  padding: 6px 4px 6px 4px;
+  padding-right: 4px;
 }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked { font-size: 9px; }
-/* The labels end 6px short of the top level's thread (20px from the
-   section's edge), so a label's right edge lines up and never meets the line. */
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body li a :is(pp-http-method, pp-asyncapi-action) {
+.corporate-rail .corporate-api-nav .nav-section .tag-body :is(.pp-http-method__naked, pp-asyncapi-action) { font-size: 9px; }
+.corporate-rail .corporate-api-nav .nav-section .tag-body li a :is(pp-http-method, pp-asyncapi-action) {
   position: absolute;
   top: 6px;
-  left: calc(14px - var(--row-x, 22px));
+  left: calc(20px - var(--row-x));
   margin: 0;
-  transform: translateX(-100%);
+  transform: translateX(-50%);
 }
 .corporate-rail .corporate-api-nav .nav-filter-list li a:has(:is(pp-http-method, pp-asyncapi-action)) {
   display: block;
@@ -892,16 +874,16 @@ body.corporate { --label-spacing: 0; --title-spacing: 0; --header-spacing: 0; --
   right: 8px;
   margin: 0;
 }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked:is(.delete, .patch, .options, .query, .trace) { font-size: 0; }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked:is(.delete, .patch, .options, .query, .trace)::before {
+.corporate-rail .corporate-api-nav .nav-section .tag-body .pp-http-method__naked:is(.delete, .patch, .options, .query, .trace) { font-size: 0; }
+.corporate-rail .corporate-api-nav .nav-section .tag-body .pp-http-method__naked:is(.delete, .patch, .options, .query, .trace)::before {
   font: 600 9px/1 var(--corporate-font-mono);
   letter-spacing: 0.02em;
 }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.delete::before { content: "DEL"; }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.patch::before { content: "PAT"; }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.options::before { content: "OPT"; }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.query::before { content: "QRY"; }
-.corporate-rail .corporate-api-nav .nav-operations-section .tag-body .pp-http-method__naked.trace::before { content: "TRC"; }
+.corporate-rail .corporate-api-nav .nav-section .tag-body .pp-http-method__naked.delete::before { content: "DEL"; }
+.corporate-rail .corporate-api-nav .nav-section .tag-body .pp-http-method__naked.patch::before { content: "PAT"; }
+.corporate-rail .corporate-api-nav .nav-section .tag-body .pp-http-method__naked.options::before { content: "OPT"; }
+.corporate-rail .corporate-api-nav .nav-section .tag-body .pp-http-method__naked.query::before { content: "QRY"; }
+.corporate-rail .corporate-api-nav .nav-section .tag-body .pp-http-method__naked.trace::before { content: "TRC"; }
 .corporate-rail .corporate-api-nav .nav-filter-list li a:has(:is(pp-http-method, pp-asyncapi-action)) .op-title::before {
   content: "";
   float: right;
