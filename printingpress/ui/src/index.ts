@@ -89,6 +89,8 @@ export { PpNavTag } from './components/nav/nav-tag.js';
 export { PpNavModelGroup } from './components/nav/nav-model-group.js';
 export { PpNavModelTag } from './components/nav/nav-model-tag.js';
 export { PpNavOperation } from './components/nav/nav-operation.js';
+export { PpTryIt } from './components/try-it/try-it.js';
+export type { TryItOptions } from './components/try-it/request.js';
 export { PpCurlCommand } from './components/operations/curl-command.js';
 export { PpOperationParameters } from './components/operations/operation-parameters.js';
 export { PpOperationResponses } from './components/operations/operation-responses.js';

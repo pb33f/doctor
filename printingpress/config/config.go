@@ -80,6 +80,8 @@ func (c *File) SiteBrand() *ppmodel.SiteBrand {
 
 // SiteConfig is the site: block. Each docs-site step adds its own fields.
 type SiteConfig struct {
+	// TryIt enables live requests from hosted OpenAPI pages. It defaults to false.
+	TryIt bool `mapstructure:"tryIt" yaml:"tryIt"`
 	// Mode is api, catalog or docs. Empty lets the build decide from the
 	// input. The --mode flag overrides it.
 	Mode string `mapstructure:"mode" yaml:"mode"`

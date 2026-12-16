@@ -26,6 +26,9 @@
     "pp-cross-refs": [
       "components/shared/cross-refs.css"
     ],
+    "pp-try-it": [
+      "components/try-it/try-it.css"
+    ],
     "pp-curl-command": [
       "styles/dropdown.css",
       "components/operations/curl-command.css"

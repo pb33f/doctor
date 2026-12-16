@@ -427,16 +427,18 @@ func (pp *PrintingPress) collectOperation(method, path string, op *v3.Operation,
 		page.ResponsesJSON = render.MustJSON(page.Responses)
 	}
 
-	// Servers
-	if op.Servers != nil {
-		for _, srv := range op.Servers {
-			if srv.Value != nil {
-				page.Servers = append(page.Servers, &ServerInfo{
-					URL:         srv.Value.URL,
-					Description: srv.Value.Description,
-					Variables:   collectDoctorServerVariables(srv.Variables),
-				})
-			}
+	// Path servers override the document defaults unless the operation supplies its own.
+	servers := op.Servers
+	if len(servers) == 0 {
+		servers = pi.Servers
+	}
+	for _, srv := range servers {
+		if srv != nil && srv.Value != nil {
+			page.Servers = append(page.Servers, &ServerInfo{
+				URL:         srv.Value.URL,
+				Description: srv.Value.Description,
+				Variables:   collectDoctorServerVariables(srv.Variables),
+			})
 		}
 	}
 
@@ -512,6 +514,8 @@ func (pp *PrintingPress) collectParameters(params []*v3.Parameter, piOrigin *bun
 			continue
 		}
 		pi := &ParameterInfo{
+			Style:       p.Value.Style,
+			Explode:     p.Value.Explode,
 			Name:        p.Value.Name,
 			In:          p.Value.In,
 			Description: p.Value.Description,

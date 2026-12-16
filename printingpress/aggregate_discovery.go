@@ -1831,6 +1831,7 @@ func aggregateEntryConfigHash(config *AggregatePrintingPressConfig) string {
 		BaseURL                            string                         `json:"baseURL,omitempty"`
 		AssetMode                          string                         `json:"assetMode,omitempty"`
 		IncludeSpec                        bool                           `json:"includeSpec,omitempty"`
+		TryIt                              bool                           `json:"tryIt,omitempty"`
 		EntryConfigFingerprint             string                         `json:"entryConfigFingerprint,omitempty"`
 		NoiseSegments                      []string                       `json:"noiseSegments,omitempty"`
 		ServiceOverrides                   []AggregatePathOverride        `json:"serviceOverrides,omitempty"`
@@ -1855,6 +1856,7 @@ func aggregateEntryConfigHash(config *AggregatePrintingPressConfig) string {
 		BaseURL:                 config.BaseURL,
 		AssetMode:               config.AssetMode,
 		IncludeSpec:             config.IncludeSpec,
+		TryIt:                   config.TryIt,
 		EntryConfigFingerprint:  config.EntryConfigFingerprint,
 		NoiseSegments:           append([]string(nil), config.NoiseSegments...),
 		ServiceOverrides:        append([]AggregatePathOverride(nil), config.ServiceOverrides...),

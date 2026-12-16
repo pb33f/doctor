@@ -59,6 +59,8 @@ type Site struct {
 	// AppURL is the address of the product the docs describe, for
 	// shortcodes that link into it.
 	AppURL string `json:"-"`
+	// TryIt enables the live editor only on generated operation pages.
+	TryIt bool `json:"-"`
 }
 
 // IncludedSpecAsset is a source specification file emitted with HTML docs.
@@ -432,6 +434,8 @@ type OperationPage struct {
 // OperationContent is the markup the server writes for the content sections
 // of an operation page. An empty field means the section draws nothing.
 type OperationContent struct {
+	// TryItJSON contains request inputs for the opt-in editor.
+	TryItJSON             string
 	RequestBody           string
 	RequestBodyExtensions string
 	Responses             string
@@ -519,6 +523,9 @@ type AsyncAPIMessageExample struct {
 
 // ParameterInfo holds operation parameter data.
 type ParameterInfo struct {
+	// Style and Explode retain the resolved OpenAPI serialization settings.
+	Style            string            `json:"-"`
+	Explode          *bool             `json:"-"`
 	Name             string            `json:"name"`
 	In               string            `json:"in"`
 	Description      string            `json:"description"`

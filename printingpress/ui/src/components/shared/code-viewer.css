@@ -292,6 +292,7 @@ pre.language-mermaid .token.text,
 
 /* Soft wraps leave the source used by Copy and Expand untouched. Keep
    continued strings inset and let long unbroken values fit a narrow pane. */
+pp-try-it :scope pre.language-json,
 pp-example-selector :scope pre.language-json,
 pp-example-drawer :scope:not([line-numbers]) pre.language-json {
     white-space: pre-wrap;

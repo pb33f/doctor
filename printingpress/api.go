@@ -114,6 +114,8 @@ type PrintingPressConfig struct {
 	// into it with AppLink (a Try it card's "open" action, for example).
 	// Empty leaves those actions without a link.
 	AppURL string
+	// TryIt adds an interactive request editor to hosted OpenAPI operations. The default is off.
+	TryIt bool
 
 	// mockSeed fixes the mock generators' random source. Package tests set it
 	// so golden output is byte-stable between builds; zero keeps random mocks.
@@ -439,6 +441,7 @@ func (pp *PrintingPress) prepareEngineConfig(job *activityJob) (*pressEngineConf
 		Theme:                              pp.config.Theme,
 		SiteLayouts:                        pp.config.SiteLayouts,
 		AppURL:                             pp.config.AppURL,
+		TryIt:                              pp.config.TryIt,
 		SyntheticTagFallback: &SyntheticTagFallbackConfig{
 			Enabled:         true,
 			MaxDistinctTags: 2,
