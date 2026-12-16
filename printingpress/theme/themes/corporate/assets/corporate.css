@@ -421,7 +421,7 @@ body.corporate {
 /* A link to a schema, a type or a security scheme looks like a link before
    the pointer finds it: the prose link's accent and underline. Type names are
    set in the mono face, as code is. */
-.corporate .corporate-main :is(a.ref-link, a.ref-type-link, a.pp-ref-link, .pp-component-ref a[href]) {
+.corporate .corporate-main :is(a.ref-link, a.ref-type-link, a.pp-ref-link, a.header-anchor, .pp-component-ref a[href]) {
   color: var(--corporate-accent-ink);
   font-family: var(--corporate-font-mono);
   font-size: 13px;
@@ -430,17 +430,17 @@ body.corporate {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.corporate .corporate-main :is(a.ref-link, a.ref-type-link, a.pp-ref-link, .pp-component-ref a[href]):hover { text-decoration-color: currentColor; }
-/* Response headers, errors, the server address and the contact links are
+.corporate .corporate-main :is(a.ref-link, a.ref-type-link, a.pp-ref-link, a.header-anchor, .pp-component-ref a[href]):hover { text-decoration-color: currentColor; }
+/* Errors, the server address and the contact links are
    links too. */
-.corporate .corporate-main :is(a.header-anchor, a.error-anchor, a.pp-server-url, .pp-contact a, .pp-license a) {
+.corporate .corporate-main :is(a.error-anchor, a.pp-server-url, .pp-contact a, .pp-license a) {
   color: var(--corporate-accent-ink);
   text-decoration: underline;
   text-decoration-color: var(--corporate-accent-line);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.corporate .corporate-main :is(a.header-anchor, a.error-anchor, a.pp-server-url, .pp-contact a, .pp-license a):hover { text-decoration-color: currentColor; }
+.corporate .corporate-main :is(a.error-anchor, a.pp-server-url, .pp-contact a, .pp-license a):hover { text-decoration-color: currentColor; }
 /* The cross-reference lists (what uses a model, what it uses) draw their links
    with inline styles: plain ink and no underline. Their colour comes from
    --terminal-text, set here on the link; the underline needs !important to
