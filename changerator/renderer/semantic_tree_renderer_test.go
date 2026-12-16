@@ -206,3 +206,26 @@ func TestSemanticEnumChangesRetainTypesAndLocations(t *testing.T) {
 	require.True(t, before.breaking)
 	require.False(t, after.breaking)
 }
+
+func TestSemanticTreeRendererIncludesRootChanges(t *testing.T) {
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	version := &wcModel.Change{
+		Path: "$", Property: "openapi", ChangeType: wcModel.Modified, Breaking: true,
+		Original: "3.0.3", New: "3.1.0",
+		Context: &wcModel.ChangeContext{NewLine: new(2), NewColumn: new(14)},
+	}
+	rows := []*wcModel.Change{version}
+	root.AppendChange(&mockChanged{changes: rows})
+	output := NewSemanticTreeRenderer(root, rows, &TreeConfig{ShowLineNumbers: true}).Render()
+	require.Contains(t, output, "openapi: 3.0.3 -> 3.1.0 (2:14)")
+	require.NotContains(t, output, "Document")
+
+	info := &v3.Node{Id: "$.info", ParentId: root.Id, Label: "Info", Type: "info"}
+	title := &wcModel.Change{Path: info.Id, Property: "title", ChangeType: wcModel.Modified, Original: "Booking", New: "Rail"}
+	info.AppendChange(&mockChanged{changes: []*wcModel.Change{title}})
+	root.Children = []*v3.Node{info}
+	output = NewSemanticTreeRenderer(root, append(rows, title), &TreeConfig{}).Render()
+	require.Equal(t, 1, strings.Count(output, "openapi:"))
+	require.Contains(t, output, "title: Booking -> Rail")
+	require.NotContains(t, output, "(2:14)")
+}

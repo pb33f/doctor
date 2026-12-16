@@ -88,10 +88,8 @@ func (sr *SemanticTreeRenderer) Render() string {
 		sr.renderNode(&sb, sr.root, "", true)
 		return sb.String()
 	}
-	children := sr.visibleChildren(sr.root)
-	for i, child := range children {
-		sr.renderNode(&sb, child, "", i == len(children)-1)
-	}
+	// Hide the document wrapper, but keep its own changes alongside its children.
+	sr.renderItems(&sb, "", sr.visibleLeaves(sr.root), sr.visibleChildren(sr.root))
 	return sb.String()
 }
 
@@ -909,6 +907,10 @@ func (sr *SemanticTreeRenderer) renderNode(sb *strings.Builder, node *v3.Node, p
 		childPrefix = prefix + sr.colors.TreeBranch(TreeVertical)
 	}
 
+	sr.renderItems(sb, childPrefix, leaves, children)
+}
+
+func (sr *SemanticTreeRenderer) renderItems(sb *strings.Builder, childPrefix string, leaves []*SemanticLeaf, children []*v3.Node) {
 	for i, leaf := range leaves {
 		isLastItem := i == len(leaves)-1 && len(children) == 0
 		sr.renderLeaf(sb, leaf, childPrefix, isLastItem)
