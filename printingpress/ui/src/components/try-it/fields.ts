@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {html, nothing} from 'lit';
-import {exampleText, fieldKey, type Choice, type Parameter, type InputSchema} from './request.js';
+import {exampleText, fieldKey, parseInput, type Choice, type Parameter, type InputSchema} from './request.js';
 
 /** Render native inputs so keyboard navigation and constraint validation also work on phones. */
 export function inputField(p: Parameter, choices?: Choice[]) {
-  const schema: InputSchema = JSON.parse(p.schema || '{}');
+  const schema: InputSchema = parseInput(p.schema || '{}');
   const key = fieldKey(p);
   const multiple = schema.type === 'array';
   const example = p.example ? exampleText(p.example) : schema.example;
@@ -16,7 +16,7 @@ export function inputField(p: Parameter, choices?: Choice[]) {
   const items = choices ?? (schema.enum ?? (schema.type === 'boolean' ? [true, false] : undefined))
     ?.map(value => ({value: String(value), label: String(value)}));
   const initial = choices?.length === 1 && p.required ? choices[0].value : p.required ? defaultValue : '';
-  const type = schema.type === 'number' || schema.type === 'integer' ? 'number'
+  const type = schema.format === 'int64' ? 'text' : schema.type === 'number' || schema.type === 'integer' ? 'number'
     : schema.format === 'date' ? 'date' : schema.format === 'email' ? 'email' : 'text';
 
   const control = () => {
@@ -34,6 +34,7 @@ export function inputField(p: Parameter, choices?: Choice[]) {
     if (multiple) return html`<textarea name=${key} rows="2" spellcheck="false" ?required=${p.required}
       placeholder=${hint || 'One value per line'}></textarea>`;
     return html`<input type=${type} name=${key} ?required=${p.required} value=${initial} spellcheck="false"
+      pattern=${schema.format === 'int64' ? '-?[0-9]+' : nothing}
       placeholder=${hint || schema.format || (p.required ? 'Enter a value' : 'Optional')}
       min=${schema.minimum ?? nothing} max=${schema.maximum ?? nothing} minlength=${schema.minLength ?? nothing}
       maxlength=${schema.maxLength ?? nothing} step=${schema.type === 'number' ? 'any' : nothing}>`;

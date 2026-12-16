@@ -112,6 +112,29 @@ describe('Try It editor', () => {
     expect(el.querySelector('[role=alert]')?.textContent).toContain('JSON syntax');
   });
 
+  it('preserves adjacent int64 choices and defaults in the preview and the outgoing request', async () => {
+    const execute = vi.fn(async (_request: Request) => new Response(null, {status: 204}));
+    const el = await open({execute}, {
+      id: 'lookUp', method: 'GET', path: '/depots/{id}',
+      parameters: [
+        {in: 'path', name: 'id', required: true,
+          schema: '{"type":"integer","format":"int64","enum":[912345678912345678,912345678912345679]}'},
+        {in: 'query', name: 'since', required: true,
+          schema: '{"type":"integer","format":"int64","default":912345678912345678}'},
+      ],
+    });
+    const select = el.querySelector('select')!;
+    expect(Array.from(select.options, option => option.value)).toEqual(['', '912345678912345678', '912345678912345679']);
+    select.value = '912345678912345679';
+    select.dispatchEvent(new Event('input', {bubbles: true}));
+    await el.updateComplete;
+    const url = location.origin + '/depots/912345678912345679?since=912345678912345678';
+    expect(el.querySelector('.target code')?.textContent).toBe(url);
+    el.querySelector<HTMLButtonElement>('.send')!.click();
+    await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce());
+    expect(execute.mock.calls[0][0].url).toBe(url);
+  });
+
   it('aborts the request and drops its result when closed', async () => {
     let finish!: (response: Response) => void;
     const fetch = vi.fn((_req: Request) => new Promise<Response>(resolve => { finish = resolve; }));

@@ -62,6 +62,8 @@ describe('Try It requests', () => {
     ]};
     data.set('query:filter', '{"ready":true,"limit":5}');
     expect(new URL(build(op, data).url).searchParams.get(key)).toBe('true');
+    data.set('query:filter', '{"ready":912345678912345678}');
+    expect(new URL(build(op, data).url).searchParams.get(key)).toBe('912345678912345678');
     data.set('query:filter', '{"ready":{"x":true}}');
     expect(() => build(op, data)).toThrow('flat JSON');
   });
