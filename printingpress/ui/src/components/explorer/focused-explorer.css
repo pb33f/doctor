@@ -54,4 +54,3 @@ h2 {
 .hide-toggle.hidden::part(base) {
     color: var(--error-color);
 }
-

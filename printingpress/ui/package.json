@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@awesome.me/webawesome": "^3.14.0",
-    "@pb33f/printing-press-components": "file:../../../../../printing-press-components",
+    "@pb33f/printing-press-components": "git+https://github.com/pb33f/printing-press-components.git#68b4ded116b17232bad24c7dac9613ec4f956c65",
     "@pb33f/saddlebag": "^0.2.3",
     "@types/prismjs": "^1.26.6",
     "lit": "^3.2.0",
