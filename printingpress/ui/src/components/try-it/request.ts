@@ -74,10 +74,10 @@ export interface InputSchema {
   description?: string;
   default?: unknown;
   example?: unknown;
-  minimum?: number;
-  maximum?: number;
-  maxLength?: number;
-  minLength?: number;
+  minimum?: string;
+  maximum?: string;
+  maxLength?: string;
+  minLength?: string;
   properties?: Record<string, InputSchema>;
   required?: string[];
 }
@@ -87,10 +87,17 @@ export function fieldKey(p: Parameter): string {
   return `${p.in}:${p.name}`;
 }
 
+/** Native controls work in strings. Keep numeric lexemes, including int64
+ * identifiers, intact before parsing schemas, examples and object parameters. */
+export function parseInput<T = unknown>(source: string): T {
+  const tokens = /"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  return JSON.parse(source.replace(tokens, value => value.startsWith('"') ? value : `"${value}"`));
+}
+
 /** Preserve text examples while unwrapping JSON-encoded strings. */
 export function exampleText(value: string): string {
   try {
-    const parsed: unknown = JSON.parse(value);
+    const parsed: unknown = parseInput(value);
     if (typeof parsed === 'string') return parsed;
     if (Array.isArray(parsed)) return parsed.join('\n');
   } catch { /* Plain text is already ready to edit. */ }
@@ -100,7 +107,7 @@ export function exampleText(value: string): string {
 /** Translate the flat properties of an encoded form into the same editor inputs. */
 export function formFields(body?: BodyChoice): Parameter[] {
   if (!body?.formSchema) return [];
-  const schema: InputSchema = JSON.parse(body.formSchema);
+  const schema: InputSchema = parseInput(body.formSchema);
   return Object.entries(schema.properties ?? {}).map(([name, prop]) => ({
     name, in: 'form', required: schema.required?.includes(name), description: prop.description,
     schema: JSON.stringify(prop),
@@ -149,7 +156,7 @@ function valuesFor(p: Parameter, data: FormData): string[] {
   if (schema.type === 'object' || p.style === 'deepObject') {
     if (p.in !== 'query') throw Error(`Object parameters in ${p.in} are not supported.`);
     let obj: unknown;
-    try { obj = JSON.parse(raw); } catch { /* Report the input name below. */ }
+    try { JSON.parse(raw); obj = parseInput(raw); } catch { /* Report the input name below. */ }
     if (!obj || typeof obj !== 'object' || Array.isArray(obj) ||
         Object.values(obj).some(v => v === null || typeof v === 'object')) {
       throw Error(`Enter a flat JSON object for ${p.name}.`);
