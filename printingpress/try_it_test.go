@@ -29,6 +29,7 @@ paths:
         schema: {type: string}
     post:
       operationId: shipParcel
+      summary: Ship a parcel
       parameters:
         - name: tags
           in: query
@@ -42,7 +43,8 @@ paths:
             schema: {type: object}
             example: {memo: '"><img src=x>'}
       responses:
-        "200": {description: ok, content: {application/json: {schema: {type: object}}}}
+        "200": {description: ok, content: {application/json: {schema: {type: object}, example: {tracking: "Z12"}}}}
+        "201": {description: created, content: {application/json: {schema: {type: object}, example: {tracking: "X03"}}}}
 webhooks:
   delivery:
     post:
@@ -67,6 +69,8 @@ webhooks:
 		}
 		require.NotContains(t, readPage(site.Webhooks[0].Slug), "<pp-try-it")
 		page := readPage(site.Operations[0].Slug)
+		// Paths must wrap within the space left by the method and optional action.
+		require.Contains(t, page, `<pp-render-operation-path path="/parcels/{code}" data-pp-owner="page" data-pp-ssr>`)
 		_, after, found := strings.Cut(page, `<pp-try-it data-operation="`)
 		require.Equal(t, enabled, found)
 		if !enabled {
@@ -79,6 +83,10 @@ webhooks:
 		require.NoError(t, json.Unmarshal([]byte(html.UnescapeString(raw)), &op))
 		require.Equal(t, "/v1", op.BasePath)
 		require.Equal(t, "shipParcel", op.ID)
+		require.Equal(t, "Ship a parcel", op.Summary)
+		require.NotNil(t, op.Example)
+		require.Equal(t, "200", op.Example.Status)
+		require.JSONEq(t, `{"tracking":"Z12"}`, op.Example.JSON)
 		require.Equal(t, "POST", op.Method)
 		require.Equal(t, "/parcels/{code}", op.Path)
 		require.Equal(t, "application/json", op.Accept)
@@ -134,6 +142,7 @@ paths:
 	for _, page := range site.Operations {
 		var op tryOperation
 		require.NoError(t, json.Unmarshal([]byte(tryItJSON(page, site.Root)), &op))
+		require.Nil(t, op.Example)
 		if page.Method == "POST" {
 			require.Equal(t, "/east/v2", op.BasePath)
 		} else {

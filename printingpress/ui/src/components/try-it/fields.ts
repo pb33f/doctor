@@ -2,8 +2,13 @@
 // https://pb33f.io
 // SPDX-License-Identifier: Apache-2.0
 
-import {html, nothing} from 'lit';
+import {html, nothing, type TemplateResult} from 'lit';
 import {exampleText, fieldKey, parseInput, type Choice, type Parameter, type InputSchema} from './request.js';
+
+/** Keep the platform picker and reserve space for one aligned chevron. */
+export function picker(select: TemplateResult) {
+  return html`<span class="picker">${select}<wa-icon name="chevron-down" aria-hidden="true"></wa-icon></span>`;
+}
 
 /** Render native inputs so keyboard navigation and constraint validation also work on phones. */
 export function inputField(p: Parameter, choices?: Choice[]) {
@@ -12,7 +17,8 @@ export function inputField(p: Parameter, choices?: Choice[]) {
   const multiple = schema.type === 'array';
   const example = p.example ? exampleText(p.example) : schema.example;
   const defaultValue = schema.default == null ? '' : String(schema.default);
-  const hint = Array.isArray(example) ? example.join('\n') : String(example ?? defaultValue);
+  const hint = Array.isArray(example) ? example.join('\n') : String(example ?? '');
+  const unset = defaultValue ? `Default (${defaultValue})` : 'Not set';
   const items = choices ?? (schema.enum ?? (schema.type === 'boolean' ? [true, false] : undefined))
     ?.map(value => ({value: String(value), label: String(value)}));
   const initial = choices?.length === 1 && p.required ? choices[0].value : p.required ? defaultValue : '';
@@ -20,10 +26,10 @@ export function inputField(p: Parameter, choices?: Choice[]) {
     : schema.format === 'date' ? 'date' : schema.format === 'email' ? 'email' : 'text';
 
   const control = () => {
-    if (items) return html`<select name=${key} ?required=${p.required}>
-      <option value="">${p.required ? 'Choose…' : 'Omit'}</option>
+    if (items) return picker(html`<select name=${key} ?required=${p.required}>
+      <option value="">${p.required ? 'Choose…' : unset}</option>
       ${items.map(item => html`<option value=${item.value} ?selected=${initial === item.value}>${item.label}</option>`)}
-    </select>`;
+    </select>`);
     if (schema.format === 'binary' || schema.items?.format === 'binary') {
       return html`<input type="file" name=${key} ?required=${p.required} ?multiple=${multiple}>`;
     }
@@ -33,19 +39,34 @@ export function inputField(p: Parameter, choices?: Choice[]) {
     }
     if (multiple) return html`<textarea name=${key} rows="2" spellcheck="false" ?required=${p.required}
       placeholder=${hint || 'One value per line'}></textarea>`;
+    const placeholder = defaultValue && !p.required ? unset : hint && !p.description ? `e.g. ${hint}` :
+      schema.format || (p.required ? 'Enter a value' : 'Optional');
     return html`<input type=${type} name=${key} ?required=${p.required} value=${initial} spellcheck="false"
       pattern=${schema.format === 'int64' ? '-?[0-9]+' : nothing}
-      placeholder=${hint || schema.format || (p.required ? 'Enter a value' : 'Optional')}
+      placeholder=${placeholder}
       min=${schema.minimum ?? nothing} max=${schema.maximum ?? nothing} minlength=${schema.minLength ?? nothing}
       maxlength=${schema.maxLength ?? nothing} step=${schema.type === 'number' ? 'any' : nothing}>`;
   };
-  const longHint = (p.description?.length ?? 0) > 100;
-  return html`<label class="field">
-    <span class="field-label"><strong>${p.name}</strong>${p.required ? html`<span class="required">Required</span>` : nothing}
-      <span class="type">${multiple && schema.items?.format !== 'binary' ? 'One per line' :
-        (choices ? '' : schema.format ?? schema.type)}</span></span>
-    ${control()}
-    ${p.description && !longHint ? html`<span class="hint">${p.description}</span>` : nothing}
-  </label>
-  ${longHint ? html`<details class="hint help"><summary>About ${p.name}</summary>${p.description}</details>` : nothing}`;
+  const format = multiple && schema.items?.format !== 'binary' ? 'One per line' : schema.format ?? schema.type;
+  return html`<div class="field">
+    <label>
+      <span class="field-label">
+        <strong>${p.name}</strong>
+        ${p.required ? html`<span class="required">Required</span>` : nothing}
+        ${!choices && format ? html`<span class="type">${format}</span>` : nothing}
+      </span>
+      ${control()}
+    </label>
+    ${p.description ? html`<details class="help">
+      <summary aria-label=${'Help for ' + p.name} title=${'Help for ' + p.name}>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="10" cy="10" r="7.6"/><path d="M10 9.5v4" stroke-linecap="round"/>
+          <circle cx="10" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+        </svg>
+      </summary>
+      <div>${p.description.split(/(`[^`\n]+`)/).map((part, index) =>
+        index % 2 ? html`<code>${part.slice(1, -1)}</code>` : part)}${hint && !items && !multiple && type !== 'date'
+          ? html`<span class="example-value">Example <code>${hint}</code></span>` : nothing}</div>
+    </details>` : nothing}
+  </div>`;
 }

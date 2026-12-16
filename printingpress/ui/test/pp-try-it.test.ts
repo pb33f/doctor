@@ -48,6 +48,40 @@ async function open(options: TryItOptions, operation = op) {
 }
 
 describe('Try It editor', () => {
+  it('keeps help and examples separate from request values and the live response', async () => {
+    const execute = vi.fn(async (_req: Request) => new Response('{"name":"Live"}', {
+      headers: {'Content-Type': 'application/json'},
+    }));
+    const el = await open({execute}, {
+      id: 'listDepots', summary: 'List depots', path: '/depots', method: 'GET',
+      accept: 'application/json', example: {status: '200', json: '{"name":"Sample"}'},
+      parameters: [
+        {in: 'query', name: 'cursor', description: 'Paste `nextCursor` here. <b>First page</b>',
+          schema: '{"type":"string","example":"ab7cde"}'},
+        {in: 'query', name: 'limit', schema: '{"type":"integer","default":20}'},
+      ],
+    });
+    expect(el.querySelector('.heading')?.textContent).toBe('List depots');
+    expect(el.querySelector('.reply-pane h2')?.textContent).toBe('Example response');
+    expect(el.querySelector('.example')?.textContent).toContain('Sample');
+    expect(el.querySelector('.stats')).toBeNull();
+    expect(el.querySelector<HTMLInputElement>('[name="query:cursor"]')!.placeholder).toBe('Optional');
+    expect(el.querySelector<HTMLInputElement>('[name="query:limit"]')!.placeholder).toBe('Default (20)');
+    const help = el.querySelector('details')!;
+    expect(help.open).toBe(false);
+    help.querySelector('summary')!.click();
+    expect(help.open).toBe(true);
+    expect(help.querySelector('code')?.textContent).toBe('nextCursor');
+    expect(help.querySelector('b')).toBeNull();
+    expect(help.textContent).toContain('ab7cde');
+    expect(execute).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>('.send')!.click();
+    await vi.waitFor(() => expect(el.querySelector('.result')?.textContent).toContain('Live'));
+    expect(execute.mock.calls[0][0].url).toBe(location.origin + '/depots');
+    expect(el.querySelector('.example')).toBeNull();
+    expect(el.querySelector('.reply-pane h2')?.textContent).toBe('Response');
+  });
+
   it('allows the host to exclude operations without resolving any inputs', async () => {
     const choices = vi.fn();
     const el = await mount({canExecute: current => current.id !== op.id, choices});
@@ -99,12 +133,17 @@ describe('Try It editor', () => {
       [{value: '1', label: 'North'}, {value: '2', label: 'South'}] : undefined});
     const id = el.querySelector<HTMLSelectElement>('select')!;
     expect(id.value).toBe('');
+    expect(id.parentElement?.classList.contains('picker')).toBe(true);
+    const copy = el.querySelector<HTMLButtonElement>('[aria-label="Copy URL"]')!;
+    expect(copy.disabled).toBe(true);
     const send = el.querySelector<HTMLButtonElement>('.send')!;
     send.click();
     await el.updateComplete;
     expect(execute).not.toHaveBeenCalled();
     id.value = '2';
     id.dispatchEvent(new Event('input', {bubbles: true}));
+    await el.updateComplete;
+    expect(copy.disabled).toBe(false);
     el.querySelector('textarea')!.value = '{';
     send.click();
     await el.updateComplete;

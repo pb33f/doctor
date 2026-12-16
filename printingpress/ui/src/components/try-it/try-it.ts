@@ -10,7 +10,7 @@ import '../shared/code-viewer.js';
 import {bodyExample, buildRequest, fieldKey, formFields, indentJSON, isJSON, requestURL,
   type Choice, type Operation, type TryItOptions} from './request.js';
 import {byteSize, readReply, type Reply} from './response.js';
-import {inputField} from './fields.js';
+import {inputField, picker} from './fields.js';
 
 const play = html`<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
   <path d="M4 2.9a.8.8 0 0 1 1.2-.7l8 5.1a.8.8 0 0 1 0 1.4l-8 5.1a.8.8 0 0 1-1.2-.7z" fill="currentColor"/>
@@ -41,7 +41,7 @@ export class PpTryIt extends LightElement {
   @state() private headers = false;
   @state() private expanded = false;
   @state() private responseVisible = false;
-  @state() private copied = false;
+  @state() private copied?: 'url' | 'response';
   private get body() { return this.op.bodies?.[this.bodyIndex]; }
   private get writes() { return !['GET', 'HEAD', 'OPTIONS'].includes(this.op.method); }
 
@@ -100,7 +100,8 @@ export class PpTryIt extends LightElement {
   private clearResult() {
     this.reply = undefined;
     this.error = '';
-    this.copied = this.expanded = this.headers = this.responseVisible = false;
+    this.copied = undefined;
+    this.expanded = this.headers = this.responseVisible = false;
   }
 
   private reset() {
@@ -162,14 +163,16 @@ export class PpTryIt extends LightElement {
     }
   }
 
-  private async copy() {
-    const reply = this.reply;
-    if (!reply) return;
+  private async copy(source: 'url' | 'response') {
+    const {reply, url, headers} = this;
+    const text = source === 'url' ? url : headers
+      ? reply?.headers.map(([k, v]) => `${k}: ${v}`).join('\n') : reply?.text;
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(this.headers ? reply.headers.map(([k,v]) => `${k}: ${v}`).join('\n') : reply.text);
-      if (reply === this.reply) this.copied = true;
+      await navigator.clipboard.writeText(text);
+      if (url === this.url && reply === this.reply && headers === this.headers) this.copied = source;
     } catch {
-      this.error = 'Clipboard unavailable. Select the response text to copy it.';
+      this.error = 'Clipboard unavailable. Select the text to copy it.';
     }
   }
 
@@ -206,18 +209,18 @@ export class PpTryIt extends LightElement {
     const names = Object.keys(body.examples ?? {});
     return html`<section>
       <div class="group"><h3>Body</h3>
-        ${types.length > 1 ? html`<select aria-label="Content type" @change=${(e: Event) => {
+        ${types.length > 1 ? picker(html`<select aria-label="Content type" @change=${(e: Event) => {
           this.bodyIndex = (e.target as HTMLSelectElement).selectedIndex;
           this.clearResult();
-        }}>${types.map(b => html`<option>${b.mediaType}</option>`)}</select>` : html`<code>${body.mediaType}</code>`}
+        }}>${types.map(b => html`<option>${b.mediaType}</option>`)}</select>`) : html`<code>${body.mediaType}</code>`}
       </div>
       ${keyed(body.mediaType, body.formSchema ? formFields(body).map(p => inputField({...p, required: this.op.bodyRequired && p.required})) :
         body.mediaType === 'application/octet-stream' ? html`<input type="file" name="body"
           aria-label="Request file" ?required=${this.op.bodyRequired}>` :
         html`<div class="editor">
           <div class="actions">
-            ${names.length > 1 ? html`<select aria-label="Body example" @change=${(e: Event) =>
-              this.editExample((e.target as HTMLSelectElement).value)}>${names.map(name => html`<option>${name}</option>`)}</select>` :
+            ${names.length > 1 ? picker(html`<select aria-label="Body example" @change=${(e: Event) =>
+              this.editExample((e.target as HTMLSelectElement).value)}>${names.map(name => html`<option>${name}</option>`)}</select>`) :
               html`<span>${names[0] ?? (body.mock ? 'Generated example' : 'Request body')}</span>`}
             ${isJSON(body.mediaType) ? html`<button type="button" @click=${this.formatBody}>${icon('braces')} Format</button>` : nothing}
           </div>
@@ -237,7 +240,7 @@ export class PpTryIt extends LightElement {
           ${fields.map(p => inputField(p, this.choices.get(fieldKey(p))))}</section>`;
       })}
       ${this.renderBody()}
-      ${!this.op.parameters?.length && !this.body ? html`<p>This request needs no parameters or body.</p>` : nothing}
+      ${!this.op.parameters?.length && !this.body ? html`<p>No parameters or request body required.</p>` : nothing}
     </fieldset>`);
   }
 
@@ -253,12 +256,19 @@ export class PpTryIt extends LightElement {
     return html`<pre>${reply.text}</pre>`;
   }
 
+  private get example() {
+    return this.reply || this.running || this.error ? undefined : this.op.example;
+  }
+
   private renderReply() {
     const reply = this.reply;
-    if (!reply) return html`<div class="empty">
-      <span class="symbol">${icon(this.running ? 'arrow-clockwise' : 'braces')}</span>
-      <strong>${this.running ? 'Waiting for a response…' : 'No response yet'}</strong>
-      <span>${this.running ? 'You can cancel this request.' : 'The status, headers and body will appear here.'}</span>
+    const example = this.example;
+    if (example) return html`<div class="result example">
+      <div class="payload"><pp-code-viewer .code=${example.json}></pp-code-viewer></div>
+      <p>Send the request to see the live response.</p>
+    </div>`;
+    if (!reply) return html`<div class="empty" role="status">
+      ${this.running ? 'Waiting for a response…' : 'Send the request to see the response.'}
     </div>`;
     return html`<div class="result">
       <div class="stats" role="status"><span class=${reply.status >= 400 ? 'failed' : 'success'}>${reply.status} ${reply.reason}</span>
@@ -269,7 +279,7 @@ export class PpTryIt extends LightElement {
       <div class="actions">
         <button aria-pressed=${!this.headers} @click=${() => this.switchPane(false)}>Body</button>
         <button aria-pressed=${this.headers} @click=${() => this.switchPane(true)}>Headers ${reply.headers.length}</button>
-        ${this.headers || reply.text ? html`<button class="copy" @click=${this.copy}>${icon('copy')} ${this.copied ? 'Copied' : 'Copy'}</button>` : nothing}
+        ${this.headers || reply.text ? html`<button class="copy" @click=${() => this.copy('response')}>${icon('copy')} ${this.copied === 'response' ? 'Copied' : 'Copy'}</button>` : nothing}
       </div>
       <div class="payload">${this.renderPayload(reply)}</div>
     </div>`;
@@ -277,40 +287,49 @@ export class PpTryIt extends LightElement {
 
   private switchPane(headers: boolean) {
     this.headers = headers;
-    this.copied = false;
+    this.copied = undefined;
   }
 
   override render() {
     if (!this.op || !/^https?:$/.test(location.protocol) || this.options.canExecute?.(this.op) === false) return nothing;
     const op = this.op;
+    const reset = html`<button class="reset" title="Reset request" aria-label="Reset" @click=${this.reset}
+      ?disabled=${this.running || this.loading}>${icon('arrow-counterclockwise')}<span>Reset</span></button>`;
     return html`<button class="launch" type="button" @click=${this.launch} aria-haspopup="dialog">${play} Try It</button>
       ${this.open ? html`<dialog aria-label="Try It" @cancel=${this.close} @click=${(event: Event) => {
         if (event.target === this.dialog) this.close();
       }}>
         <div class="console" ?data-expanded=${this.expanded} ?data-show-response=${this.responseVisible}>
           <header>
-            <div class="heading">${play} Try It</div>
+            <div class="heading">${op.summary || op.id || 'Try It'}</div>
             ${this.options.context ? html`<span class="context">${icon('lock')} ${this.options.context}</span>` : nothing}
             <button class="close" aria-label="Close" @click=${this.close}>${icon('x-lg')}</button>
           </header>
           <div class="target"><span class="verb" data-method=${op.method}>${op.method}</span>
-            <code>${this.url || op.path}</code></div>
+            <code>${this.url ? html`<span>${location.origin}</span>${this.url.slice(location.origin.length)}` : op.path}</code>
+            <button aria-label=${this.copied === 'url' ? 'URL copied' : 'Copy URL'} title="Copy URL"
+              ?disabled=${!this.url || this.url.includes('{')} @click=${() => this.copy('url')}>
+              ${this.copied === 'url' ? html`<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+                <path d="M2.5 8.5 6 12l7.5-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>` : icon('copy')}
+            </button>
+          </div>
           <div class="mobile">
             <button aria-pressed=${!this.responseVisible} @click=${() => {this.responseVisible = false; this.expanded = false;}}>Request</button>
-            <button aria-pressed=${this.responseVisible} @click=${() => this.responseVisible = true}>Response ${this.reply?.status}</button>
+            <button aria-pressed=${this.responseVisible} @click=${() => this.responseVisible = true}>${this.example ? 'Example' : 'Response'} ${this.reply?.status}</button>
+            ${reset}
           </div>
           <div class="panels">
             <div class="request">
-              <div class="bar"><h2>Request</h2>
-                <button @click=${this.reset} ?disabled=${this.running || this.loading}>${icon('arrow-counterclockwise')} Reset</button>
-              </div>
+              <div class="bar"><h2>Request</h2>${reset}</div>
               <form autocomplete="off" @submit=${(e: Event) => e.preventDefault()} @input=${(e: Event) => {
                 this.clearResult();
                 if ((e.target as HTMLInputElement).name !== 'body') this.preview();
               }}>${this.renderFields()}</form>
             </div>
             <div class="reply-pane">
-              <div class="bar"><h2>Response</h2>
+              <div class="bar"><h2>${this.example ? 'Example response' : 'Response'}</h2>
+                ${this.example ? html`<span class="example-type">${this.example.status} · ${op.accept}</span>` : nothing}
                 <button class="expand" aria-label=${this.expanded ? 'Show request' : 'Expand response'}
                   @click=${() => this.expanded = !this.expanded}>${icon(this.expanded ? 'arrow-left' : 'arrows-fullscreen')}</button>
               </div>
@@ -319,7 +338,7 @@ export class PpTryIt extends LightElement {
           </div>
           ${this.error ? html`<div class="error" role="alert">${this.error}</div>` : nothing}
           <footer>
-            ${this.writes ? html`<span class="warning">This request can change live data.</span>` : html`<span>Read-only request</span>`}
+            ${this.writes ? html`<span class="warning">${icon('exclamation-triangle')} This request can change live data.</span>` : html`<span>Read-only request</span>`}
             ${this.running ? html`<button class="cancel" @click=${this.cancel}>Cancel</button>` :
             html`<button class="send" ?disabled=${this.loading} @click=${this.send}>${play} Send ${op.method}</button>`}
           </footer>

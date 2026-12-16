@@ -66,6 +66,8 @@ in `printing-press.yaml` or pass `--try-it`. Pass `--try-it=false` to override
 an enabled site. The Go config field is `TryIt` for single and aggregate builds.
 File previews, webhooks and AsyncAPI pages have no live action.
 
+Before the first request, the editor labels the documented success example
+as an example when one is available for the selected JSON response type.
 The editor builds an ordinary browser request when the reader presses Send.
 It uses the first effective server's path on the docs origin. It ignores the
 server's origin, omits credentials by default and rejects redirects. Send

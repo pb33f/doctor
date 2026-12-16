@@ -5,6 +5,7 @@
 /** Request inputs compiled from a single OpenAPI operation. */
 export interface Operation {
   id: string;
+  summary?: string;
   method: string;
   path: string;
   basePath?: string;
@@ -12,6 +13,8 @@ export interface Operation {
   bodies?: BodyChoice[];
   bodyRequired?: boolean;
   accept?: string;
+  /** Documentation only. Never sent as part of the request. */
+  example?: {status: string; json: string};
 }
 
 /** A named input with the serialization rules of its resolved parameter. */

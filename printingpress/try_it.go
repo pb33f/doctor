@@ -13,10 +13,11 @@ import (
 	"github.com/pb33f/doctor/printingpress/render"
 )
 
-// Only inputs travel with the page. The editor also works when JSON artifacts
-// are disabled, and never needs to download or interpret the original spec.
+// Keep the request and its documented example usable without JSON artifacts
+// or a separate download of the source specification.
 type tryOperation struct {
 	ID           string         `json:"id"`
+	Summary      string         `json:"summary,omitempty"`
 	Method       string         `json:"method"`
 	Path         string         `json:"path"`
 	BasePath     string         `json:"basePath,omitempty"`
@@ -24,6 +25,12 @@ type tryOperation struct {
 	BodyRequired bool           `json:"bodyRequired,omitempty"`
 	Bodies       []tryBody      `json:"bodies,omitempty"`
 	Accept       string         `json:"accept,omitempty"`
+	Example      *tryResponse   `json:"example,omitempty"`
+}
+
+type tryResponse struct {
+	Status string `json:"status"`
+	JSON   string `json:"json"`
 }
 
 type tryParameter struct {
@@ -45,7 +52,7 @@ type tryBody struct {
 }
 
 func tryItJSON(op *model.OperationPage, root *model.RootPage) string {
-	req := tryOperation{ID: op.OperationID, Method: strings.ToUpper(op.Method), Path: op.Path}
+	req := tryOperation{ID: op.OperationID, Summary: op.Summary, Method: strings.ToUpper(op.Method), Path: op.Path}
 	servers := op.Servers
 	if len(servers) == 0 && root != nil {
 		servers = root.Servers
@@ -96,6 +103,13 @@ func tryItJSON(op *model.OperationPage, root *model.RootPage) string {
 		for _, m := range response.Content {
 			if m != nil && (req.Accept == "" || m.MediaType == "application/json") {
 				req.Accept = m.MediaType
+				req.Example = nil
+				if m.MockJSON != "" && (m.MediaType == "application/json" || strings.HasSuffix(m.MediaType, "+json")) {
+					req.Example = &tryResponse{Status: response.StatusCode, JSON: m.MockJSON}
+				}
+				if req.Accept == "application/json" {
+					return render.MustJSON(req)
+				}
 			}
 		}
 	}
