@@ -41,7 +41,7 @@
 }
 
 /* pp-mermaid keeps the server's source block for readers without the
-   script, and hides it once its diagram draws, in every theme. */
+   script. Once the toolbar is present it owns the source toggle. */
 
 /* Narrow (stacked) layout */
 
@@ -258,7 +258,7 @@
 }
 
 /* pp-mermaid keeps the server's source block for readers without the
-   script, and hides it once its diagram draws, in every theme. */
+   script. Once the toolbar is present it owns the source toggle. */
 
 /* Narrow (stacked) layout */
 
@@ -642,7 +642,7 @@
 }
 
 /* pp-mermaid keeps the server's source block for readers without the
-   script, and hides it once its diagram draws, in every theme. */
+   script. Once the toolbar is present it owns the source toggle. */
 
 /* Narrow (stacked) layout */
 
@@ -859,7 +859,7 @@
 }
 
 /* pp-mermaid keeps the server's source block for readers without the
-   script, and hides it once its diagram draws, in every theme. */
+   script. Once the toolbar is present it owns the source toggle. */
 
 /* Narrow (stacked) layout */
 
@@ -1449,8 +1449,8 @@ h1 {
 }
 
 /* pp-mermaid keeps the server's source block for readers without the
-   script, and hides it once its diagram draws, in every theme. */
-:scope[data-rendered] > .pp-mermaid-fallback {
+   script. Once the toolbar is present it owns the source toggle. */
+:scope:has(> .diagram-wrapper) > .pp-mermaid-fallback {
     display: none;
 }
 
@@ -1542,6 +1542,7 @@ h2 {
 }
 
 .diagram-view {
+    position: relative;
     height: 100%;
     overflow: hidden;
 }
@@ -1597,6 +1598,8 @@ h2 {
 }
 
 .collapse-tab {
+    border: 0;
+    padding: 0;
     position: absolute;
     right: 0;
     top: 0;
@@ -3797,8 +3800,8 @@ wa-dropdown-item:hover,
 }
 
 /* pp-mermaid keeps the server's source block for readers without the
-   script, and hides it once its diagram draws, in every theme. */
-:scope[data-rendered] > .pp-mermaid-fallback {
+   script. Once the toolbar is present it owns the source toggle. */
+:scope:has(> .diagram-wrapper) > .pp-mermaid-fallback {
     display: none;
 }
 
@@ -3890,6 +3893,7 @@ h2 {
 }
 
 .diagram-view {
+    position: relative;
     height: 100%;
     overflow: hidden;
 }
@@ -3945,6 +3949,8 @@ h2 {
 }
 
 .collapse-tab {
+    border: 0;
+    padding: 0;
     position: absolute;
     right: 0;
     top: 0;
@@ -7214,9 +7220,9 @@ ul.common-header-list > li::before {
     padding-top: var(--global-padding);
 }
 
-.media-type-extensions h4, 
-    .response-extensions h4, 
-    .header-extensions h4 {
+.media-type-extensions h4,
+.response-extensions h4,
+.header-extensions h4 {
     font-weight: normal;
     margin-top: 0;
     border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);

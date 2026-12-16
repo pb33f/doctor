@@ -198,9 +198,9 @@ ul.common-header-list > li::before {
     padding-top: var(--global-padding);
 }
 
-.media-type-extensions h4, 
-    .response-extensions h4,
-    .header-extensions h4 {
+.media-type-extensions h4,
+.response-extensions h4,
+.header-extensions h4 {
     font-weight: normal;
     margin-top: 0;
     border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
