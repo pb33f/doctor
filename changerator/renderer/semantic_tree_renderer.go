@@ -318,7 +318,9 @@ func semanticChangeKey(change *wcModel.Change) string {
 	if change == nil {
 		return ""
 	}
-	if change.SchemaResource != "" {
+	// Keep typed enum members separate. A removal and an addition can
+	// display the same scalar text but have different types and locations.
+	if change.SchemaResource != "" || change.Property == "enum" && (change.OriginalEncoded != "" || change.NewEncoded != "") {
 		return fmt.Sprintf("%q/%q/%q/%d/%q/%q/%q/%q/%q/%t",
 			change.SchemaResource, change.Path, change.Property, change.ChangeType,
 			change.Original, change.New, change.OriginalEncoded, change.NewEncoded, change.Reference, change.Breaking)
@@ -562,9 +564,14 @@ func formatSemanticLeafText(label string, representative *wcModel.Change, rawCha
 		}
 	}
 
+	if representative != nil && representative.Property == "enum" {
+		if encoded := firstNonEmpty(representative.NewEncoded, representative.OriginalEncoded); encoded != "" && changeType != wcModel.Modified {
+			return fmt.Sprintf("%s: %s", label, formatSemanticValue(encoded))
+		}
+	}
 	if representative != nil && changeType == wcModel.Modified {
-		original := formatSemanticValue(representative.Original)
-		newValue := formatSemanticValue(representative.New)
+		original := formatSemanticValue(firstNonEmpty(representative.Original, representative.OriginalEncoded))
+		newValue := formatSemanticValue(firstNonEmpty(representative.New, representative.NewEncoded))
 		if original != "" && newValue != "" {
 			return fmt.Sprintf("%s: %s -> %s", label, original, newValue)
 		}
