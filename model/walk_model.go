@@ -1423,30 +1423,43 @@ func prePopulateMediaTypeSchemas(
 		if mediaType.Schema != nil {
 			populateSchemaProxyPath(cache, mediaType.Schema, mediaPath+".schema", visited, followRefs)
 		}
-		if mediaType.Encoding != nil {
-			for encPair := mediaType.Encoding.First(); encPair != nil; encPair = encPair.Next() {
-				encoding := encPair.Value()
-				if encoding == nil || encoding.Headers == nil {
-					continue
-				}
-				// headers under an encoding carry a key segment only (no
-				// 'headers' path segment), matching the walked model's paths.
-				encodingPath := drV3.AppendKeySegment(mediaPath+".encoding", encPair.Key())
-				for headerPair := encoding.Headers.First(); headerPair != nil; headerPair = headerPair.Next() {
-					header := headerPair.Value()
-					if header == nil {
-						continue
-					}
-					headerPath := drV3.AppendKeySegment(encodingPath, headerPair.Key())
-					if header.Schema != nil {
-						populateSchemaProxyPath(cache, header.Schema, headerPath+".schema", visited, followRefs)
-					}
-					if header.Content != nil {
-						prePopulateMediaTypeSchemas(cache, header.Content, headerPath, visited, followRefs)
-					}
-				}
+		if mediaType.ItemSchema != nil {
+			populateSchemaProxyPath(cache, mediaType.ItemSchema, mediaPath+".itemSchema", visited, followRefs)
+		}
+		prePopulateEncodingSchemas(cache, mediaPath, visited, followRefs, mediaType.Encoding, mediaType.PrefixEncoding, mediaType.ItemEncoding)
+	}
+}
+
+func prePopulateEncodingSchemas(cache *sync.Map, path string, visited map[*yaml.Node]bool, followRefs bool,
+	named *orderedmap.Map[string, *v3.Encoding], prefix []*v3.Encoding, item *v3.Encoding,
+) {
+	visit := func(enc *v3.Encoding, base string) {
+		if enc == nil {
+			return
+		}
+		// The walker puts the header key directly under the part, without ".headers".
+		for key, header := range enc.Headers.FromOldest() {
+			if header == nil {
+				continue
+			}
+			headerPath := drV3.AppendKeySegment(base, key)
+			if header.Schema != nil {
+				populateSchemaProxyPath(cache, header.Schema, headerPath+".schema", visited, followRefs)
+			}
+			if header.Content != nil {
+				prePopulateMediaTypeSchemas(cache, header.Content, headerPath, visited, followRefs)
 			}
 		}
+		prePopulateEncodingSchemas(cache, base, visited, followRefs, enc.Encoding, enc.PrefixEncoding, enc.ItemEncoding)
+	}
+	for key, part := range named.FromOldest() {
+		visit(part, drV3.AppendKeySegment(path+".encoding", key))
+	}
+	for i, part := range prefix {
+		visit(part, path+".prefixEncoding["+strconv.Itoa(i)+"]")
+	}
+	if item != nil {
+		visit(item, path+".itemEncoding")
 	}
 }
 
