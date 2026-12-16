@@ -1483,7 +1483,7 @@ body.corporate {
    dotted canvas. Boxes cast the graph's soft shadow, and the lines between
    them stay quiet. */
 .corporate pp-mermaid .diagram-wrapper > h2 { display: none; }
-.corporate pp-mermaid :is(.diagram-area, .diagram-split, .diagram-full) {
+.corporate pp-mermaid :is(.diagram-area, .diagram-split) {
   border: 1px solid var(--corporate-line);
   border-radius: 12px;
   overflow: hidden;
@@ -1502,12 +1502,12 @@ body.corporate {
 }
 .corporate pp-mermaid-renderer svg :is(.messageText, .noteText) { fill: var(--corporate-ink2) !important; }
 /* The tab that opens the source beside the diagram: a quiet edge, not a bar. */
-.corporate pp-mermaid .collapse-tab {
+.corporate :is(pp-mermaid, pp-class-diagram) .collapse-tab {
   border-left: 1px solid var(--corporate-line);
   background: var(--corporate-surface2);
   color: var(--corporate-ink3);
 }
-.corporate pp-mermaid .collapse-tab:hover { background: var(--corporate-glass-hover); color: var(--corporate-ink); }
+.corporate :is(pp-mermaid, pp-class-diagram) .collapse-tab:hover { background: var(--corporate-glass-hover); color: var(--corporate-ink); }
 /* The split between a diagram and its source: a hairline with a soft grip. */
 .corporate wa-split-panel.diagram-split { --divider-width: 1px; }
 .corporate wa-split-panel.diagram-split::part(divider) { background-color: var(--corporate-line-card); }

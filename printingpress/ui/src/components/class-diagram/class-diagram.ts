@@ -4,12 +4,11 @@ import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import {CLASS_GRAPH_DRAWN, ClassGraph, type ClassGraphData} from '@pb33f/printing-press-components/class-graph/class-graph.js';
 import {classDiagramRenderer, type ClassDiagramRenderer} from '@pb33f/printing-press-components/class-graph/renderer.js';
 import {createElkLayoutWorker} from '../../elk-layout-worker-inline.js';
-import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import {diagramSplit, mermaidCode} from '../mermaid/diagram-split.js';
 import {elementID, iconButton} from '../../utils/icon-button.js';
 import {openExpandedDialog} from '../../utils/expanded-dialog.js';
 import type {MermaidRenderer} from '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import {ensureModelDiagramVisualization} from '../../utils/model-visualization.js';
-import '../shared/code-viewer.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 // Class graphs lay out with the same ELK worker the dependency explorer uses.
@@ -48,7 +47,7 @@ export class PpClassDiagram extends LightElement {
     @state() wide = false;
 
     private diagramConfig = { class: { padding: 15 } };
-    @state() private sourceCollapsed = localStorage.getItem('pp-mermaid-source-collapsed') === 'true';
+    @state() private sourceOpen = false;
     @state() private diagramHidden = localStorage.getItem('pp-diagram-hidden') === 'true';
 
     @query('pp-mermaid-renderer, pp-class-graph')
@@ -189,9 +188,17 @@ export class PpClassDiagram extends LightElement {
         return id;
     }
 
-    private toggleSource() {
-        this.sourceCollapsed = !this.sourceCollapsed;
-        localStorage.setItem('pp-mermaid-source-collapsed', String(this.sourceCollapsed));
+    private toggleSource(event: Event) {
+        this.sourceOpen = !this.sourceOpen;
+        if ((event.currentTarget as HTMLElement).matches(':focus-within')) {
+            void this.updateComplete.then(() => {
+                this.querySelector<HTMLElement>(this.sourceOpen ? '.collapse-btn' : '.collapse-tab')?.focus({preventScroll: true});
+            });
+        }
+    }
+
+    private onSourceDisclosure(event: Event) {
+        if (event.target === event.currentTarget) this.sourceOpen = event.type === 'wa-show';
     }
 
     private toggleDiagram() {
@@ -295,50 +302,12 @@ export class PpClassDiagram extends LightElement {
         `;
     }
 
-    renderCode() {
-        return html`<pp-code-viewer .code=${this.diagram} language="mermaid" embedded></pp-code-viewer>`;
-    }
-
     renderWide() {
-        if (this.sourceCollapsed) {
-            return html`
-                <div class="diagram-wrapper">
-                    <h2 class="pp-caps">Class diagram</h2>
-                    ${this.renderToolbar()}
-                    <div class="diagram-full">
-                        ${this.renderView()}
-                        <div class="collapse-tab" @click=${this.toggleSource}
-                            role="button" tabindex="0"
-                            @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') this.toggleSource(); }}>
-                            <wa-icon name="chevron-left"></wa-icon>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
         return html`
             <div class="diagram-wrapper">
                 <h2 class="pp-caps">Class diagram</h2>
                 ${this.renderToolbar()}
-                <wa-split-panel class="diagram-split" position="60">
-                    <div slot="start" class="diagram-view">
-                        ${this.renderView()}
-                    </div>
-                    <wa-icon slot="divider" name="grip-vertical"></wa-icon>
-                    <div slot="end" class="code-view">
-                        <div class="code-header">
-                            Mermaid source
-                            ${iconButton({id: `${this.ids}-copy-source`, icon: 'copy', label: 'Copy Mermaid source to clipboard',
-                                tip: 'Copy Mermaid source to clipboard', className: 'copy-source-btn',
-                                onClick: () => void navigator.clipboard.writeText(this.diagram)})}
-                            ${iconButton({id: `${this.ids}-collapse`, icon: 'chevron-right', label: 'Collapse source',
-                                className: 'collapse-btn', onClick: () => this.toggleSource()})}
-                        </div>
-                        <div class="code-content">
-                            ${this.renderCode()}
-                        </div>
-                    </div>
-                </wa-split-panel>
+                ${diagramSplit(this.renderView(), this.sourceOpen ? this.diagram : null, this.ids, this.toggleSource)}
             </div>
         `;
     }
@@ -351,8 +320,9 @@ export class PpClassDiagram extends LightElement {
                     ${this.renderView()}
                 </div>
                 ${this.renderToolbar()}
-                <wa-details class="code-section" summary="Mermaid Source">
-                    ${this.renderCode()}
+                <wa-details class="code-section" summary="Mermaid source" ?open=${this.sourceOpen}
+                    @wa-show=${this.onSourceDisclosure} @wa-hide=${this.onSourceDisclosure}>
+                    ${this.sourceOpen ? mermaidCode(this.diagram) : nothing}
                 </wa-details>
             </div>
         `;
@@ -362,6 +332,7 @@ export class PpClassDiagram extends LightElement {
     // render, drop only the server frame, keep that script, and stop being
     // server markup, so the base class does not clear the element.
     protected willUpdate(changed: PropertyValues): void {
+        if (changed.has('diagram') || changed.has('name')) this.sourceOpen = false;
         // The theme chooses the renderer with a token. It is read once, when
         // there is a diagram to draw, so a page keeps one renderer.
         if (this.diagram && !this.rendererChoice) {
