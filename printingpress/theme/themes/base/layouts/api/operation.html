@@ -129,13 +129,22 @@
 				<p><a class="pp-ref-link" href="{{operationDocHref $base (componentLinkHref .Ref)}}">&#10140; {{.Ref.Name}}</a></p>
 			{{end}}
 			{{with $content}}{{raw .RequestBody}}{{end}}
+			{{range .Content}}{{if .ExternalExamples}}
+				{{template "api/partials/external-examples.html" (externalExamples .MediaType .ExternalExamples)}}
+			{{end}}{{end}}
 		</div>
 	{{end}}
 	{{with $content}}{{raw .Responses}}{{end}}
+	{{range $response := .Responses}}{{range .Content}}{{if .ExternalExamples}}
+		{{template "api/partials/external-examples.html" (externalExamples (printf "%s %s" $response.StatusCode .MediaType) .ExternalExamples)}}
+	{{end}}{{end}}{{end}}
 	{{if and $content $content.Parameters}}
 		<wa-details class="pp-details" id="section-parameters" data-nav-label="Parameters" style="display:block;min-height:64px;">
 			<span slot="summary" class="pp-details-summary"><h3>Parameters</h3></span>
 			{{raw $content.Parameters}}
+			{{range .Parameters}}{{if .ExternalExamples}}
+				{{template "api/partials/external-examples.html" (externalExamples .Name .ExternalExamples)}}
+			{{end}}{{end}}
 		</wa-details>
 	{{end}}
 	{{if and $content $content.Curl}}

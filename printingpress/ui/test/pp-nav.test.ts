@@ -596,10 +596,10 @@ describe('pp-nav', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('lost')).mockResolvedValueOnce(new Response('archive'));
     await el.requestArchiveExport();
     await el.updateComplete;
-    expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toContain('Retry with these options');
+    expect(el.querySelector('[role="alert"]').textContent).toContain('Retry with these options');
     await el.requestArchiveExport();
     await el.updateComplete;
-    expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('exports from an HTTP preview where crypto.randomUUID is unavailable', async () => {
@@ -618,7 +618,7 @@ describe('pp-nav', () => {
       const key = (request.mock.calls[0][1]?.headers as Record<string,string>)['Idempotency-Key'];
       expect(key).toMatch(/^[0-9a-f]{32}$/);
       expect(download).toHaveBeenCalledOnce();
-      expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+      expect(el.querySelector('[role="alert"]')).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
