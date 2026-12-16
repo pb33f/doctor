@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -2158,8 +2159,11 @@ func (r *MarkdownReporter) formatValueChangeFromChange(property string, change *
 		value = change.Original
 	}
 
-	// If we have an encoded value, this is a complex type (object/array)
-	// Render as YAML code block for readability
+	// Typed enum evidence also includes JSON strings. Keep ordinary text
+	// readable, but distinguish "true", "null" and "1" from non-string values.
+	if change.Property == "enum" && strings.HasPrefix(encodedValue, `"`) && value != "" && !json.Valid([]byte(value)) {
+		return fmt.Sprintf("%s %s *'%s'*", property, verb, FormatValue(value)), false
+	}
 	if encodedValue != "" {
 		// Use target format matching the source document (YAML or JSON)
 		formattedValue, isCodeBlock := FormatExtensionValueWithTargetFormat(encodedValue, r.sourceFormat)

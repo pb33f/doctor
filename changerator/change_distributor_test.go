@@ -31,7 +31,7 @@ func TestDeduplicateChanges_KeepsDistinctEditsToOneProperty(t *testing.T) {
 		total, breaking, deduped, broke int
 	}{
 		"enum":     {spec("a, b"), spec("a, c"), 2, 1, 2, 1},
-		"petstore": {read("petstorev3-original.json"), read("petstorev3-openapi-changes.json"), 45, 19, 45, 19},
+		"petstore": {read("petstorev3-original.json"), read("petstorev3-openapi-changes.json"), 45, petstoreBreakingCount(), 45, petstoreBreakingCount()},
 	} {
 		t.Run(name, func(t *testing.T) {
 			build := func(source []byte) *model.DrDocument {
