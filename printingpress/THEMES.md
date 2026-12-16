@@ -59,6 +59,50 @@ So a theme replaces only the files it ships. "Start from `simple` and change
 the header" is `extends: simple` plus one partial. A parent's `css` and `js`
 load before the child's. A file listed by both loads once.
 
+## Try It
+
+Try It is off by default. For a hosted OpenAPI site, set `site.tryIt: true`
+in `printing-press.yaml` or pass `--try-it`. Pass `--try-it=false` to override
+an enabled site. The Go config field is `TryIt` for single and aggregate builds.
+File previews, webhooks and AsyncAPI pages have no live action.
+
+The editor builds an ordinary browser request when the reader presses Send.
+It uses the first effective server's path on the docs origin. It ignores the
+server's origin, omits credentials by default and rejects redirects. Send
+issues a real request, including for writes. The API must enforce permissions.
+
+To use your own session, register a module in the theme's `js` list. Set
+`window.printingPressTryIt` synchronously when the module loads. For example,
+a site can restrict the editor to GET requests and serve its API under `/api`.
+
+```js
+window.printingPressTryIt = {
+  basePath: '/api',
+  context: 'Signed-in session',
+  credentials: 'same-origin',
+  canExecute: operation => operation.method === 'GET',
+}
+```
+
+Every setting is optional. `basePath: ''` uses the root. The browser handles
+cookies. Do not put credentials in the generated files. The other hooks are:
+
+- `choices(parameter, operation, signal)` runs when the reader opens the
+  editor. Return an array of `{value, label}` or a promise of one. Return
+  `undefined` for the usual schema input. One choice fills a required field.
+  The signal aborts when the reader closes the editor.
+- `prepareRequest(request, operation)` can set headers before sending.
+  Printing Press waits for it to finish.
+- `execute(request, operation)` can replace `fetch`. Return a promise of a
+  browser `Response`, including for HTTP errors. Respect `request.signal` when
+  the reader cancels. A custom transport owns its destination and credentials.
+
+Operations include `id`, `method` and `path`. Each parameter has a `name` and
+`in` location. The editor handles path, query and header inputs, flat query
+objects, text, JSON, files and flat forms. Enter arrays one value per line.
+Text previews stop at 1 MiB and binary downloads at 25 MiB. The editor
+marks incomplete responses and never offers a partial file as a download.
+
 ## Pages
 
 Every page is drawn by `layout.html` with a `theme.PageView`

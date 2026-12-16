@@ -402,6 +402,9 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		highlightCodeSamplesForHTML(op)
 		opBase := templateDocBaseURL(p.AssetMode, p.BaseURL)
 		op.Content = (&contentRenderer{noMermaid: site.NoMermaid, base: opBase, refs: contentRefs}).operationContent(op)
+		if site.TryIt && !op.SpecKind.IsAsyncAPI() && op.AsyncAPI == nil {
+			op.Content.TryItJSON = tryItJSON(op, site.Root)
+		}
 		opContent := render.OperationBody(op, opBase)
 		pageTitle := fmt.Sprintf("%s %s - %s", op.Method, op.Path, title)
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.OperationHTML(op.Slug)))

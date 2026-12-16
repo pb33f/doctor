@@ -81,6 +81,7 @@ type pressEngineConfig struct {
 	SiteLayouts string
 	// AppURL is the product address shortcodes link into.
 	AppURL string
+	TryIt  bool
 }
 
 // SyntheticTagFallbackConfig controls when tagged operations should be treated as effectively untagged.
@@ -196,6 +197,7 @@ func (pp *PrintingPress) initEngine(config *pressEngineConfig) {
 		Theme:              config.Theme,
 		SiteLayouts:        config.SiteLayouts,
 		AppURL:             config.AppURL,
+		TryIt:              config.TryIt,
 	}
 	pp.devOperationPages = nil
 	pp.devModelPages = nil

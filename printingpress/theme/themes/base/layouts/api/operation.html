@@ -15,7 +15,7 @@
 			{{if not .SpecKind.IsAsyncAPI}}
 				<div class="{{operationPathClass .}}">
 					{{httpMethod .Method}}
-					{{operationPath .Path true}}
+					{{operationPath .Path true}}{{with $content}}{{with .TryItJSON}}<pp-try-it data-operation="{{.}}"></pp-try-it>{{end}}{{end}}
 				</div>
 			{{end}}
 			{{if .OperationID}}

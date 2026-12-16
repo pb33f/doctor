@@ -80,6 +80,7 @@ func (ap *AggregatePrintingPress) buildEntrySite(spec *aggregateDiscoveredSpec, 
 		Theme:                              ap.config.Theme,
 		SiteLayouts:                        ap.siteLayoutsDir(),
 		AppURL:                             ap.config.AppURL,
+		TryIt:                              ap.config.TryIt,
 	}
 	if ap.config.BaseURL != "" {
 		if joined, err := joinBaseURLPath(ap.config.BaseURL, spec.OutputSubdir); err == nil {

@@ -1,0 +1,129 @@
+// Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+// https://pb33f.io
+// SPDX-License-Identifier: Apache-2.0
+
+import {transferableAbortController} from 'node:util';
+import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+import '../src/components/try-it/try-it.js';
+import type {PpTryIt} from '../src/components/try-it/try-it.js';
+import type {Operation, TryItOptions} from '../src/components/try-it/request.js';
+
+const op: Operation = {
+  id: 'changeDepot', method: 'PATCH', path: '/depots/{id}',
+  parameters: [
+    {name: 'id', in: 'path', required: true},
+    {name: 'notify', in: 'query', schema: '{"type":"boolean","default":false}'},
+  ],
+  bodies: [{mediaType: 'application/json', examples: {first: '{"name":"A"}', second: '{"name":"B"}'}}],
+};
+
+beforeAll(() => {
+  // jsdom lacks native dialog methods.
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  delete window.printingPressTryIt;
+  vi.unstubAllGlobals();
+});
+
+async function mount(options: TryItOptions, operation = op) {
+  // Node's Request accepts only native AbortSignals, not jsdom's implementation.
+  vi.stubGlobal('AbortController', transferableAbortController().constructor);
+  window.printingPressTryIt = options;
+  const el = document.createElement('pp-try-it') as PpTryIt;
+  el.dataset.operation = JSON.stringify(operation);
+  document.body.append(el);
+  await el.updateComplete;
+  return el;
+}
+
+async function open(options: TryItOptions, operation = op) {
+  const el = await mount(options, operation);
+  el.querySelector<HTMLButtonElement>('.launch')!.click();
+  await vi.waitFor(() => expect(el.querySelector('dialog[open] fieldset')).toBeTruthy());
+  return el;
+}
+
+describe('Try It editor', () => {
+  it('allows the host to exclude operations without resolving any inputs', async () => {
+    const choices = vi.fn();
+    const el = await mount({canExecute: current => current.id !== op.id, choices});
+    expect(el.querySelector('button')).toBeNull();
+    expect(choices).not.toHaveBeenCalled();
+  });
+
+  it('uses the editor preview for the actual call only after Send and displays a problem response', async () => {
+    const execute = vi.fn(async (_req: Request) => new Response('{"detail":"Check the depot"}', {
+      status: 422, headers: {'Content-Type': 'application/problem+json', 'x-id': 'test-id'},
+    }));
+    const el = await open({
+      credentials: 'same-origin',
+      choices: p => p.name === 'id' ? [{value: '42', label: 'North yard'}] : undefined,
+      prepareRequest: req => req.headers.set('X-Client', 'docs'),
+      execute,
+    });
+    expect(el.querySelector('.target code')?.textContent).toBe(location.origin + '/depots/42');
+    const select = el.querySelector<HTMLSelectElement>('[aria-label="Body example"]')!;
+    select.value = 'second';
+    select.dispatchEvent(new Event('change'));
+    expect(execute).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>('.send')!.click();
+    await vi.waitFor(() => expect(el.querySelector('.stats')?.textContent).toContain('422'));
+    const request = execute.mock.calls[0][0];
+    expect(request.credentials).toBe('same-origin');
+    expect(request.headers.get('x-client')).toBe('docs');
+    expect(request.url).toBe(el.querySelector('.target code')!.textContent);
+    expect(await request.text()).toBe('{"name":"B"}');
+    expect(el.querySelector('pp-code-viewer')?.textContent).toContain('Check the depot');
+    el.querySelectorAll<HTMLButtonElement>('.result button')[1].click();
+    await el.updateComplete;
+    expect(el.querySelector('dl')?.textContent).toContain('test-id');
+    const notify = el.querySelector<HTMLSelectElement>('[name="query:notify"]')!;
+    notify.value = 'true';
+    notify.dispatchEvent(new Event('input', {bubbles: true}));
+    await el.updateComplete;
+    expect(el.querySelector('.target code')?.textContent).toContain('?notify=true');
+    expect(el.querySelector('.result')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.bar button')!.click();
+    await el.updateComplete;
+    expect(el.querySelector('textarea')?.value).toBe('{"name":"A"}');
+    expect(el.querySelector('dl')).toBeNull();
+  });
+
+  it('requires an explicit choice when several are available and blocks invalid JSON', async () => {
+    const execute = vi.fn();
+    const el = await open({execute, choices: p => p.name === 'id' ?
+      [{value: '1', label: 'North'}, {value: '2', label: 'South'}] : undefined});
+    const id = el.querySelector<HTMLSelectElement>('select')!;
+    expect(id.value).toBe('');
+    const send = el.querySelector<HTMLButtonElement>('.send')!;
+    send.click();
+    await el.updateComplete;
+    expect(execute).not.toHaveBeenCalled();
+    id.value = '2';
+    id.dispatchEvent(new Event('input', {bubbles: true}));
+    el.querySelector('textarea')!.value = '{';
+    send.click();
+    await el.updateComplete;
+    expect(execute).not.toHaveBeenCalled();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('JSON syntax');
+  });
+
+  it('aborts the request and drops its result when closed', async () => {
+    let finish!: (response: Response) => void;
+    const fetch = vi.fn((_req: Request) => new Promise<Response>(resolve => { finish = resolve; }));
+    vi.stubGlobal('fetch', fetch);
+    const el = await open({}, {id: 'depots', method: 'GET', path: '/depots'});
+    el.querySelector<HTMLButtonElement>('.send')!.click();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    el.querySelector<HTMLButtonElement>('.close')!.click();
+    expect(fetch.mock.calls[0][0].signal.aborted).toBe(true);
+    finish(new Response('stale'));
+    await el.updateComplete;
+    expect(el.querySelector('dialog')).toBeNull();
+    expect(el.textContent).not.toContain('stale');
+  });
+});

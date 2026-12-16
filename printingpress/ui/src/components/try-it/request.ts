@@ -1,0 +1,249 @@
+// Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+// https://pb33f.io
+// SPDX-License-Identifier: Apache-2.0
+
+/** Request inputs compiled from a single OpenAPI operation. */
+export interface Operation {
+  id: string;
+  method: string;
+  path: string;
+  basePath?: string;
+  parameters?: Parameter[];
+  bodies?: BodyChoice[];
+  bodyRequired?: boolean;
+  accept?: string;
+}
+
+/** A named input with the serialization rules of its resolved parameter. */
+export interface Parameter {
+  name: string;
+  in: 'path' | 'query' | 'header' | 'form';
+  required?: boolean;
+  description?: string;
+  schema?: string;
+  example?: string;
+  style?: string;
+  explode?: boolean;
+}
+
+/** One request representation, including only inline examples. */
+export interface BodyChoice {
+  mediaType: string;
+  examples?: Record<string, string>;
+  mock?: string;
+  formSchema?: string;
+}
+
+/** A host-supplied value and its human-readable label. */
+export interface Choice {
+  label: string;
+  value: string;
+}
+
+/** Optional site integration. The generator must also enable Try It. */
+export interface TryItOptions {
+  /** Override the API path prefix on this origin. */
+  basePath?: string;
+  /** Describe whose credentials the call will use. */
+  context?: string;
+  /** The browser omits credentials unless the host requests its own session. */
+  credentials?: 'omit' | 'same-origin';
+  /** Hide the action for operations the host does not offer. */
+  canExecute?: (operation: Operation) => boolean;
+  /** Resolve choices when the editor opens. Return undefined to use the schema. */
+  choices?: (parameter: Parameter, operation: Operation, signal: AbortSignal) =>
+    Promise<Choice[] | undefined> | Choice[] | undefined;
+  /** Set application headers on the prepared request. */
+  prepareRequest?: (request: Request, operation: Operation) => void | Promise<void>;
+  /** Replace fetch while retaining status, headers, streaming and cancellation. */
+  execute?: (request: Request, operation: Operation) => Promise<Response>;
+}
+
+declare global {
+  interface Window {
+    printingPressTryIt?: TryItOptions;
+  }
+}
+
+/** The schema facets used by native form controls. */
+export interface InputSchema {
+  type?: string;
+  format?: string;
+  items?: InputSchema;
+  enum?: unknown[];
+  description?: string;
+  default?: unknown;
+  example?: unknown;
+  minimum?: number;
+  maximum?: number;
+  maxLength?: number;
+  minLength?: number;
+  properties?: Record<string, InputSchema>;
+  required?: string[];
+}
+
+/** Stable field keys keep header, query, path and multipart names independent. */
+export function fieldKey(p: Parameter): string {
+  return `${p.in}:${p.name}`;
+}
+
+/** Preserve text examples while unwrapping JSON-encoded strings. */
+export function exampleText(value: string): string {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed === 'string') return parsed;
+    if (Array.isArray(parsed)) return parsed.join('\n');
+  } catch { /* Plain text is already ready to edit. */ }
+  return value;
+}
+
+/** Translate the flat properties of an encoded form into the same editor inputs. */
+export function formFields(body?: BodyChoice): Parameter[] {
+  if (!body?.formSchema) return [];
+  const schema: InputSchema = JSON.parse(body.formSchema);
+  return Object.entries(schema.properties ?? {}).map(([name, prop]) => ({
+    name, in: 'form', required: schema.required?.includes(name), description: prop.description,
+    schema: JSON.stringify(prop),
+  }));
+}
+
+/** Return the first example or generated body without changing numeric literals. */
+export function bodyExample(body?: BodyChoice, name?: string): string {
+  if (!body) return '';
+  const examples = body.examples ?? {};
+  const raw = (name === undefined ? Object.values(examples)[0] : examples[name]) ?? body.mock ?? '';
+  return isJSON(body.mediaType) ? raw : exampleText(raw);
+}
+
+/** Recognize JSON and structured suffixes such as application/problem+json. */
+export function isJSON(type: string): boolean {
+  return /[+/]json(?:\s*;|$)/i.test(type);
+}
+
+/** Indent validated JSON by changing only whitespace. Re-encoding numbers through
+ * JavaScript would round int64 IDs and change the request or displayed response. */
+export function indentJSON(source: string): string {
+  JSON.parse(source);
+  let indent = '';
+  return source.replace(/"(?:[^"\\]|\\.)*"|\[\s*\]|\{\s*\}|\s+|[{}[\],:]/g, token => {
+    if (token.startsWith('"')) return token;
+    if (token === ':') return ': ';
+    if (token === ',') return ',\n' + indent;
+    if (token === '{' || token === '[') {
+      if (indent.length >= 128) throw Error('Too many nested levels to format.');
+      indent += '  ';
+      return token + '\n' + indent;
+    }
+    if (token === '}' || token === ']') {
+      indent = indent.slice(2);
+      return '\n' + indent + token;
+    }
+    return token.trim();
+  });
+}
+
+function valuesFor(p: Parameter, data: FormData): string[] {
+  const raw = data.get(fieldKey(p));
+  if (typeof raw !== 'string' || raw === '') return [];
+  const schema: InputSchema = JSON.parse(p.schema || '{}');
+  if (schema.type === 'object' || p.style === 'deepObject') {
+    if (p.in !== 'query') throw Error(`Object parameters in ${p.in} are not supported.`);
+    let obj: unknown;
+    try { obj = JSON.parse(raw); } catch { /* Report the input name below. */ }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) ||
+        Object.values(obj).some(v => v === null || typeof v === 'object')) {
+      throw Error(`Enter a flat JSON object for ${p.name}.`);
+    }
+    return Object.entries(obj).flatMap(([k, v]) => [k, String(v)]);
+  }
+  return schema.type === 'array' ? raw.split(/\r?\n/).filter(Boolean) : [raw];
+}
+
+function pathValue(p: Parameter, values: string[]): string {
+  const parts = values.map(v => {
+    if (v === '.' || v === '..' || /[\/\\]/.test(v)) throw Error(`Enter one path segment for ${p.name}.`);
+    return encodeURIComponent(v);
+  });
+  if (p.style === 'label') return '.' + parts.join(p.explode ? '.' : ',');
+  if (p.style === 'matrix') {
+    const key = `;${encodeURIComponent(p.name)}=`;
+    return key + parts.join(p.explode ? key : ',');
+  }
+  return parts.join(',');
+}
+
+/** Resolve the preview and transport from the same fields. Never follow a spec's server origin. */
+export function requestURL(op: Operation, data: FormData, options: TryItOptions): string {
+  const prefix = (options.basePath ?? op.basePath ?? '').replace(/\/+$/, '');
+  let path = (prefix ? '/' + prefix.replace(/^\/+/, '') : '') + op.path;
+  const query = new URLSearchParams();
+  for (const p of op.parameters ?? []) {
+    const values = valuesFor(p, data);
+    if (!values.length) continue;
+    if (p.in === 'path') path = path.replaceAll(`{${p.name}}`, pathValue(p, values));
+    if (p.in === 'query') {
+      const object = p.style === 'deepObject' || JSON.parse(p.schema || '{}').type === 'object';
+      if (object && (p.style === 'deepObject' || p.explode !== false && (!p.style || p.style === 'form'))) {
+        for (let i = 0; i < values.length; i += 2) {
+          const name = p.style === 'deepObject' ? `${p.name}[${values[i]}]` : values[i];
+          query.append(name, values[i + 1]);
+        }
+      } else if (p.style === 'pipeDelimited') query.append(p.name, values.join('|'));
+      else if (p.style === 'spaceDelimited') query.append(p.name, values.join(' '));
+      else if (p.explode === false) query.append(p.name, values.join(','));
+      else for (const value of values) query.append(p.name, value);
+    }
+  }
+  if (!path.startsWith('/') || /^\/\//.test(path) || /[?#\\\s]/.test(path) ||
+    /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(path)) throw Error('This operation needs a valid API path.');
+  return location.origin + path + (query.size ? '?' + query : '');
+}
+
+function requestBody(op: Operation, body: BodyChoice, data: FormData, headers: Headers): BodyInit | undefined {
+  const type = body.mediaType;
+  if (body.formSchema) {
+    const form = type === 'multipart/form-data' ? new FormData() : new URLSearchParams();
+    const fields = formFields(body);
+    for (const field of fields) {
+      for (const part of valuesFor(field, data)) form.append(field.name, part);
+      if (form instanceof FormData) {
+        for (const file of data.getAll(fieldKey(field))) {
+          if (typeof file !== 'string' && file.name) form.append(field.name, file);
+        }
+      }
+    }
+    if (!op.bodyRequired && form.keys().next().done) return undefined;
+    const missing = fields.find(field => field.required && !form.has(field.name));
+    if (missing) throw Error(`Enter a value for ${missing.name}.`);
+    return form;
+  }
+  const value = data.get('body');
+  if (value === null || value === '' || (typeof value !== 'string' && !value.name)) {
+    if (op.bodyRequired) throw Error('Add a request body before sending.');
+    return undefined;
+  }
+  if (typeof value === 'string' && isJSON(type)) {
+    try { JSON.parse(value); }
+    catch { throw Error('Fix the JSON syntax in the request body before sending.'); }
+  }
+  headers.set('Content-Type', type);
+  return value;
+}
+
+/** Build the actual browser request only on explicit Send. The browser owns cookies and multipart boundaries. */
+export function buildRequest(op: Operation, body: BodyChoice | undefined, data: FormData,
+  options: TryItOptions, signal: AbortSignal): Request {
+  const url = requestURL(op, data, options);
+  const headers = new Headers({Accept: op.accept ?? '*/*'});
+  for (const p of op.parameters ?? []) {
+    const values = valuesFor(p, data);
+    if (p.required && !values.length) throw Error(`Enter a value for ${p.name}.`);
+    if (p.in === 'header' && values.length) headers.set(p.name, values.join(','));
+  }
+  if (url.includes('{')) throw Error('Fill in all path parameters.');
+  return new Request(url, {
+    method: op.method, headers, signal, mode: 'same-origin', redirect: 'error',
+    credentials: options.credentials ?? 'omit', cache: 'no-store',
+    body: body ? requestBody(op, body, data, headers) : undefined,
+  });
+}
