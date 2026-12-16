@@ -1,4 +1,4 @@
-import {html, nothing} from 'lit';
+import {html, nothing, type TemplateResult} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
 import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
 import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
@@ -7,6 +7,7 @@ import '@awesome.me/webawesome/dist/components/tab-group/tab-group.js';
 import '@awesome.me/webawesome/dist/components/tab/tab.js';
 import '@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js';
 import {deriveSchemaType, resolveRefLink} from '../../utils/schema.js';
+import {modelHref} from '../../utils/doc-links.js';
 import {renderMarkdown} from '../../utils/markdown.js';
 import {renderConstraints, renderSchemaType} from '../../utils/render-helpers.js';
 import {getCachedSchemaModelByRef, getSchemaEntryByRef, preloadSchemaReferences} from '../../utils/schema-registry.js';
@@ -48,6 +49,8 @@ export class PpSchemaProperties extends LightElement {
     @property({type: Boolean, reflect: true}) condensed = false;
     @property({type: Boolean, reflect: true}) constrained = false;
     @property({attribute: 'popover-context', type: Boolean, reflect: true}) popoverContext = false;
+    /** Show the available shapes and open links separately so the editor retains its draft. */
+    @property({attribute: 'editor-preview', type: Boolean}) editorPreview = false;
     @state() private schema: any = null;
     @state() private availableWidth = 0;
     @state() private polymorphicSelections: Record<string, number> = {};
@@ -86,7 +89,10 @@ export class PpSchemaProperties extends LightElement {
                 this.schema = JSON.parse(this.schemaJson);
                 this.polymorphicSelections = {};
                 this.computeNameColumnWidth();
-                void this.primeReferencedSchemas(this.schema);
+                // A preview only needs referenced definitions for composition.
+                if (!this.editorPreview || this.schema?.allOf || this.schema?.items?.allOf) {
+                    void this.primeReferencedSchemas(this.schema);
+                }
             } catch {
                 this.schema = null;
             }
@@ -106,7 +112,7 @@ export class PpSchemaProperties extends LightElement {
     }
 
     private async primeReferencedSchemas(schema: any) {
-        await preloadSchemaReferences(schema);
+        await preloadSchemaReferences(schema, new Set(), this.editorPreview ? 'composition' : 'all');
         this.requestUpdate();
     }
 
@@ -198,6 +204,11 @@ export class PpSchemaProperties extends LightElement {
     }
 
     private renderRefAnchor(ref: string, link: { name: string; href: string }) {
+        if (this.editorPreview) {
+            const entry = getSchemaEntryByRef(ref);
+            const href = entry ? modelHref(entry.typeSlug, entry.slug) : link.href;
+            return html`<a class="ref-type-link" target="_blank" rel="noopener" href=${href}>➜ ${entry?.name ?? link.name}</a>`;
+        }
         const anchor = html`<a class="ref-type-link" href="${link.href}">\u279c ${link.name}</a>`;
         return html`
             <pp-ref-popover schema-ref="${ref}">${anchor}</pp-ref-popover>`;
@@ -243,10 +254,10 @@ export class PpSchemaProperties extends LightElement {
         });
     }
 
-    private renderCompositionRefs(refs: any[]) {
+    private renderCompositionRefs(refs: any[], label = 'Composed from') {
         return html`
             <div class="composition-refs">
-                <span class="composition-label">Composed from</span>
+                <span class="composition-label">${label}</span>
                 ${refs.map(entry => {
                     const link = resolveRefLink(entry.$ref);
                     if (!link) return nothing;
@@ -328,8 +339,12 @@ export class PpSchemaProperties extends LightElement {
         `;
     }
 
-    private renderOneOf(entries: any[], propName?: string, propDesc?: string, isRequired?: boolean, label?: string, path = '$.oneOf') {
+    private renderOneOf(entries: any[], propName?: string, propDesc?: string, isRequired?: boolean, label?: string, path = '$.oneOf'): TemplateResult | typeof nothing {
         if (!entries.length) return nothing;
+        if (this.editorPreview && (propName === COMPOSITION_ONE_OF || propName === COMPOSITION_ANY_OF)
+            && entries.every(entry => entry?.$ref && resolveRefLink(entry.$ref))) {
+            return this.renderCompositionRefs(entries, propName);
+        }
         const selectionKey = this.getPolymorphicSelectionKey(path, entries);
         const selectedIndex = this.getSelectedPolymorphicIndex(selectionKey, entries);
         const selectedEntry = entries[selectedIndex];
@@ -564,15 +579,15 @@ export class PpSchemaProperties extends LightElement {
         }
 
         const properties = target.properties || {};
-        const required = new Set(target.required || []);
+        const required = new Set<string>(target.required || []);
         const propEntries = Object.entries(properties);
         if (!propEntries.length) {
             const type = deriveSchemaType(target);
-            if (!type && !target.description) return nothing;
+            if (!type && !target.description && !target.$ref) return nothing;
             return html`
                 <div class="property scalar">
                     <div class="prop-type-col">
-                        ${type ? html`<span class="prop-type">${type}</span>` : nothing}
+                        ${this.renderType(target)}
                         ${renderConstraints(target, {labelSuffix: ':'})}
                     </div>
                     <div class="prop-desc-col">

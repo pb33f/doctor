@@ -107,6 +107,81 @@ webhooks:
 	}
 }
 
+func TestTryItCarriesSchemaLinksAfterSuccess(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: Dispatch, version: '1'}
+paths:
+  /parcels:
+    post:
+      operationId: postParcels
+      parameters: [{$ref: '#/components/parameters/Depot'}]
+      requestBody: {$ref: '#/components/requestBodies/Shipment'}
+      responses:
+        '200':
+          description: accepted
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Parcel'}
+        '204': {description: no content}
+        '400': {$ref: '#/components/responses/Invalid'}
+        default:
+          description: other failure
+          content:
+            application/json:
+              schema: {type: object, properties: {message: {type: string}}}
+components:
+  requestBodies:
+    Shipment:
+      content:
+        application/json:
+          schema: {type: array, items: {$ref: '#/components/schemas/Parcel'}}
+        application/xml:
+          schema: {$ref: '#/components/schemas/Parcel'}
+  parameters:
+    Depot: {name: depot, in: query, schema: {type: string}}
+  schemas:
+    Parcel: {type: object, properties: {code: {type: string}}}
+    Problem: {type: object, properties: {detail: {type: string}}}
+  responses:
+    Invalid:
+      description: invalid input
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+`
+	press, err := CreatePrintingPressFromBytes([]byte(spec), &PrintingPressConfig{TryIt: true})
+	require.NoError(t, err)
+	site, err := press.PressModel()
+	require.NoError(t, err)
+	require.Len(t, site.Operations, 1)
+	var op tryOperation
+	require.NoError(t, json.Unmarshal([]byte(tryItJSON(site.Operations[0], site.Root)), &op))
+	require.Len(t, op.Parameters, 1)
+	require.NotNil(t, op.Parameters[0].Ref)
+	require.Equal(t, "Depot", op.Parameters[0].Ref.Name)
+	require.Len(t, op.Bodies, 2)
+	require.NotNil(t, op.Bodies[0].ItemsRef)
+	require.Equal(t, "Parcel", op.Bodies[0].ItemsRef.Name)
+	require.NotNil(t, op.Bodies[1].SchemaRef)
+	require.Equal(t, "parcel", op.Bodies[1].SchemaRef.Slug)
+	require.Len(t, op.Responses, 4)
+	require.Len(t, op.Responses[0].Content, 1)
+	require.NotNil(t, op.Responses[0].Content[0].SchemaRef)
+	require.Equal(t, "Parcel", op.Responses[0].Content[0].SchemaRef.Name)
+	require.Empty(t, op.Responses[0].Content[0].SchemaJSON)
+	require.Equal(t, "204", op.Responses[1].Status)
+	require.Empty(t, op.Responses[1].Content)
+	require.Equal(t, "400", op.Responses[2].Status)
+	require.Len(t, op.Responses[2].Content, 1)
+	problem := op.Responses[2].Content[0]
+	require.Equal(t, "application/problem+json", problem.MediaType)
+	require.NotNil(t, problem.SchemaRef)
+	require.Equal(t, "Problem", problem.SchemaRef.Name)
+	require.Empty(t, problem.SchemaJSON)
+	require.Len(t, op.Responses[3].Content, 1)
+	require.JSONEq(t, `{"type":"object","properties":{"message":{"type":"string"}}}`, op.Responses[3].Content[0].SchemaJSON)
+}
+
 func TestTryItRebuildsCachedOperations(t *testing.T) {
 	cfg := &AggregatePrintingPressConfig{}
 	before := aggregateEntryConfigHash(cfg)

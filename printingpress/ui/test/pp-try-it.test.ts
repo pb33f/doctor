@@ -5,6 +5,7 @@
 import {transferableAbortController} from 'node:util';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import '../src/components/try-it/try-it.js';
+import {preloadSchemaReferences, resetRegistry, setSchemaRegistryEntries, seedCachedSchemaModels} from '../src/utils/schema-registry.js';
 import type {PpTryIt} from '../src/components/try-it/try-it.js';
 import type {Operation, TryItOptions} from '../src/components/try-it/request.js';
 
@@ -26,6 +27,7 @@ beforeAll(() => {
 afterEach(() => {
   document.body.replaceChildren();
   delete window.printingPressTryIt;
+  resetRegistry();
   vi.unstubAllGlobals();
 });
 
@@ -80,6 +82,75 @@ describe('Try It editor', () => {
     expect(execute.mock.calls[0][0].url).toBe(location.origin + '/depots');
     expect(el.querySelector('.example')).toBeNull();
     expect(el.querySelector('.reply-pane h2')?.textContent).toBe('Response');
+  });
+
+  it('follows the selected request, example and live error without sending the preview', async () => {
+    const ref = (name: string) => ({name, slug: name.toLowerCase(), typeSlug: 'schemas', componentType: 'schemas'});
+    const nested = {...ref('Depot_Code'), slug: 'depot-code-2'};
+    setSchemaRegistryEntries({
+      'schemas/Depot_Code': {...nested, href: 'models/schemas/depot-code-2.html', pageDataBase: 'data/depot-code-2'},
+    });
+    seedCachedSchemaModels({
+      'schemas/Problem': {...ref('Problem'), description: 'Invalid shipment.', schemaJson: JSON.stringify({
+        type: 'object', required: ['detail'], properties: {detail: {type: 'string'}, code: {$ref: '#/components/schemas/Depot_Code'}},
+      })},
+    });
+    const execute = vi.fn(async () => new Response('{"detail":"Unknown code"}', {
+      status: 400, headers: {'Content-Type': 'application/problem+json; charset=utf-8'},
+    }));
+    const el = await open({execute}, {
+      id: 'register', path: '/depots', method: 'POST',
+      bodies: [
+        {mediaType: 'application/json', itemsRef: ref('Depot'), mock: '[]'},
+        {mediaType: 'text/plain', schemaJson: '{"type":"string","minLength":2}', mock: 'test'},
+      ],
+      accept: 'application/json', example: {status: '201', json: '{}'},
+      responses: [
+        {status: '201', content: [{mediaType: 'application/json', schemaRef: ref('Receipt')}]},
+        {status: '400', content: [{mediaType: 'application/problem+json', schemaRef: ref('Problem')}]},
+      ],
+    });
+    const model = () => el.querySelector<HTMLAnchorElement>('.reply-pane pp-try-schema a');
+    expect(el.querySelector('.request .model')?.textContent?.trim()).toBe('Array<Depot>');
+    expect(model()?.href).toMatch(/models\/schemas\/receipt\.html$/);
+    expect(model()?.target).toBe('_blank');
+    const select = el.querySelector<HTMLSelectElement>('select[aria-label="Content type"]')!;
+    select.selectedIndex = 1;
+    select.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    const popup = el.querySelector<HTMLElement>('.request pp-try-schema [popover]')!;
+    popup.dispatchEvent(Object.assign(new Event('beforetoggle'), {newState: 'open'}));
+    await vi.waitFor(() => expect(popup.querySelector('pp-schema-properties')?.textContent).toContain('minLength'));
+    expect(execute).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>('.send')!.click();
+    await vi.waitFor(() => expect(model()?.href).toMatch(/models\/schemas\/problem\.html$/));
+    expect(el.querySelector('.reply-pane .model')?.textContent).not.toContain('Receipt');
+    const problem = el.querySelector<HTMLElement>('.reply-pane pp-try-schema [popover]')!;
+    problem.dispatchEvent(Object.assign(new Event('beforetoggle'), {newState: 'open'}));
+    await vi.waitFor(() => expect(problem.querySelector('.prop-name.required')?.textContent).toBe('detail'));
+    expect(problem.textContent).toContain('Invalid shipment.');
+    expect(problem.querySelector<HTMLAnchorElement>('.ref-type-link')?.href).toMatch(/depot-code-2\.html$/);
+    expect(problem.querySelector('.ref-type-link')?.getAttribute('target')).toBe('_blank');
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it('loads composition ancestors without following unrelated field references', async () => {
+    const entry = (name: string) => ({
+      componentType: 'schemas', name, slug: name.toLowerCase(), typeSlug: 'schemas',
+      href: 'models/schemas/' + name.toLowerCase() + '.html', pageDataBase: 'data/' + name,
+    });
+    setSchemaRegistryEntries({'schemas/Base': entry('Base'), 'schemas/Depot': entry('Depot')});
+    const fetch = vi.fn(async () => new Response(JSON.stringify({model: {
+      ...entry('Base'), schemaJson: '{"properties":{"depot":{"$ref":"#/components/schemas/Depot"}}}',
+    }})));
+    vi.stubGlobal('fetch', fetch);
+    document.body.dataset.ppAssetMode = 'served';
+    try {
+      await preloadSchemaReferences({allOf: [{$ref: '#/components/schemas/Base'}]}, new Set(), 'composition');
+      expect(fetch).toHaveBeenCalledExactlyOnceWith('data/Base.json');
+    } finally {
+      delete document.body.dataset.ppAssetMode;
+    }
   });
 
   it('allows the host to exclude operations without resolving any inputs', async () => {
@@ -177,10 +248,13 @@ describe('Try It editor', () => {
   it('aborts the request and drops its result when closed', async () => {
     let finish!: (response: Response) => void;
     const fetch = vi.fn((_req: Request) => new Promise<Response>(resolve => { finish = resolve; }));
-    vi.stubGlobal('fetch', fetch);
+    // Web Awesome also fetches its icons. Only hold the API request open.
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => input instanceof Request
+      ? fetch(input) : Promise.resolve(new Response(null, {status: 404})));
     const el = await open({}, {id: 'depots', method: 'GET', path: '/depots'});
     el.querySelector<HTMLButtonElement>('.send')!.click();
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    expect(fetch.mock.calls[0][0].url).toBe(location.origin + '/depots');
     el.querySelector<HTMLButtonElement>('.close')!.click();
     expect(fetch.mock.calls[0][0].signal.aborted).toBe(true);
     finish(new Response('stale'));

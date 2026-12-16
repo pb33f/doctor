@@ -204,6 +204,22 @@ a.ref-type-link:hover {
     display: none;
 }
 
+:scope:not(pp-slot):is([editor-preview]) a.ref-type-link {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+:scope:not(pp-slot):is([editor-preview]) .composition-ref-entry {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+:scope:not(pp-slot):is([editor-preview]) .composition-ref-desc {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+}
+
 :scope:not(pp-slot):is([compact]) .composition-label {
     display: block;
 }

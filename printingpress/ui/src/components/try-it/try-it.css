@@ -255,6 +255,8 @@ textarea { resize: vertical; font: 13px/1.6 var(--editor-mono); overflow-wrap: a
 .actions { font-size: 13px; color: var(--secondary); }
 .actions span { overflow-wrap: anywhere; }
 .empty { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; overflow: auto; }
+.group + pp-try-schema, .help pp-try-schema { margin-block: 6px; }
+.result > pp-try-schema { margin: -4px 0 10px; }
 .result { flex: 1; padding: 0 var(--pad) 18px; }
 .stats {
     font: 12px/1.5 var(--editor-mono);

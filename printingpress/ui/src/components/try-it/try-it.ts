@@ -8,8 +8,9 @@ import {keyed} from 'lit/directives/keyed.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 import '../shared/code-viewer.js';
 import {bodyExample, buildRequest, fieldKey, formFields, indentJSON, isJSON, requestURL,
-  type Choice, type Operation, type TryItOptions} from './request.js';
-import {byteSize, readReply, type Reply} from './response.js';
+  type BodyChoice, type Choice, type Operation, type TryItOptions} from './request.js';
+import './schema.js';
+import {byteSize, readReply, responseMedia, type Reply} from './response.js';
 import {inputField, picker} from './fields.js';
 
 const play = html`<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -202,6 +203,11 @@ export class PpTryIt extends LightElement {
     }
   }
 
+  private schema(media: BodyChoice | undefined, label: string) {
+    if (!media || !(media.schemaRef || media.itemsRef || media.schemaJson || media.formSchema)) return nothing;
+    return keyed(media, html`<pp-try-schema .media=${media} .label=${label}></pp-try-schema>`);
+  }
+
   private renderBody() {
     const body = this.body;
     if (!body) return nothing;
@@ -214,6 +220,7 @@ export class PpTryIt extends LightElement {
           this.clearResult();
         }}>${types.map(b => html`<option>${b.mediaType}</option>`)}</select>`) : html`<code>${body.mediaType}</code>`}
       </div>
+      ${this.schema(body, 'Request schema')}
       ${keyed(body.mediaType, body.formSchema ? formFields(body).map(p => inputField({...p, required: this.op.bodyRequired && p.required})) :
         body.mediaType === 'application/octet-stream' ? html`<input type="file" name="body"
           aria-label="Request file" ?required=${this.op.bodyRequired}>` :
@@ -264,6 +271,7 @@ export class PpTryIt extends LightElement {
     const reply = this.reply;
     const example = this.example;
     if (example) return html`<div class="result example">
+      ${this.schema(responseMedia(this.op, example.status, this.op.accept ?? ''), 'Response schema')}
       <div class="payload"><pp-code-viewer .code=${example.json}></pp-code-viewer></div>
       <p>Send the request to see the live response.</p>
     </div>`;
@@ -274,6 +282,7 @@ export class PpTryIt extends LightElement {
       <div class="stats" role="status"><span class=${reply.status >= 400 ? 'failed' : 'success'}>${reply.status} ${reply.reason}</span>
         <span>${Math.round(reply.elapsed)} ms</span><span>${byteSize(reply.size)}</span>
         <code>${reply.mediaType}</code></div>
+      ${this.schema(responseMedia(this.op, String(reply.status), reply.mediaType), 'Response schema')}
       ${reply.status === 401 ? html`<p role="status">Authentication required. Sign in and try again.</p>` : nothing}
       ${reply.truncated ? html`<p role="status">Stopped at ${byteSize(reply.size)}. This response is incomplete.</p>` : nothing}
       <div class="actions">

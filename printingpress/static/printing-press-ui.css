@@ -3,7 +3,7 @@
 @layer pp-base, pp-host, page, pp-reset, pp-host-nested;
 
 @layer pp-host {
-  @scope (pp-asyncapi-action) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-asyncapi-action) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline-flex;
     justify-self: end;
@@ -23,7 +23,7 @@
 }
   }
 
-  @scope (pp-asyncapi-protocol) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-asyncapi-protocol) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline-flex;
     min-width: 0;
@@ -34,7 +34,7 @@
    text case decides whether they show in capitals. */
   }
 
-  @scope (pp-class-diagram) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-class-diagram) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     container-type: inline-size;
@@ -71,7 +71,7 @@
 }
   }
 
-  @scope (pp-code-viewer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-code-viewer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
@@ -108,7 +108,7 @@
    continued strings inset and let long unbroken values fit a narrow pane. */
   }
 
-  @scope (pp-cross-refs) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-cross-refs) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-top: var(--global-padding);
@@ -117,7 +117,7 @@
 }
   }
 
-  @scope (pp-try-it) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-try-it) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     /* The server emits the host before the editor can decide whether to show
        its button. Size the grid here so the path wraps only once. */
@@ -151,7 +151,11 @@
 }
   }
 
-  @scope (pp-curl-command) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-try-schema) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
+:where(:scope:not(pp-slot)) { display: block; min-width: 0; }
+  }
+
+  @scope (pp-curl-command) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 
 :where(:scope:not(pp-slot)) {
@@ -163,7 +167,7 @@
 /* The variant choice the server writes: a native select. */
   }
 
-  @scope (pp-diagnostics-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-diagnostics-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-top: var(--global-padding-double);
@@ -172,7 +176,7 @@
 /* The sort choice: a small outlined button, as a terminal label. */
   }
 
-  @scope (pp-example-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-example-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The icon buttons a component draws: wa-buttons. */
 
 /* The copy tooltip a component draws keeps the roomier padding. */
@@ -184,7 +188,7 @@
 }
   }
 
-  @scope (pp-example-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-example-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 
 /* The icon buttons a component draws: wa-buttons. */
@@ -212,13 +216,13 @@
 }
   }
 
-  @scope (pp-extensions) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-extensions) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-focused-explorer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-focused-explorer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
@@ -229,7 +233,7 @@
    and the drawn toolbar (its buttons) take the same space. */
   }
 
-  @scope (pp-icon-title) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-icon-title) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: flex;
     align-items: flex-start;
@@ -237,7 +241,7 @@
 }
   }
 
-  @scope (pp-inline-code) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-inline-code) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The icon buttons a component draws: wa-buttons. */
 
 /* The copy tooltip a component draws keeps the roomier padding. */
@@ -250,7 +254,7 @@
 }
   }
 
-  @scope (pp-media-type-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-media-type-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -285,7 +289,7 @@
 /* The media-type choice the server writes: a native select in each block. */
   }
 
-  @scope (pp-mermaid) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-mermaid) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     container-type: inline-size;
@@ -322,13 +326,13 @@
 }
   }
 
-  @scope (pp-model-card) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-model-card) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-model-page) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-model-page) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -368,7 +372,7 @@
 /* Right pane: flush example, primary accent colors */
   }
 
-  @scope (pp-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     padding: var(--global-padding);
@@ -382,7 +386,7 @@
 /* The filter box, and the flat list of rows that match it. */
   }
 
-  @scope (pp-nav-model-group) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-model-group) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -397,7 +401,7 @@
    a theme shows it, so the default look keeps the chevron alone. */
   }
 
-  @scope (pp-nav-model-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-model-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -425,13 +429,13 @@
    a theme shows it, so the default look keeps the chevron alone. */
   }
 
-  @scope (pp-nav-operation) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-operation) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-nav-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -446,7 +450,7 @@
    keeps the chevron alone. */
   }
 
-  @scope (pp-operation-callbacks) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-operation-callbacks) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -458,7 +462,7 @@
 }
   }
 
-  @scope (pp-operation-parameters) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-operation-parameters) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -481,7 +485,7 @@
 /* Narrow screens: parameter rows stack their columns. */
   }
 
-  @scope (pp-operation-responses) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-operation-responses) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -515,7 +519,7 @@
 /* Narrow screens: header and link rows stack their columns. */
   }
 
-  @scope (pp-page-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-page-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     position: fixed;
@@ -530,13 +534,13 @@
 }
   }
 
-  @scope (pp-problems-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-problems-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-raw-viewer-btn) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-raw-viewer-btn) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline-block;
 }
@@ -546,7 +550,7 @@
 /* A native button, drawn on the first paint, at the size the Shoelace text button had. */
   }
 
-  @scope (pp-ref-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-ref-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-bottom: var(--global-padding);
@@ -554,7 +558,7 @@
 }
   }
 
-  @scope (pp-ref-popover) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-ref-popover) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline;
     position: relative;
@@ -565,7 +569,7 @@
 }
   }
 
-  @scope (pp-schema-properties) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-schema-properties) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* A type's attributes sit one step in from the type, so the type and its
    attributes read apart. --pp-constraints-indent sets the step. */
 
@@ -597,7 +601,7 @@
 /* Narrow containers (a phone): every row stacks its columns. */
   }
 
-  @scope (pp-security-scheme) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-security-scheme) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -614,7 +618,7 @@
 /* Scopes — reuse the same .property grid for alignment */
   }
 
-  @scope (pp-violation-stats) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-violation-stats) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: var(--global-padding) 0 var(--global-padding-double);
@@ -626,19 +630,19 @@
 }
 
 @layer pp-reset {
-  @scope (pp-asyncapi-action:is(:defined, [data-pp-ssr]), pp-asyncapi-protocol:is(:defined, [data-pp-ssr]), pp-class-diagram:is(:defined, [data-pp-ssr]), pp-code-viewer:is(:defined, [data-pp-ssr]), pp-cross-refs:is(:defined, [data-pp-ssr]), pp-try-it:is(:defined, [data-pp-ssr]), pp-curl-command:is(:defined, [data-pp-ssr]), pp-diagnostics-list:is(:defined, [data-pp-ssr]), pp-example-drawer:is(:defined, [data-pp-ssr]), pp-example-selector:is(:defined, [data-pp-ssr]), pp-extensions:is(:defined, [data-pp-ssr]), pp-focused-explorer:is(:defined, [data-pp-ssr]), pp-icon-title:is(:defined, [data-pp-ssr]), pp-inline-code:is(:defined, [data-pp-ssr]), pp-media-type-selector:is(:defined, [data-pp-ssr]), pp-mermaid:is(:defined, [data-pp-ssr]), pp-model-card:is(:defined, [data-pp-ssr]), pp-model-page:is(:defined, [data-pp-ssr]), pp-nav:is(:defined, [data-pp-ssr]), pp-nav-model-group:is(:defined, [data-pp-ssr]), pp-nav-model-tag:is(:defined, [data-pp-ssr]), pp-nav-operation:is(:defined, [data-pp-ssr]), pp-nav-tag:is(:defined, [data-pp-ssr]), pp-operation-callbacks:is(:defined, [data-pp-ssr]), pp-operation-parameters:is(:defined, [data-pp-ssr]), pp-operation-responses:is(:defined, [data-pp-ssr]), pp-page-nav:is(:defined, [data-pp-ssr]), pp-problems-drawer:is(:defined, [data-pp-ssr]), pp-raw-viewer-btn:is(:defined, [data-pp-ssr]), pp-ref-list:is(:defined, [data-pp-ssr]), pp-ref-popover:is(:defined, [data-pp-ssr]), pp-schema-properties:is(:defined, [data-pp-ssr]), pp-security-scheme:is(:defined, [data-pp-ssr]), pp-violation-stats:is(:defined, [data-pp-ssr])) to (:scope pp-slot[data-pp-owner="page"] > *) {
+  @scope (pp-asyncapi-action:is(:defined, [data-pp-ssr]), pp-asyncapi-protocol:is(:defined, [data-pp-ssr]), pp-class-diagram:is(:defined, [data-pp-ssr]), pp-code-viewer:is(:defined, [data-pp-ssr]), pp-cross-refs:is(:defined, [data-pp-ssr]), pp-try-it:is(:defined, [data-pp-ssr]), pp-try-schema:is(:defined, [data-pp-ssr]), pp-curl-command:is(:defined, [data-pp-ssr]), pp-diagnostics-list:is(:defined, [data-pp-ssr]), pp-example-drawer:is(:defined, [data-pp-ssr]), pp-example-selector:is(:defined, [data-pp-ssr]), pp-extensions:is(:defined, [data-pp-ssr]), pp-focused-explorer:is(:defined, [data-pp-ssr]), pp-icon-title:is(:defined, [data-pp-ssr]), pp-inline-code:is(:defined, [data-pp-ssr]), pp-media-type-selector:is(:defined, [data-pp-ssr]), pp-mermaid:is(:defined, [data-pp-ssr]), pp-model-card:is(:defined, [data-pp-ssr]), pp-model-page:is(:defined, [data-pp-ssr]), pp-nav:is(:defined, [data-pp-ssr]), pp-nav-model-group:is(:defined, [data-pp-ssr]), pp-nav-model-tag:is(:defined, [data-pp-ssr]), pp-nav-operation:is(:defined, [data-pp-ssr]), pp-nav-tag:is(:defined, [data-pp-ssr]), pp-operation-callbacks:is(:defined, [data-pp-ssr]), pp-operation-parameters:is(:defined, [data-pp-ssr]), pp-operation-responses:is(:defined, [data-pp-ssr]), pp-page-nav:is(:defined, [data-pp-ssr]), pp-problems-drawer:is(:defined, [data-pp-ssr]), pp-raw-viewer-btn:is(:defined, [data-pp-ssr]), pp-ref-list:is(:defined, [data-pp-ssr]), pp-ref-popover:is(:defined, [data-pp-ssr]), pp-schema-properties:is(:defined, [data-pp-ssr]), pp-security-scheme:is(:defined, [data-pp-ssr]), pp-violation-stats:is(:defined, [data-pp-ssr])) to (:scope pp-slot[data-pp-owner="page"] > *) {
     :where(a, abbr, address, article, aside, b, blockquote, br, button, caption, code, dd, del, details, dfn, div, dl, dt, em, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, i, img, input, ins, kbd, label, legend, li, main, mark, nav, ol, p, pre, q, s, samp, section, select, small, span, strong, sub, summary, sup, table, tbody, td, textarea, tfoot, th, thead, time, tr, u, ul, var),
     :where(a, abbr, address, article, aside, b, blockquote, br, button, caption, code, dd, del, details, dfn, div, dl, dt, em, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, i, img, input, ins, kbd, label, legend, li, main, mark, nav, ol, p, pre, q, s, samp, section, select, small, span, strong, sub, summary, sup, table, tbody, td, textarea, tfoot, th, thead, time, tr, u, ul, var)::before,
     :where(a, abbr, address, article, aside, b, blockquote, br, button, caption, code, dd, del, details, dfn, div, dl, dt, em, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, i, img, input, ins, kbd, label, legend, li, main, mark, nav, ol, p, pre, q, s, samp, section, select, small, span, strong, sub, summary, sup, table, tbody, td, textarea, tfoot, th, thead, time, tr, u, ul, var)::after,
     :where(a, abbr, address, article, aside, b, blockquote, br, button, caption, code, dd, del, details, dfn, div, dl, dt, em, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, i, img, input, ins, kbd, label, legend, li, main, mark, nav, ol, p, pre, q, s, samp, section, select, small, span, strong, sub, summary, sup, table, tbody, td, textarea, tfoot, th, thead, time, tr, u, ul, var)::marker,
-    :where(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-try-it, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats, pp-attention-box, pp-class-graph, pp-explorer, pp-http-method, pp-model-icon, pp-paginated-list, pp-paginator, pp-render-operation-path, pp-terminal-example) {
+    :where(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-try-it, pp-try-schema, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-violation-stats, pp-attention-box, pp-class-graph, pp-explorer, pp-http-method, pp-model-icon, pp-paginated-list, pp-paginator, pp-render-operation-path, pp-terminal-example) {
       all: revert;
     }
   }
 }
 
 @layer pp-host-nested {
-  @scope (pp-asyncapi-action[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-asyncapi-action[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline-flex;
     justify-self: end;
@@ -658,7 +662,7 @@
 }
   }
 
-  @scope (pp-asyncapi-protocol[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-asyncapi-protocol[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline-flex;
     min-width: 0;
@@ -669,7 +673,7 @@
    text case decides whether they show in capitals. */
   }
 
-  @scope (pp-class-diagram[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-class-diagram[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     container-type: inline-size;
@@ -706,7 +710,7 @@
 }
   }
 
-  @scope (pp-code-viewer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-code-viewer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
@@ -743,7 +747,7 @@
    continued strings inset and let long unbroken values fit a narrow pane. */
   }
 
-  @scope (pp-cross-refs[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-cross-refs[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-top: var(--global-padding);
@@ -752,7 +756,7 @@
 }
   }
 
-  @scope (pp-try-it[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-try-it[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     /* The server emits the host before the editor can decide whether to show
        its button. Size the grid here so the path wraps only once. */
@@ -786,7 +790,11 @@
 }
   }
 
-  @scope (pp-curl-command[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-try-schema[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
+:where(:scope:not(pp-slot)) { display: block; min-width: 0; }
+  }
+
+  @scope (pp-curl-command[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 
 :where(:scope:not(pp-slot)) {
@@ -798,7 +806,7 @@
 /* The variant choice the server writes: a native select. */
   }
 
-  @scope (pp-diagnostics-list[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-diagnostics-list[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-top: var(--global-padding-double);
@@ -807,7 +815,7 @@
 /* The sort choice: a small outlined button, as a terminal label. */
   }
 
-  @scope (pp-example-drawer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-example-drawer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The icon buttons a component draws: wa-buttons. */
 
 /* The copy tooltip a component draws keeps the roomier padding. */
@@ -819,7 +827,7 @@
 }
   }
 
-  @scope (pp-example-selector[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-example-selector[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 
 /* The icon buttons a component draws: wa-buttons. */
@@ -847,13 +855,13 @@
 }
   }
 
-  @scope (pp-extensions[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-extensions[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-focused-explorer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-focused-explorer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
@@ -864,7 +872,7 @@
    and the drawn toolbar (its buttons) take the same space. */
   }
 
-  @scope (pp-icon-title[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-icon-title[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: flex;
     align-items: flex-start;
@@ -872,7 +880,7 @@
 }
   }
 
-  @scope (pp-inline-code[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-inline-code[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* The icon buttons a component draws: wa-buttons. */
 
 /* The copy tooltip a component draws keeps the roomier padding. */
@@ -885,7 +893,7 @@
 }
   }
 
-  @scope (pp-media-type-selector[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-media-type-selector[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -920,7 +928,7 @@
 /* The media-type choice the server writes: a native select in each block. */
   }
 
-  @scope (pp-mermaid[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-mermaid[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     container-type: inline-size;
@@ -957,13 +965,13 @@
 }
   }
 
-  @scope (pp-model-card[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-model-card[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-model-page[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-model-page[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -1003,7 +1011,7 @@
 /* Right pane: flush example, primary accent colors */
   }
 
-  @scope (pp-nav[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     padding: var(--global-padding);
@@ -1017,7 +1025,7 @@
 /* The filter box, and the flat list of rows that match it. */
   }
 
-  @scope (pp-nav-model-group[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-model-group[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -1032,7 +1040,7 @@
    a theme shows it, so the default look keeps the chevron alone. */
   }
 
-  @scope (pp-nav-model-tag[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-model-tag[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -1060,13 +1068,13 @@
    a theme shows it, so the default look keeps the chevron alone. */
   }
 
-  @scope (pp-nav-operation[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-operation[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-nav-tag[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-nav-tag[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: 0;
@@ -1081,7 +1089,7 @@
    keeps the chevron alone. */
   }
 
-  @scope (pp-operation-callbacks[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-operation-callbacks[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -1093,7 +1101,7 @@
 }
   }
 
-  @scope (pp-operation-parameters[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-operation-parameters[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -1116,7 +1124,7 @@
 /* Narrow screens: parameter rows stack their columns. */
   }
 
-  @scope (pp-operation-responses[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-operation-responses[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -1150,7 +1158,7 @@
 /* Narrow screens: header and link rows stack their columns. */
   }
 
-  @scope (pp-page-nav[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-page-nav[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     position: fixed;
@@ -1165,13 +1173,13 @@
 }
   }
 
-  @scope (pp-problems-drawer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-problems-drawer[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
 }
   }
 
-  @scope (pp-raw-viewer-btn[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-raw-viewer-btn[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline-block;
 }
@@ -1181,7 +1189,7 @@
 /* A native button, drawn on the first paint, at the size the Shoelace text button had. */
   }
 
-  @scope (pp-ref-list[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-ref-list[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin-bottom: var(--global-padding);
@@ -1189,7 +1197,7 @@
 }
   }
 
-  @scope (pp-ref-popover[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-ref-popover[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: inline;
     position: relative;
@@ -1200,7 +1208,7 @@
 }
   }
 
-  @scope (pp-schema-properties[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-schema-properties[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 /* A type's attributes sit one step in from the type, so the type and its
    attributes read apart. --pp-constraints-indent sets the step. */
 
@@ -1232,7 +1240,7 @@
 /* Narrow containers (a phone): every row stacks its columns. */
   }
 
-  @scope (pp-security-scheme[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-security-scheme[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     font-family: var(--font-stack, BerkeleyMono-Regular, Roboto Mono, Monaco, Menlo, monospace);
@@ -1249,7 +1257,7 @@
 /* Scopes — reuse the same .property grid for alignment */
   }
 
-  @scope (pp-violation-stats[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *, :scope pp-slot > *) {
+  @scope (pp-violation-stats[data-pp-owner]:not([data-pp-owner="page"])) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *, :scope pp-slot > *) {
 :where(:scope:not(pp-slot)) {
     display: block;
     margin: var(--global-padding) 0 var(--global-padding-double);
@@ -1325,7 +1333,7 @@
     }
 }
 
-@scope (pp-asyncapi-action) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-asyncapi-action"])), :scope pp-slot:not([data-pp-owner="pp-asyncapi-action"]) > *) {
+@scope (pp-asyncapi-action) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-asyncapi-action"])), :scope pp-slot:not([data-pp-owner="pp-asyncapi-action"]) > *) {
 .action {
     display: inline-flex;
     align-items: center;
@@ -1348,7 +1356,7 @@ wa-icon {
 }
 }
 
-@scope (pp-asyncapi-protocol) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-asyncapi-protocol"])), :scope pp-slot:not([data-pp-owner="pp-asyncapi-protocol"]) > *) {
+@scope (pp-asyncapi-protocol) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-asyncapi-protocol"])), :scope pp-slot:not([data-pp-owner="pp-asyncapi-protocol"]) > *) {
 .protocol,
   h1 {
     display: inline-flex;
@@ -1510,7 +1518,7 @@ h1 {
 }
 }
 
-@scope (pp-class-diagram) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-class-diagram"])), :scope pp-slot:not([data-pp-owner="pp-class-diagram"]) > *) {
+@scope (pp-class-diagram) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-class-diagram"])), :scope pp-slot:not([data-pp-owner="pp-class-diagram"]) > *) {
 .diagram-wrapper {
     border-radius: 0;
     overflow: hidden;
@@ -1968,7 +1976,7 @@ pre {
 }
 }
 
-@scope (pp-code-viewer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-code-viewer"])), :scope pp-slot:not([data-pp-owner="pp-code-viewer"]) > *) {
+@scope (pp-code-viewer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-code-viewer"])), :scope pp-slot:not([data-pp-owner="pp-code-viewer"]) > *) {
 /* ── Plain mode (no line numbers) ── */
 
 pre {
@@ -2260,7 +2268,7 @@ pp-example-drawer :scope:not([line-numbers]) pre.language-json {
 }
 }
 
-@scope (pp-try-it) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-try-it"])), :scope pp-slot:not([data-pp-owner="pp-try-it"]) > *) {
+@scope (pp-try-it) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-try-it"])), :scope pp-slot:not([data-pp-owner="pp-try-it"]) > *) {
 *, *::before, *::after { box-sizing: border-box; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button, .heading, .context, .stats, .actions, .group, .bar, .target, header, footer, .warning {
@@ -2488,6 +2496,8 @@ textarea { resize: vertical; font: 13px/1.6 var(--editor-mono); overflow-wrap: a
 .actions { font-size: 13px; color: var(--secondary); }
 .actions span { overflow-wrap: anywhere; }
 .empty { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; overflow: auto; }
+.group + pp-try-schema, .help pp-try-schema { margin-block: 6px; }
+.result > pp-try-schema { margin: -4px 0 10px; }
 .result { flex: 1; padding: 0 var(--pad) 18px; }
 .stats {
     font: 12px/1.5 var(--editor-mono);
@@ -2575,7 +2585,165 @@ button:is(.launch, .send):enabled:active { box-shadow: var(--corporate-primary-a
 }
 }
 
-@scope (pp-curl-command) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-curl-command"])), :scope pp-slot:not([data-pp-owner="pp-curl-command"]) > *) {
+@scope (pp-try-schema) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-try-schema"])), :scope pp-slot:not([data-pp-owner="pp-try-schema"]) > *) {
+.schema-line, .title, button { display: flex; align-items: center; gap: 8px; }
+.schema-line { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
+.model, .title { font: 500 13.5px/1.5 var(--editor-mono); overflow-wrap: anywhere; min-width: 0; }
+a, a:visited { color: var(--active); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--corporate-accent-line, currentColor); }
+a:hover { text-decoration-color: currentColor; }
+a wa-icon { font-size: 11px; margin-inline-start: 5px; }
+button {
+    padding: 5px 8px;
+    gap: 6px;
+    border: 0;
+    border-radius: 6px;
+    min-height: 30px;
+    color: var(--secondary);
+    background: transparent;
+    font: 500 13px/1.4 var(--ui);
+    cursor: pointer;
+}
+button wa-icon { font-size: 14px; }
+button:hover, .inspect:first-child, .schema-line:has(:popover-open) .inspect {
+    color: var(--active);
+    background: var(--tint);
+}
+:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+[popover] {
+    --width: min(var(--preview-width, 560px), 100vw - 32px);
+    box-sizing: border-box;
+    position: fixed;
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+    inset: var(--top) auto auto clamp(16px, var(--left), 100vw - var(--width) - 16px);
+    width: var(--width);
+    max-height: var(--height);
+    overflow: hidden;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    color: var(--text-ink);
+    background: var(--entry);
+    box-shadow: 0 14px 45px rgb(0 0 0 / 22%);
+    font: 400 14px/1.5 var(--ui);
+    white-space: normal;
+}
+[popover]:popover-open { display: flex; flex-direction: column; }
+.title { justify-content: space-between; padding: 9px 10px 9px 16px; border-bottom: 1px solid var(--line-rule); }
+.title button { flex: none; }
+.legend { display: none; }
+[popover]:has(.property .required-badge) .legend {
+    display: var(--pp-field-legend, none);
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    margin-left: auto;
+    color: var(--secondary);
+    font: 400 12px/1.4 var(--ui);
+}
+.legend .required-badge-placeholder { margin-left: 6px; }
+@container (max-width: 360px) {
+    .title { flex-wrap: wrap; row-gap: 2px; }
+    .title button { margin-left: auto; }
+    .title > a { min-width: 0; flex: 1; }
+    [popover]:has(.property .required-badge) .legend { order: 1; flex-basis: 100%; margin: 0 0 4px; }
+}
+.fields { overflow: auto; overscroll-behavior: contain; padding: 0 18px 12px; overflow-wrap: anywhere; }
+.fields:focus-visible { outline-offset: -3px; }
+.fields > span { display: block; padding-top: 12px; }
+.fields .pp-markdown { color: var(--secondary); font-size: 13.5px; }
+.fields .pp-markdown p { margin: 12px 0; }
+@media (max-width: 740px) {
+    button { min-height: 40px; }
+    [popover] {
+        inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
+        width: auto;
+        max-height: 78dvh;
+        box-shadow: 0 0 0 100vmax rgb(0 0 0 / 32%);
+    }
+}
+
+.pp-markdown,
+    .pp-markdown-inline {
+    color: var(--font-color-sub1);
+}
+
+.pp-markdown > :first-child,
+    .pp-markdown-inline > :first-child {
+    margin-top: 0;
+}
+
+.pp-markdown > :last-child,
+    .pp-markdown-inline > :last-child {
+    margin-bottom: 0;
+}
+
+.pp-markdown p,
+    .pp-markdown ul,
+    .pp-markdown ol,
+    .pp-markdown pre,
+    .pp-markdown blockquote {
+    margin: 0 0 var(--global-padding) 0;
+}
+
+.pp-markdown ul,
+    .pp-markdown ol {
+    padding-left: var(--global-padding)
+}
+
+.pp-markdown li + li {
+    margin-top: calc(var(--global-padding) / 2);
+}
+
+.pp-markdown a,
+    .pp-markdown-inline a {
+    color: var(--primary-color);
+    text-decoration: none;
+}
+
+.pp-markdown a:hover,
+    .pp-markdown-inline a:hover {
+    text-decoration: underline;
+}
+
+.pp-markdown code,
+    .pp-markdown-inline code {
+    font-family: var(--font-stack-bold), monospace;
+    color: var(--primary-color);
+    background-color: transparent;
+    padding: 0;
+}
+
+.pp-markdown pre {
+    overflow-x: auto;
+    padding: var(--global-padding);
+    border-left: 2px solid var(--secondary-color);
+}
+
+.pp-markdown pre code {
+    border: none;
+    padding: 0;
+    background: transparent;
+}
+
+.pp-markdown blockquote {
+    margin-left: 0;
+    padding-left: var(--global-padding-double);
+    border-left: 2px solid var(--warn-color);
+    color: var(--font-color-sub2);
+}
+
+.pp-markdown-inline {
+    display: inline-block;
+}
+
+.pp-markdown-inline p {
+    display: inline;
+    margin: 0;
+}
+}
+
+@scope (pp-curl-command) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-curl-command"])), :scope pp-slot:not([data-pp-owner="pp-curl-command"]) > *) {
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 wa-dropdown > wa-button {
     margin-top: var(--global-padding-double);
@@ -2703,7 +2871,7 @@ wa-dropdown > wa-button {
 }
 }
 
-@scope (pp-diagnostics-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-diagnostics-list"])), :scope pp-slot:not([data-pp-owner="pp-diagnostics-list"]) > *) {
+@scope (pp-diagnostics-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-diagnostics-list"])), :scope pp-slot:not([data-pp-owner="pp-diagnostics-list"]) > *) {
 .pp-markdown,
     .pp-markdown-inline {
     color: var(--font-color-sub1);
@@ -3122,7 +3290,7 @@ pp-paginator {
 }
 }
 
-@scope (pp-example-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-example-drawer"])), :scope pp-slot:not([data-pp-owner="pp-example-drawer"]) > *) {
+@scope (pp-example-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-example-drawer"])), :scope pp-slot:not([data-pp-owner="pp-example-drawer"]) > *) {
 .code-container {
     position: relative;
 }
@@ -3294,7 +3462,7 @@ pp-code-viewer {
 }
 }
 
-@scope (pp-example-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-example-selector"])), :scope pp-slot:not([data-pp-owner="pp-example-selector"]) > *) {
+@scope (pp-example-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-example-selector"])), :scope pp-slot:not([data-pp-owner="pp-example-selector"]) > *) {
 /* The trigger: an outlined wa-button with the text of a terminal label. */
 wa-dropdown > wa-button {
     margin-top: var(--global-padding-double);
@@ -3614,7 +3782,7 @@ pp-code-viewer {
 }
 }
 
-@scope (pp-extensions) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-extensions"])), :scope pp-slot:not([data-pp-owner="pp-extensions"]) > *) {
+@scope (pp-extensions) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-extensions"])), :scope pp-slot:not([data-pp-owner="pp-extensions"]) > *) {
 .ext-grid {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -3648,7 +3816,7 @@ pp-code-viewer {
 }
 }
 
-@scope (pp-focused-explorer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-focused-explorer"])), :scope pp-slot:not([data-pp-owner="pp-focused-explorer"]) > *) {
+@scope (pp-focused-explorer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-focused-explorer"])), :scope pp-slot:not([data-pp-owner="pp-focused-explorer"]) > *) {
 .explorer-wrapper {
     border-radius: 0;
     overflow: hidden;
@@ -3695,7 +3863,7 @@ h2 {
 }
 }
 
-@scope (pp-icon-title) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-icon-title"])), :scope pp-slot:not([data-pp-owner="pp-icon-title"]) > *) {
+@scope (pp-icon-title) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-icon-title"])), :scope pp-slot:not([data-pp-owner="pp-icon-title"]) > *) {
 pp-model-icon {
     flex-shrink: 0;
     margin-top: var(--icon-title-icon-offset, 0.2em);
@@ -3711,7 +3879,7 @@ h1, h2, h3, h4 {
 }
 }
 
-@scope (pp-inline-code) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-inline-code"])), :scope pp-slot:not([data-pp-owner="pp-inline-code"]) > *) {
+@scope (pp-inline-code) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-inline-code"])), :scope pp-slot:not([data-pp-owner="pp-inline-code"]) > *) {
 .code-container {
     position: relative;
 }
@@ -3832,7 +4000,7 @@ h3 {
 }
 }
 
-@scope (pp-media-type-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-media-type-selector"])), :scope pp-slot:not([data-pp-owner="pp-media-type-selector"]) > *) {
+@scope (pp-media-type-selector) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-media-type-selector"])), :scope pp-slot:not([data-pp-owner="pp-media-type-selector"]) > *) {
 .sr-only {
     position: absolute;
     width: 1px;
@@ -4177,7 +4345,7 @@ wa-dropdown-item:hover,
 }
 }
 
-@scope (pp-mermaid) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-mermaid"])), :scope pp-slot:not([data-pp-owner="pp-mermaid"]) > *) {
+@scope (pp-mermaid) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-mermaid"])), :scope pp-slot:not([data-pp-owner="pp-mermaid"]) > *) {
 .diagram-wrapper {
     border-radius: 0;
     overflow: hidden;
@@ -4635,7 +4803,7 @@ pre {
 }
 }
 
-@scope (pp-model-card) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-model-card"])), :scope pp-slot:not([data-pp-owner="pp-model-card"]) > *) {
+@scope (pp-model-card) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-model-card"])), :scope pp-slot:not([data-pp-owner="pp-model-card"]) > *) {
 .pp-markdown,
     .pp-markdown-inline {
     color: var(--font-color-sub1);
@@ -4752,7 +4920,7 @@ p {
 }
 }
 
-@scope (pp-model-page) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-model-page"])), :scope pp-slot:not([data-pp-owner="pp-model-page"]) > *) {
+@scope (pp-model-page) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-model-page"])), :scope pp-slot:not([data-pp-owner="pp-model-page"]) > *) {
 .sr-only {
     position: absolute;
     width: 1px;
@@ -5247,7 +5415,7 @@ a.ref-type-link:hover {
 }
 }
 
-@scope (pp-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav"])), :scope pp-slot:not([data-pp-owner="pp-nav"]) > *) {
+@scope (pp-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav"])), :scope pp-slot:not([data-pp-owner="pp-nav"]) > *) {
 .nav-home {
     text-transform: var(--pp-text-case);
     display: flex;
@@ -5821,7 +5989,7 @@ h4 {
 }
 }
 
-@scope (pp-nav-model-group) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-model-group"])), :scope pp-slot:not([data-pp-owner="pp-nav-model-group"]) > *) {
+@scope (pp-nav-model-group) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-model-group"])), :scope pp-slot:not([data-pp-owner="pp-nav-model-group"]) > *) {
 .group-header {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -6011,7 +6179,7 @@ li a.active .model-name {
 }
 }
 
-@scope (pp-nav-model-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-model-tag"])), :scope pp-slot:not([data-pp-owner="pp-nav-model-tag"]) > *) {
+@scope (pp-nav-model-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-model-tag"])), :scope pp-slot:not([data-pp-owner="pp-nav-model-tag"]) > *) {
 .tag-header {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -6424,7 +6592,7 @@ li a.active .model-name {
 }
 }
 
-@scope (pp-nav-operation) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-operation"])), :scope pp-slot:not([data-pp-owner="pp-nav-operation"]) > *) {
+@scope (pp-nav-operation) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-operation"])), :scope pp-slot:not([data-pp-owner="pp-nav-operation"]) > *) {
 a {
     display: flex;
     align-items: center;
@@ -6452,7 +6620,7 @@ a:hover {
 }
 }
 
-@scope (pp-nav-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-tag"])), :scope pp-slot:not([data-pp-owner="pp-nav-tag"]) > *) {
+@scope (pp-nav-tag) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-nav-tag"])), :scope pp-slot:not([data-pp-owner="pp-nav-tag"]) > *) {
 .tag-header {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -6677,7 +6845,7 @@ li a.active .op-title {
 }
 }
 
-@scope (pp-operation-callbacks) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-operation-callbacks"])), :scope pp-slot:not([data-pp-owner="pp-operation-callbacks"]) > *) {
+@scope (pp-operation-callbacks) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-operation-callbacks"])), :scope pp-slot:not([data-pp-owner="pp-operation-callbacks"]) > *) {
 .sr-only {
     position: absolute;
     width: 1px;
@@ -6906,7 +7074,7 @@ a.ref-link:hover {
 }
 }
 
-@scope (pp-operation-parameters) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-operation-parameters"])), :scope pp-slot:not([data-pp-owner="pp-operation-parameters"]) > *) {
+@scope (pp-operation-parameters) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-operation-parameters"])), :scope pp-slot:not([data-pp-owner="pp-operation-parameters"]) > *) {
 .sr-only {
     position: absolute;
     width: 1px;
@@ -7241,7 +7409,7 @@ a.ref-link.param-name {
 }
 }
 
-@scope (pp-operation-responses) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-operation-responses"])), :scope pp-slot:not([data-pp-owner="pp-operation-responses"]) > *) {
+@scope (pp-operation-responses) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-operation-responses"])), :scope pp-slot:not([data-pp-owner="pp-operation-responses"]) > *) {
 .sr-only {
     position: absolute;
     width: 1px;
@@ -7802,7 +7970,7 @@ wa-details.pp-details::part(content) {
 }
 }
 
-@scope (pp-page-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-page-nav"])), :scope pp-slot:not([data-pp-owner="pp-page-nav"]) > *) {
+@scope (pp-page-nav) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-page-nav"])), :scope pp-slot:not([data-pp-owner="pp-page-nav"]) > *) {
 .nav-container {
     display: flex;
     flex-direction: row;
@@ -7946,7 +8114,7 @@ a.status-5xx, a.status-5xx:hover {
 }
 }
 
-@scope (pp-problems-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-problems-drawer"])), :scope pp-slot:not([data-pp-owner="pp-problems-drawer"]) > *) {
+@scope (pp-problems-drawer) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-problems-drawer"])), :scope pp-slot:not([data-pp-owner="pp-problems-drawer"]) > *) {
 .pp-markdown,
     .pp-markdown-inline {
     color: var(--font-color-sub1);
@@ -8241,7 +8409,7 @@ pp-code-viewer {
 }
 }
 
-@scope (pp-raw-viewer-btn) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-raw-viewer-btn"])), :scope pp-slot:not([data-pp-owner="pp-raw-viewer-btn"]) > *) {
+@scope (pp-raw-viewer-btn) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-raw-viewer-btn"])), :scope pp-slot:not([data-pp-owner="pp-raw-viewer-btn"]) > *) {
 /* The box the Shoelace button host drew, which sets where the button sits in a heading. */
 .raw-viewer-box {
     display: inline-block;
@@ -8276,7 +8444,7 @@ pp-code-viewer {
 }
 }
 
-@scope (pp-ref-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-ref-list"])), :scope pp-slot:not([data-pp-owner="pp-ref-list"]) > *) {
+@scope (pp-ref-list) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-ref-list"])), :scope pp-slot:not([data-pp-owner="pp-ref-list"]) > *) {
 h2 {
     margin-top: var(--global-padding);
     margin-bottom: var(--global-padding);
@@ -8329,7 +8497,7 @@ pp-paginated-list .pp-paginated-list__values {
 }
 }
 
-@scope (pp-ref-popover) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-ref-popover"])), :scope pp-slot:not([data-pp-owner="pp-ref-popover"]) > *) {
+@scope (pp-ref-popover) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-ref-popover"])), :scope pp-slot:not([data-pp-owner="pp-ref-popover"]) > *) {
 .trigger {
     display: inline;
 }
@@ -8396,7 +8564,7 @@ wa-popup::part(popup) {
 }
 }
 
-@scope (pp-schema-properties) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-schema-properties"])), :scope pp-slot:not([data-pp-owner="pp-schema-properties"]) > *) {
+@scope (pp-schema-properties) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-schema-properties"])), :scope pp-slot:not([data-pp-owner="pp-schema-properties"]) > *) {
 /* A type's attributes sit one step in from the type, so the type and its
    attributes read apart. --pp-constraints-indent sets the step. */
 .constraints {
@@ -8754,6 +8922,22 @@ a.ref-type-link:hover {
 
 :scope:not(pp-slot):is([compact]) .composition-ref-desc {
     display: none;
+}
+
+:scope:not(pp-slot):is([editor-preview]) a.ref-type-link {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+:scope:not(pp-slot):is([editor-preview]) .composition-ref-entry {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+:scope:not(pp-slot):is([editor-preview]) .composition-ref-desc {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
 }
 
 :scope:not(pp-slot):is([compact]) .composition-label {
@@ -9162,7 +9346,7 @@ a.ref-type-link:hover {
 }
 }
 
-@scope (pp-security-scheme) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-security-scheme"])), :scope pp-slot:not([data-pp-owner="pp-security-scheme"]) > *) {
+@scope (pp-security-scheme) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-security-scheme"])), :scope pp-slot:not([data-pp-owner="pp-security-scheme"]) > *) {
 .sr-only {
     position: absolute;
     width: 1px;
@@ -9279,7 +9463,7 @@ a:hover {
 }
 }
 
-@scope (pp-violation-stats) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-violation-stats"])), :scope pp-slot:not([data-pp-owner="pp-violation-stats"]) > *) {
+@scope (pp-violation-stats) to (:scope :is(pp-asyncapi-action, pp-asyncapi-protocol, pp-class-diagram, pp-code-viewer, pp-cross-refs, pp-curl-command, pp-diagnostics-list, pp-example-drawer, pp-example-selector, pp-extensions, pp-focused-explorer, pp-icon-title, pp-inline-code, pp-media-type-selector, pp-mermaid, pp-model-card, pp-model-page, pp-nav, pp-nav-model-group, pp-nav-model-tag, pp-nav-operation, pp-nav-tag, pp-operation-callbacks, pp-operation-parameters, pp-operation-responses, pp-page-nav, pp-problems-drawer, pp-raw-viewer-btn, pp-ref-list, pp-ref-popover, pp-schema-properties, pp-security-scheme, pp-try-it, pp-try-schema, pp-violation-stats) > *:not(:has(pp-slot[data-pp-owner="pp-violation-stats"])), :scope pp-slot:not([data-pp-owner="pp-violation-stats"]) > *) {
 .stats {
     display: flex;
     flex-wrap: wrap;

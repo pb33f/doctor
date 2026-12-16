@@ -138,7 +138,7 @@ type aggregateContractVersionGroup struct {
 
 const (
 	aggregateMetadataVersion                = 3
-	aggregateRendererContractVersion        = 1
+	aggregateRendererContractVersion        = 2
 	aggregateServiceIdentityFallbackWarning = "configured service identity metadata pointers did not resolve to a non-empty scalar string; using path-based discovery"
 )
 

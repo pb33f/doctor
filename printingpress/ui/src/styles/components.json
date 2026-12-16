@@ -29,6 +29,10 @@
     "pp-try-it": [
       "components/try-it/try-it.css"
     ],
+    "pp-try-schema": [
+      "components/try-it/schema.css",
+      "styles/markdown.css"
+    ],
     "pp-curl-command": [
       "styles/dropdown.css",
       "components/operations/curl-command.css"

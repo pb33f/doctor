@@ -2,6 +2,19 @@
 // https://pb33f.io
 // SPDX-License-Identifier: Apache-2.0
 
+import type {Operation, TryMedia} from './request.js';
+
+/** Match the documented status first, then the most specific media range.
+ * A reply with a different representation must not inherit the success type. */
+export function responseMedia(op: Operation, status: string, contentType: string): TryMedia | undefined {
+  const media = contentType.split(';', 1)[0].trim().toLowerCase();
+  if (!media || !op.responses) return;
+  const lookup = (code: string) => op.responses?.find(r => r.status.toUpperCase() === code);
+  const response = lookup(status.toUpperCase()) ?? lookup(status[0] + 'XX') ?? lookup('DEFAULT');
+  const match = (type: string) => response?.content?.find(m => m.mediaType.split(';', 1)[0].trim().toLowerCase() === type);
+  return match(media) ?? match(media.split('/', 1)[0] + '/*') ?? match('*/*');
+}
+
 /** Browser-visible response data. HTTP error codes are ordinary responses. */
 export interface Reply {
   status: number;
