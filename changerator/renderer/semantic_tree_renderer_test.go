@@ -188,3 +188,21 @@ func TestIsSecurityScopeChange_UsesPositiveSecurityContext(t *testing.T) {
 		})
 	}
 }
+
+func TestSemanticEnumChangesRetainTypesAndLocations(t *testing.T) {
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	s := &v3.Node{Id: "$.components.schemas['State']", ParentId: root.Id, Label: "State", Type: "schema"}
+	root.Children = []*v3.Node{s}
+	old := &wcModel.Change{Path: s.Id, Property: "enum", ChangeType: wcModel.PropertyRemoved, Original: "true", OriginalEncoded: `"true"`, Breaking: true, Context: &wcModel.ChangeContext{OriginalLine: new(8), OriginalColumn: new(9)}}
+	add := &wcModel.Change{Path: s.Id, Property: "enum", ChangeType: wcModel.PropertyAdded, New: "true", NewEncoded: "true", Context: &wcModel.ChangeContext{NewLine: new(10), NewColumn: new(5)}}
+	rows := []*wcModel.Change{old, add}
+	s.AppendChange(&mockChanged{changes: rows})
+	m := buildSemanticRenderModel(root, rows)
+	require.Len(t, m.leavesByKey, 2)
+	before, after := m.leavesByKey[semanticChangeKey(old)], m.leavesByKey[semanticChangeKey(add)]
+	require.Equal(t, `enum: "true"`, before.text)
+	require.Equal(t, "enum: true", after.text)
+	require.Equal(t, []int{8, 9, 10, 5}, []int{before.line, before.column, after.line, after.column})
+	require.True(t, before.breaking)
+	require.False(t, after.breaking)
+}
