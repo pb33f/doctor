@@ -1,0 +1,10 @@
+{{/* Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+SPDX-License-Identifier: Apache-2.0 */}}
+<div class="pp-description">
+	<strong>External examples: {{.Label}} (not fetched)</strong>
+	<ul>
+		{{range $name, $url := .Links}}
+			<li><a href="{{$url}}" rel="noopener">{{$name}}</a></li>
+		{{end}}
+	</ul>
+</div>

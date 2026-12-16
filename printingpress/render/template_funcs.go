@@ -93,16 +93,17 @@ func Funcs() template.FuncMap {
 		"modelExtensionsSummary":             modelExtensionsSummary,
 		"diagnosticsSpecLabel":               diagnosticsSpecLabel,
 
-		"crumbs":        newBreadcrumbArgs,
-		"source":        newSourceArgs,
-		"tagHTML":       pppaths.TagHTML,
-		"tagCards":      newTagCardsArgs,
-		"tagOverview":   tagOverview,
-		"tagBlurb":      tagBlurb,
-		"opItem":        newOperationItemArgs,
-		"componentRef":  newComponentRefArgs,
-		"modelGroup":    newModelGroupArgs,
-		"asyncAPIModel": newAsyncAPIModelArgs,
+		"crumbs":           newBreadcrumbArgs,
+		"source":           newSourceArgs,
+		"tagHTML":          pppaths.TagHTML,
+		"tagCards":         newTagCardsArgs,
+		"tagOverview":      tagOverview,
+		"tagBlurb":         tagBlurb,
+		"opItem":           newOperationItemArgs,
+		"componentRef":     newComponentRefArgs,
+		"externalExamples": newExternalExampleArgs,
+		"modelGroup":       newModelGroupArgs,
+		"asyncAPIModel":    newAsyncAPIModelArgs,
 	}
 }
 
@@ -152,6 +153,16 @@ type OperationItemArgs struct {
 
 func newOperationItemArgs(op *ppmodel.NavOperation, base string) OperationItemArgs {
 	return OperationItemArgs{Op: op, Base: base}
+}
+
+// ExternalExampleArgs labels a group of example links without fetching their contents.
+type ExternalExampleArgs struct {
+	Label string
+	Links map[string]string
+}
+
+func newExternalExampleArgs(label string, links map[string]string) ExternalExampleArgs {
+	return ExternalExampleArgs{Label: label, Links: links}
 }
 
 // ComponentRefArgs is what api/partials/component-ref.html draws. Without
