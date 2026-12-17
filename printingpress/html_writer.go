@@ -6,6 +6,7 @@ package printingpress
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -188,12 +189,12 @@ func WriteHTMLSite(site *ppmodel.Site, outputDir, baseURL string) error {
 }
 
 func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progress writeProgressFunc) ([]string, error) {
-	return writeSiteHTML(site, outputDir, baseURL, progress, nil, false)
+	return writeSiteHTML(site, outputDir, baseURL, progress, nil, false, printingPressParallelism())
 }
 
 // A directory build owns one set of theme files at the catalog root. A
 // standalone artifact owns its theme even if the host serves the runtime.
-func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress writeProgressFunc, catalogTheme *theme.Stack, markdown bool) ([]string, error) {
+func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress writeProgressFunc, catalogTheme *theme.Stack, markdown bool, workers int) ([]string, error) {
 	if site == nil {
 		return nil, ErrNilSite
 	}
@@ -452,6 +453,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			path:       path,
 			pageTitle:  pageTitle,
 			activeSlug: op.Slug,
+			content:    render.Body{Template: render.TemplateOperation},
 			prepare:    operationJob(op, opBase, site.TryIt),
 		})
 		if err != nil {
@@ -504,6 +506,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 				path:       path,
 				pageTitle:  pageTitle,
 				activeSlug: activeModelSlug,
+				content:    render.Body{Template: render.TemplateModel},
 				prepare: func() render.Body {
 					c := &contentRenderer{noMermaid: site.NoMermaid, base: linkBase, refs: contentRefs}
 					return c.modelBody(*page)
@@ -625,6 +628,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			path:       path,
 			pageTitle:  pageTitle,
 			activeSlug: wh.Slug,
+			content:    render.Body{Template: render.TemplateOperation},
 			prepare:    operationJob(wh, whBase, false),
 		})
 		if err != nil {
@@ -633,25 +637,24 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		progressTracker.advance("preparing webhook pages")
 	}
 
-	var g errgroup.Group
-	g.SetLimit(printingPressParallelism())
-	totalJobs := len(jobs)
-	for _, job := range jobs {
-		g.Go(func() error {
-			if job.prepare != nil {
-				job.content = job.prepare()
+	if err := writeHTMLJobs(jobs, workers, progressTracker); err != nil {
+		var failure *pageRenderError
+		if errors.As(err, &failure) {
+			// Only the pages using the failed body are invalid. A failure
+			// in the outer layout affects every page in the entry.
+			for _, job := range jobs {
+				if failure.body != "" && job.content.Template != failure.body {
+					continue
+				}
+				failure.affected = append(failure.affected, job.path)
 			}
-			if err := writeAPIPage(job.path, job.pageTitle, job.activeSlug, &job.params, job.content); err != nil {
-				return fmt.Errorf("writing %s: %w", job.path, err)
+			if catalogTheme == nil {
+				failure.invalidate(resolvedOutputDir, resolvedOutputDir)
 			}
-			progressTracker.advance("writing html pages")
-			return nil
-		})
-	}
-	if err := g.Wait(); err != nil {
+		}
 		return nil, err
 	}
-	if totalJobs == 0 {
+	if len(jobs) == 0 {
 		progressTracker.advance("writing html pages")
 	}
 
@@ -664,6 +667,31 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		written = append(written, job.path)
 	}
 	return written, nil
+}
+
+func writeHTMLJobs(jobs []htmlWriteJob, workers int, progressTracker *htmlProgressTracker) error {
+	g, ctx := errgroup.WithContext(context.Background())
+	g.SetLimit(max(1, min(workers, printingPressParallelism(), len(jobs))))
+	for _, job := range jobs {
+		if ctx.Err() != nil {
+			break
+		}
+		g.Go(func() error {
+			// A blocked submit can resume after another worker failed.
+			if ctx.Err() != nil {
+				return nil
+			}
+			if job.prepare != nil {
+				job.content = job.prepare()
+			}
+			if err := writeAPIPage(job.path, job.pageTitle, job.activeSlug, &job.params, job.content); err != nil {
+				return fmt.Errorf("writing %s: %w", job.path, err)
+			}
+			progressTracker.advance("writing html pages")
+			return nil
+		})
+	}
+	return g.Wait()
 }
 
 func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) error {
@@ -838,6 +866,8 @@ func regularFile(file string) bool {
 type pageRenderError struct {
 	page, theme string
 	cause       error
+	body        string
+	affected    []string
 }
 
 func (e *pageRenderError) Error() string {
@@ -845,11 +875,40 @@ func (e *pageRenderError) Error() string {
 }
 func (e *pageRenderError) Unwrap() error { return e.cause }
 
-func failedPage(filePath string, stack *theme.Stack, cause error) error {
+// invalidate maps failed jobs back to the published entry. Never promote a
+// partial stage or remove unrelated files beside a generated page.
+func (e *pageRenderError) invalidate(stage, live string) {
+	if len(e.affected) == 0 {
+		e.affected = []string{e.page}
+	}
+	root, err := os.OpenRoot(live)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		e.cause = errors.Join(e.cause, err)
+	}
+	if root != nil {
+		defer root.Close()
+	}
+	for _, name := range e.affected {
+		rel, err := filepath.Rel(stage, name)
+		if err != nil || !filepath.IsLocal(rel) {
+			continue
+		}
+		if name == e.page {
+			e.page = filepath.Join(live, rel)
+		}
+		if root != nil {
+			if err := root.Remove(rel); err != nil && !errors.Is(err, os.ErrNotExist) {
+				e.cause = errors.Join(e.cause, err)
+			}
+		}
+	}
+}
+
+func failedPage(filePath string, stack *theme.Stack, cause error) *pageRenderError {
 	if err := os.Remove(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		cause = errors.Join(cause, err)
 	}
-	return &pageRenderError{filePath, stack.Name(), cause}
+	return &pageRenderError{page: filePath, theme: stack.Name(), cause: cause}
 }
 
 // Render into a buffer so a template failure cannot publish a partial page.
@@ -886,7 +945,9 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 	}
 	content, err := stack.RenderTemplate(body.Template, body.Data)
 	if err != nil {
-		return failedPage(filePath, stack, err)
+		failure := failedPage(filePath, stack, err)
+		failure.body = body.Template
+		return failure
 	}
 	var breadcrumb template.HTML
 	if crumbs, ok := body.Breadcrumb(); ok {

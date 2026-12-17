@@ -181,6 +181,7 @@ func (ap *AggregatePrintingPress) buildPlan(intent aggregatePlanIntent) (*aggreg
 	if err := ap.prepareSite(plan.catalog); err != nil {
 		return nil, err
 	}
+	ap.fingerprintEntryGuides(discovered)
 	// API pages carry the site navigation. Preflight must compare the same
 	// fingerprint that was stored at the end of the previous build.
 	ap.applyAggregateNavigationFingerprints(plan.catalog, discovered, intent.selection)
@@ -218,9 +219,7 @@ func (ap *AggregatePrintingPress) prepareSite(catalog *ppmodel.CatalogSite) erro
 func (ap *AggregatePrintingPress) discoverSpecs(existing map[string]*SpecStateRecord) ([]*aggregateDiscoveredSpec, []*ppmodel.BuildWarning, error) {
 	root := ap.config.ScanRoot
 	outputDir := ap.config.OutputDir
-	baseConfigHash := aggregateEntryConfigHash(ap.config)
 	metadataConfigHash := aggregateMetadataConfigHash(ap.config)
-	contentHashBySpecDir := make(map[string]string)
 	noise := make(map[string]struct{}, len(ap.config.NoiseSegments))
 	for _, segment := range ap.config.NoiseSegments {
 		noise[strings.ToLower(strings.TrimSpace(segment))] = struct{}{}
@@ -305,17 +304,6 @@ func (ap *AggregatePrintingPress) discoverSpecs(existing map[string]*SpecStateRe
 			})
 		}
 
-		specDir := filepath.Dir(filePath)
-		// Fast mode must resolve service-local content during discovery so it can
-		// decide whether to skip rendering. Changed specs may resolve it again
-		// during the build pass; cache by spec directory to avoid repeating that
-		// work for sibling specs that share the same content root.
-		contentHash, hasContentHash := contentHashBySpecDir[specDir]
-		if !hasContentHash {
-			contentHash = ap.aggregateEntryContentFingerprint(filePath)
-			contentHashBySpecDir[specDir] = contentHash
-		}
-		configHash := aggregateEntryRenderConfigHash(baseConfigHash, ap.developerMode, ap.specLintResults[relPath], contentHash, metadata.SpecKind)
 		pathServiceCandidate := ap.resolvePathServiceCandidate(relPath, metadata.Title, noise)
 		pathServiceSlug := slugpkg.Sanitize(pathServiceCandidate)
 		serviceKey := ap.normalizePathServiceIdentity(pathServiceSlug)
@@ -331,13 +319,10 @@ func (ap *AggregatePrintingPress) discoverSpecs(existing map[string]*SpecStateRe
 		displayName := ap.resolveDisplayName(relPath, serviceKey, metadata.Title)
 		version := ap.resolveVersion(relPath, metadata.Version)
 		spec := &aggregateDiscoveredSpec{
-			hasGuides:                contentHash != "",
 			AbsolutePath:             filePath,
 			RelativePath:             relPath,
 			SizeBytes:                int64(len(content)),
 			Hash:                     hash,
-			ConfigHash:               configHash,
-			EntryConfigHash:          configHash,
 			MetadataConfigHash:       metadataConfigHash,
 			Title:                    fallbackValue(metadata.Title, strings.TrimSuffix(filepath.Base(relPath), filepath.Ext(relPath))),
 			Summary:                  metadata.Summary,
@@ -1963,8 +1948,30 @@ func aggregateEntryRenderConfigHash(baseConfigHash string, developerMode bool, l
 	return fmt.Sprintf("%x", xxhash.Sum64(b))
 }
 
-func (ap *AggregatePrintingPress) aggregateEntryContentFingerprint(specPath string) string {
-	pages, ctx := ap.aggregateEntryResolvedContentPages(specPath)
+// A shortcode can introduce dependencies invisible in the Markdown. Resolve
+// guides after site selection, with the same layouts and app URL as the writer.
+func (ap *AggregatePrintingPress) fingerprintEntryGuides(specs []*aggregateDiscoveredSpec) {
+	base := aggregateEntryConfigHash(ap.config)
+	byDir := make(map[string]string)
+	for _, spec := range specs {
+		dir := filepath.Dir(spec.AbsolutePath)
+		hash, ok := byDir[dir]
+		if !ok && ap.entryOwnsContent(spec.AbsolutePath) {
+			pp := ap.entryGuidePress(spec.AbsolutePath)
+			pages, ctx := pp.resolveContentPagesOnly()
+			hash = aggregateEntryContentFingerprint(pages, ctx)
+			// Siblings can share guide work unless a page used this API.
+			if pp.operations.byID == nil {
+				byDir[dir] = hash
+			}
+		}
+		spec.hasGuides = hash != ""
+		spec.EntryConfigHash = aggregateEntryRenderConfigHash(base, ap.developerMode, ap.specLintResults[spec.RelativePath], hash, spec.SpecKind)
+		spec.ConfigHash = spec.EntryConfigHash
+	}
+}
+
+func aggregateEntryContentFingerprint(pages []*ppmodel.ContentPage, ctx *contentPageContext) string {
 	if len(pages) == 0 {
 		return ""
 	}
@@ -2001,10 +2008,7 @@ func (ap *AggregatePrintingPress) aggregateEntryContentFingerprint(specPath stri
 	return hashAggregateContent(contentData)
 }
 
-func (ap *AggregatePrintingPress) aggregateEntryResolvedContentPages(specPath string) ([]*ppmodel.ContentPage, *contentPageContext) {
-	if strings.TrimSpace(specPath) == "" || !ap.entryOwnsContent(specPath) {
-		return nil, nil
-	}
+func (ap *AggregatePrintingPress) entryGuidePress(specPath string) *PrintingPress {
 	pp := &PrintingPress{
 		engineConfig: &pressEngineConfig{
 			ContentDiscoveryEnabled: true,
@@ -2012,9 +2016,30 @@ func (ap *AggregatePrintingPress) aggregateEntryResolvedContentPages(specPath st
 			ContentSpecPath:         specPath,
 			Logger:                  ap.config.Logger,
 		},
-		site: &ppmodel.Site{},
+		site:         &ppmodel.Site{Theme: ap.config.Theme, SiteLayouts: ap.siteLayoutsDir(), AppURL: ap.config.AppURL},
+		contentTheme: ap.theme,
 	}
-	return pp.resolveContentPagesOnly()
+	// Load only if a guide actually embeds an operation. Building the whole
+	// model here would defeat fast mode on unchanged API references.
+	pp.operations = &operationIndex{single: true, load: func() ([]*indexedOperation, []*indexedService) {
+		data, err := os.ReadFile(specPath)
+		if err != nil {
+			pp.warnContentPage("reading guide operations", specPath, err)
+			return nil, nil
+		}
+		found, err := indexOpenAPIOperations(data, filepath.Dir(specPath))
+		if err != nil {
+			pp.warnContentPage("indexing guide operations", specPath, err)
+		}
+		ops := make([]*indexedOperation, 0, len(found))
+		service := &indexedService{}
+		for _, op := range found {
+			op.Href = path.Join("operations", op.Href+".html")
+			ops = append(ops, &indexedOperation{op: op, service: service})
+		}
+		return ops, nil
+	}}
+	return pp
 }
 
 func aggregateContentPageFingerprint(page *ppmodel.ContentPage) []byte {

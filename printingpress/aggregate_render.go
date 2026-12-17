@@ -669,13 +669,12 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 			}
 			lastBucket = bucket
 			reportStageLocked(task, specPercent)
-		}, ap.theme, selection.llm)
+		}, ap.theme, selection.llm, ap.config.WorkersPerPool)
 		if err != nil {
 			var failure *pageRenderError
 			if errors.As(err, &failure) {
-				if rel, relErr := filepath.Rel(stagedOutput, failure.page); relErr == nil && filepath.IsLocal(rel) {
-					return nil, failedPage(filepath.Join(entryOutput, rel), ap.theme, failure.cause)
-				}
+				failure.invalidate(stagedOutput, entryOutput)
+				return nil, failure
 			}
 			return nil, fmt.Errorf("writing html: %w", err)
 		}
