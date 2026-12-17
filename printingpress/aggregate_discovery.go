@@ -1957,9 +1957,13 @@ func (ap *AggregatePrintingPress) fingerprintEntryGuides(specs []*aggregateDisco
 		dir := filepath.Dir(spec.AbsolutePath)
 		hash, ok := byDir[dir]
 		if !ok && ap.entryOwnsContent(spec.AbsolutePath) {
-			pp := ap.entryGuidePress(spec.AbsolutePath)
+			var bundleHash string
+			pp := ap.entryGuidePress(spec.AbsolutePath, func(bundle []byte) { bundleHash = hashSpecBytes(bundle) })
 			pages, ctx := pp.resolveContentPagesOnly()
 			hash = aggregateEntryContentFingerprint(pages, ctx)
+			if bundleHash != "" {
+				hash += ":" + bundleHash
+			}
 			// Siblings can share guide work unless a page used this API.
 			if pp.operations.byID == nil {
 				byDir[dir] = hash
@@ -2008,7 +2012,7 @@ func aggregateEntryContentFingerprint(pages []*ppmodel.ContentPage, ctx *content
 	return hashAggregateContent(contentData)
 }
 
-func (ap *AggregatePrintingPress) entryGuidePress(specPath string) *PrintingPress {
+func (ap *AggregatePrintingPress) entryGuidePress(specPath string, recordBundle func([]byte)) *PrintingPress {
 	pp := &PrintingPress{
 		engineConfig: &pressEngineConfig{
 			ContentDiscoveryEnabled: true,
@@ -2027,7 +2031,7 @@ func (ap *AggregatePrintingPress) entryGuidePress(specPath string) *PrintingPres
 			pp.warnContentPage("reading guide operations", specPath, err)
 			return nil, nil
 		}
-		found, err := indexOpenAPIOperations(data, filepath.Dir(specPath))
+		found, err := indexOperationsWithBundle(data, filepath.Dir(specPath), recordBundle)
 		if err != nil {
 			pp.warnContentPage("indexing guide operations", specPath, err)
 		}
