@@ -6,13 +6,16 @@ package printingpress
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/sitefs"
 )
 
 // siteStylesDir is the site's own stylesheets folder: assets/css under its root.
@@ -23,36 +26,38 @@ func siteStylesDir(siteRoot string) string {
 	return filepath.Join(siteRoot, siteAssetsDir, "css")
 }
 
-// writeSiteStyles writes static/pp-site.css: the site's CSS files, in name
-// order, in one file. Every theme links it after its own stylesheets, so a
-// site can style its own shortcodes once for every theme. A site with no
-// styles gets an empty file, so the link never fails. A url() in a site
-// stylesheet resolves against static/.
+// writeSiteStyles keeps each source stylesheet independent. A small import
+// sheet loads them in filename order, preserving their own imports and URLs.
 func writeSiteStyles(outputDir, stylesDir string) ([]string, error) {
 	var out bytes.Buffer
-	out.WriteString("/* The site's own styles, from its assets/css folder. */\n")
+	var written []string
 	if stylesDir != "" {
-		entries, err := os.ReadDir(stylesDir)
-		if err != nil && !os.IsNotExist(err) {
+		styles, err := sitefs.Assets(stylesDir)
+		if err != nil {
+			return nil, err
+		}
+		entries, err := fs.ReadDir(styles, ".")
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("reading site styles: %w", err)
 		}
-		names := make([]string, 0, len(entries))
 		for _, entry := range entries {
-			if !entry.IsDir() && strings.EqualFold(filepath.Ext(entry.Name()), ".css") {
-				names = append(names, entry.Name())
+			name := entry.Name()
+			if entry.IsDir() || !strings.EqualFold(filepath.Ext(name), ".css") {
+				continue
 			}
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			data, err := os.ReadFile(filepath.Join(stylesDir, name))
+			data, err := fs.ReadFile(styles, name)
 			if err != nil {
 				return nil, fmt.Errorf("reading site style %s: %w", name, err)
 			}
-			fmt.Fprintf(&out, "\n/* %s */\n", name)
-			out.Write(data)
-			if len(data) > 0 && data[len(data)-1] != '\n' {
-				out.WriteByte('\n')
+			file := filepath.Join(outputDir, pppaths.DirStatic, "site-css", name)
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				return nil, err
 			}
+			if err := os.WriteFile(file, data, 0o644); err != nil {
+				return nil, err
+			}
+			written = append(written, file)
+			fmt.Fprintf(&out, "@import url(\"site-css/%s\");\n", url.PathEscape(name))
 		}
 	}
 	target := filepath.Join(outputDir, pppaths.DirStatic, pppaths.FilePrintingPressSiteCSS)
@@ -62,5 +67,5 @@ func writeSiteStyles(outputDir, stylesDir string) ([]string, error) {
 	if err := os.WriteFile(target, out.Bytes(), 0o644); err != nil {
 		return nil, fmt.Errorf("writing site styles: %w", err)
 	}
-	return []string{target}, nil
+	return append(written, target), nil
 }

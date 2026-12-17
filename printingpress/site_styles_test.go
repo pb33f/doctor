@@ -8,34 +8,35 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
 	"testing"
+
+	"github.com/pb33f/doctor/printingpress/render"
 
 	"github.com/pb33f/testify/assert"
 	"github.com/pb33f/testify/require"
 )
 
-// A site's CSS files are joined, in name order, into static/pp-site.css.
+// Each stylesheet loads in its own context, in filename order.
 // Other files in the folder are not.
 func TestWriteSiteStyles(t *testing.T) {
 	site := t.TempDir()
 	out := t.TempDir()
 	styles := siteStylesDir(site)
 	require.NoError(t, os.MkdirAll(styles, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(styles, "b.css"), []byte(".b { color: red; }"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(styles, "b.css"), []byte("@import url('a.css');\n.b { color: red; }"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(styles, "a.css"), []byte(".a { color: blue; }\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(styles, "notes.txt"), []byte("not a stylesheet"), 0o644))
 
 	written, err := writeSiteStyles(out, styles)
 	require.NoError(t, err)
-	require.Len(t, written, 1)
+	require.Len(t, written, 3)
 
 	css, err := os.ReadFile(filepath.Join(out, "static", "pp-site.css"))
 	require.NoError(t, err)
-	body := string(css)
-	assert.Contains(t, body, "/* a.css */\n.a { color: blue; }\n")
-	assert.Contains(t, body, "/* b.css */\n.b { color: red; }\n")
-	assert.Less(t, strings.Index(body, ".a {"), strings.Index(body, ".b {"))
-	assert.NotContains(t, body, "not a stylesheet")
+	assert.Equal(t, "@import url(\"site-css/a.css\");\n@import url(\"site-css/b.css\");\n", string(css))
+	assert.Equal(t, "@import url('a.css');\n.b { color: red; }", readOutput(t, out, "static/site-css/b.css"))
+	assert.Equal(t, ".a { color: blue; }\n", readOutput(t, out, "static/site-css/a.css"))
 }
 
 // A site with no styles still gets the file, so every page's link resolves.
@@ -66,4 +67,47 @@ func TestThemesLinkSiteStylesLast(t *testing.T) {
 		require.GreaterOrEqual(t, site, 0, "%s links no site stylesheet", file)
 		assert.Greater(t, site, strings.LastIndex(body, `rel="stylesheet"`), "%s links the site stylesheet before a theme stylesheet", file)
 	}
+}
+
+func TestSiteIconLayerWinsForAllPalettes(t *testing.T) {
+	dir := siteIconsDir(t.TempDir())
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	stack, err := render.LoadTheme("simple", "")
+	require.NoError(t, err)
+	for _, name := range []string{"home.light.svg", "home.dark.svg", "info.svg", "info.light.svg", "info.dark.svg"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("<svg/>"), 0o644))
+	}
+	out := t.TempDir()
+	var previous string
+	for range 10 {
+		_, err = writeIconSheet(out, stack, dir)
+		require.NoError(t, err)
+		sheet := readOutput(t, out, "static/pp-icons.css")
+		assert.NotContains(t, sheet, "themes/simple/icons/home.svg")
+		assert.Contains(t, sheet, "site-icons/home.light.svg")
+		assert.Contains(t, sheet, "site-icons/home.dark.svg")
+		assert.Less(t, strings.Index(sheet, "info.svg"), strings.Index(sheet, "info.light.svg"))
+		assert.Less(t, strings.Index(sheet, "info.light.svg"), strings.Index(sheet, "info.dark.svg"))
+		if previous != "" {
+			require.Equal(t, previous, sheet)
+		}
+		previous = sheet
+	}
+}
+
+func TestSiteStylesAndIconsStayWithinSite(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(outside, []byte("outside"), 0o644))
+	for _, name := range []string{"assets/css/site.css", "assets/icons/home.svg"} {
+		file := filepath.Join(root, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+		if err := os.Symlink(outside, file); err != nil {
+			t.Skip(err)
+		}
+	}
+	_, err := writeSiteStyles(t.TempDir(), siteStylesDir(root))
+	assert.ErrorContains(t, err, "site.css")
+	_, err = writeIconSheet(t.TempDir(), nil, siteIconsDir(root))
+	assert.ErrorContains(t, err, "home.svg")
 }

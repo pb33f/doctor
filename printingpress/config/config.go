@@ -10,9 +10,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/doctor/printingpress/theme"
 	"github.com/pb33f/go-yaml"
 )
 
@@ -265,7 +267,7 @@ func (c *File) ResolveRelativePaths() {
 // built-in theme name.
 func isThemePath(raw string) bool {
 	raw = strings.TrimSpace(raw)
-	return strings.ContainsAny(raw, `/\\`) || strings.HasPrefix(raw, ".")
+	return raw != "" && !slices.Contains(theme.BuiltinNames(), raw)
 }
 
 func ResolveRelativePath(baseDir, raw string) string {

@@ -6,6 +6,8 @@ package theme
 
 import (
 	"html/template"
+	"net/url"
+	"strings"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 )
@@ -300,4 +302,14 @@ func (n *NavView) Current() *NavTabView {
 		}
 	}
 	return n.Tabs[0]
+}
+
+// SiteAsset resolves a relative brand image from the site root.
+// Root-relative and external addresses are already complete.
+func (p PageInfo) SiteAsset(href string) string {
+	u, err := url.Parse(href)
+	if err != nil || u.IsAbs() || strings.HasPrefix(href, "/") {
+		return href
+	}
+	return p.Root + href
 }
