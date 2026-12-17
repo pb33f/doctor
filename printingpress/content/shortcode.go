@@ -6,7 +6,6 @@ package content
 
 import (
 	"encoding/json"
-	"regexp"
 	"strings"
 )
 
@@ -39,6 +38,10 @@ type Shortcode struct {
 	Block bool
 	// Line is the 1-based line the shortcode starts on.
 	Line int
+	// Offset is the byte position of the opening tag in the source.
+	Offset int
+	// Indent is the surrounding list or blockquote prefix for a block.
+	Indent string
 	// Source is the shortcode as written, for writing it back unchanged.
 	Source string
 }
@@ -87,262 +90,242 @@ func (s *Shortcode) Children() []*Shortcode {
 	return children
 }
 
-var (
-	tagPattern   = regexp.MustCompile(`\{\{<\s*(/)?\s*([A-Za-z][\w-]*)((?:[^>]|>[^}]|>}[^}])*?)\s*(/)?\s*>\}\}`)
-	paramPattern = regexp.MustCompile(`([A-Za-z][\w-]*)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s"']+))|"((?:[^"\\]|\\.)*)"|(\S+)`)
-	fencePattern = regexp.MustCompile("^[ \t]*(```+|~~~+)[ \t]*([^\\s`]*)")
-)
-
-// token kinds of the flat pass, before the tree is built.
-type tokenKind int
-
-const (
-	tokenText tokenKind = iota
-	tokenOpen
-	tokenClose
-	tokenSelf
-	tokenFenced
-)
-
-type token struct {
-	kind     tokenKind
-	text     string
-	name     string
-	params   Params
-	body     string
-	line     int
-	lineHead bool // only whitespace before the tag on its line
-	lineTail bool // only whitespace after the tag on its line
+// Parse splits Markdown into text and shortcodes. Unknown names and tags
+// written as examples (in code or escaped with a backslash) remain text.
+func Parse(body string, isShortcode func(name string) bool) []Node {
+	tokens := tokenize(body, isShortcode)
+	return buildNodes(body, tokens, 0, len(body), "")
 }
 
-// Parse splits a page body into text and shortcodes. isShortcode reports
-// whether a name is a shortcode: a tag or a fence language that is not one
-// stays text, as do shortcodes written inside code fences. A tag with no
-// matching close is a shortcode with no inner content.
-func Parse(body string, isShortcode func(name string) bool) []Node {
-	return buildTree(tokenize(body, isShortcode))
+type token struct {
+	start, end, line int
+	name             string
+	params           Params
+	self, closing    bool
+	match            int // number of tokens to the paired closing tag
+	fence            *Fence
 }
 
 func tokenize(body string, isShortcode func(string) bool) []token {
 	var tokens []token
-	var text strings.Builder
-	flushText := func() {
-		if text.Len() > 0 {
-			tokens = append(tokens, token{kind: tokenText, text: text.String()})
-			text.Reset()
-		}
-	}
-	lines := strings.SplitAfter(body, "\n")
-	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		if match := fencePattern.FindStringSubmatch(line); match != nil {
-			marker, lang := match[1], match[2]
-			end := closingFence(lines, i+1, marker)
-			if isShortcode(lang) && end > i {
-				flushText()
-				inner := strings.Join(lines[i+1:end], "")
-				source := strings.Join(lines[i:min(end+1, len(lines))], "")
-				tokens = append(tokens, token{kind: tokenFenced, name: lang, body: inner, text: source, line: i + 1})
-				i = end
-				continue
-			}
-			// An ordinary code block stays as written, shortcodes and all.
-			last := end
-			if last < 0 {
-				last = len(lines) - 1
-			}
-			for j := i; j <= last; j++ {
-				text.WriteString(lines[j])
-			}
-			i = last
-			continue
-		}
-		scanLine(line, i+1, isShortcode, &text, &tokens, flushText)
-	}
-	flushText()
-	return tokens
-}
-
-// closingFence is the line index that closes a fence opened with marker, or
-// -1 when the fence runs to the end.
-func closingFence(lines []string, from int, marker string) int {
-	for j := from; j < len(lines); j++ {
-		trimmed := strings.TrimSpace(lines[j])
-		if strings.HasPrefix(trimmed, marker[:1]) && strings.TrimLeft(trimmed, marker[:1]) == "" && len(trimmed) >= len(marker) {
-			return j
-		}
-	}
-	return -1
-}
-
-func scanLine(line string, lineNo int, isShortcode func(string) bool, text *strings.Builder, tokens *[]token, flushText func()) {
-	rest := line
-	for {
-		loc := tagPattern.FindStringSubmatchIndex(rest)
-		if loc == nil {
-			text.WriteString(rest)
-			return
-		}
-		name := rest[loc[4]:loc[5]]
-		if !isShortcode(name) {
-			text.WriteString(rest[:loc[1]])
-			rest = rest[loc[1]:]
-			continue
-		}
-		before, tag := rest[:loc[0]], rest[loc[0]:loc[1]]
-		text.WriteString(before)
-		flushText()
-		t := token{
-			name:     name,
-			text:     tag,
-			line:     lineNo,
-			lineHead: strings.TrimSpace(before) == "" && len(line)-len(rest) == 0,
-			lineTail: strings.TrimSpace(rest[loc[1]:]) == "",
-		}
-		switch {
-		case loc[2] >= 0:
-			t.kind = tokenClose
-		case loc[8] >= 0:
-			t.kind = tokenSelf
-		default:
-			t.kind = tokenOpen
-		}
-		if loc[6] >= 0 {
-			t.params = parseParams(rest[loc[6]:loc[7]])
-		}
-		*tokens = append(*tokens, t)
-		rest = rest[loc[1]:]
-		if t.lineTail {
-			// The rest of the line is whitespace and its newline: drop the
-			// whitespace, keep the newline so line structure survives.
-			if strings.HasSuffix(rest, "\n") {
-				text.WriteString("\n")
-			}
-			return
-		}
-	}
-}
-
-func parseParams(raw string) Params {
-	var params Params
-	for _, match := range paramPattern.FindAllStringSubmatch(raw, -1) {
-		switch {
-		case match[1] != "":
-			value := match[4]
-			if match[2] != "" || strings.Contains(match[0], `""`) {
-				value = unescape(match[2])
-			} else if match[3] != "" || strings.HasSuffix(match[0], "''") {
-				value = match[3]
-			}
-			params = append(params, Param{Key: match[1], Value: value})
-		case match[5] != "" || match[0] == `""`:
-			params = append(params, Param{Value: unescape(match[5])})
-		default:
-			params = append(params, Param{Value: match[6]})
-		}
-	}
-	return params
-}
-
-func unescape(value string) string {
-	return strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(value)
-}
-
-// frame is an open tag waiting for its close while the tree is built.
-type frame struct {
-	open     token
-	children []Node
-}
-
-func buildTree(tokens []token) []Node {
-	root := &frame{}
-	stack := []*frame{root}
-	top := func() *frame { return stack[len(stack)-1] }
-	appendNode := func(node Node) {
-		f := top()
-		if node.Text != "" && len(f.children) > 0 && f.children[len(f.children)-1].Shortcode == nil {
-			f.children[len(f.children)-1].Text += node.Text
-			return
-		}
-		f.children = append(f.children, node)
-	}
-	for _, t := range tokens {
-		switch t.kind {
-		case tokenText:
-			appendNode(Node{Text: t.text})
-		case tokenFenced:
-			appendNode(Node{Shortcode: &Shortcode{
-				Name: t.name, Body: json.RawMessage(strings.TrimSpace(t.body)), Fenced: true,
-				Block: true, Line: t.line, Source: t.text,
-			}})
-		case tokenSelf:
-			appendNode(Node{Shortcode: &Shortcode{
-				Name: t.name, Params: t.params, Block: t.lineHead && t.lineTail, Line: t.line, Source: t.text,
-			}})
-		case tokenOpen:
-			stack = append(stack, &frame{open: t})
-		case tokenClose:
-			depth := -1
-			for i := len(stack) - 1; i > 0; i-- {
-				if stack[i].open.name == t.name {
-					depth = i
+	var opens []int
+	line, counted := 1, 0
+	add := func(t token) {
+		if t.closing {
+			for i := len(opens) - 1; i >= 0; i-- {
+				open := &tokens[opens[i]]
+				if open.name == t.name {
+					open.match = len(tokens) - opens[i]
+					opens = opens[:i]
+					tokens = append(tokens, t)
 					break
 				}
 			}
-			if depth < 0 {
-				appendNode(Node{Text: t.text})
+			return
+		}
+		line += strings.Count(body[counted:t.start], "\n")
+		counted, t.line = t.start, line
+		if !t.self {
+			opens = append(opens, len(tokens))
+		}
+		tokens = append(tokens, t)
+	}
+	regions := codeRegions(body, isShortcode)
+	offset := 0
+	for offset < len(body) {
+		next := strings.Index(body[offset:], "{{<")
+		if next < 0 {
+			next = len(body)
+		} else {
+			next += offset
+		}
+		for len(regions) > 0 && regions[0].start <= next {
+			r := regions[0]
+			regions = regions[1:]
+			if r.start < offset {
 				continue
 			}
-			// Tags opened inside this one and never closed have no inner
-			// content: their contents become the closing shortcode's.
-			for len(stack)-1 > depth {
-				unclosed := stack[len(stack)-1]
-				stack = stack[:len(stack)-1]
-				for _, node := range unclosedNodes(unclosed) {
-					appendNode(node)
+			if r.fence != nil {
+				add(token{start: r.start, end: r.end, name: r.fence.Language, fence: r.fence, self: true})
+			}
+			offset = r.end
+		}
+		if next < offset {
+			continue
+		}
+		if next == len(body) {
+			break
+		}
+		offset = next + 3
+		if next > 0 && body[next-1] == '\\' {
+			continue
+		}
+		t, ok := readTag(body, next)
+		if !ok {
+			continue
+		}
+		offset = t.end
+		if isShortcode(t.name) {
+			add(t)
+		}
+	}
+	return tokens
+}
+
+const whitespace = " \t\r\n"
+
+func nameLen(s string) int {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' ||
+			i > 0 && (c >= '0' && c <= '9' || c == '_' || c == '-') {
+			continue
+		}
+		return i
+	}
+	return len(s)
+}
+
+// readTag consumes one parameter at a time. A delimiter inside a quoted
+// value is text, and a trailing slash on a bare URL belongs to the URL.
+func readTag(body string, start int) (token, bool) {
+	t := token{start: start}
+	rest := strings.TrimLeft(body[start+3:], whitespace)
+	rest, t.closing = strings.CutPrefix(rest, "/")
+	rest = strings.TrimLeft(rest, whitespace)
+	n := nameLen(rest)
+	if n == 0 {
+		return t, false
+	}
+	t.name, rest = rest[:n], rest[n:]
+	for {
+		rest = strings.TrimLeft(rest, whitespace)
+		if strings.HasPrefix(rest, "/") && strings.HasPrefix(strings.TrimLeft(rest[1:], whitespace), ">}}") {
+			t.self = true
+			rest = strings.TrimLeft(rest[1:], whitespace)
+		}
+		if strings.HasPrefix(rest, ">}}") {
+			t.end = len(body) - len(rest) + 3
+			return t, true
+		}
+		if rest == "" || t.closing || strings.HasPrefix(rest, "{{<") {
+			return t, false
+		}
+		var param Param
+		if n := nameLen(rest); n > 0 {
+			if value, ok := strings.CutPrefix(strings.TrimLeft(rest[n:], whitespace), "="); ok {
+				param.Key, rest = rest[:n], strings.TrimLeft(value, whitespace)
+			}
+		}
+		var ok bool
+		quoted := len(rest) > 0 && (rest[0] == '"' || rest[0] == '\'')
+		param.Value, rest, ok = readValue(rest)
+		if !ok {
+			return t, false
+		}
+		if !quoted && param.Key == "" && param.Value == "open" && t.name == "item" {
+			param.Key, param.Value = "open", "true"
+		}
+		t.params = append(t.params, param)
+	}
+}
+
+func readValue(rest string) (string, string, bool) {
+	if rest == "" {
+		return "", rest, false
+	}
+	quote := rest[0]
+	if quote != '"' && quote != '\'' {
+		i := 0
+		for i < len(rest) && !strings.ContainsRune(whitespace, rune(rest[i])) && !strings.HasPrefix(rest[i:], ">}}") {
+			i++
+		}
+		return rest[:i], rest[i:], i > 0
+	}
+	var out strings.Builder
+	start := 1
+	for i := 1; i < len(rest); i++ {
+		switch {
+		case rest[i] == quote:
+			value := rest[start:i]
+			if out.Len() != 0 {
+				out.WriteString(value)
+				value = out.String()
+			}
+			return value, rest[i+1:], true
+		case rest[i] == '\\' && i+1 < len(rest) && (rest[i+1] == quote || rest[i+1] == '\\'):
+			out.WriteString(rest[start:i])
+			i++
+			out.WriteByte(rest[i])
+			start = i + 1
+		}
+	}
+	return "", rest, false
+}
+
+// buildNodes consumes the matched tags in order. Text between them stays a
+// slice of the source except when removing a list or quote prefix.
+func buildNodes(body string, tokens []token, start, end int, prefix string) []Node {
+	var nodes []Node
+	appendText := func(from, to int) {
+		value := body[from:to]
+		if prefix != "" {
+			if from == start {
+				value = strings.TrimPrefix(value, prefix)
+			}
+			value = strings.ReplaceAll(value, "\n"+prefix, "\n")
+		}
+		if value != "" {
+			nodes = append(nodes, Node{Text: value})
+		}
+	}
+	pos := start
+	for i := 0; i < len(tokens); i++ {
+		t := tokens[i]
+		textStart, textEnd := pos, t.start
+		sc := &Shortcode{Name: t.name, Params: t.params, Source: body[t.start:t.end], Line: t.line, Offset: t.start}
+		if t.fence != nil {
+			sc.Fenced = true
+			sc.Body = json.RawMessage(strings.TrimSpace(t.fence.Code))
+		}
+		pos = t.end
+		indent := body[strings.LastIndexByte(body[:t.start], '\n')+1 : t.start]
+		block := strings.Trim(indent, " \t>") == ""
+		if t.match > 0 {
+			sc.Paired = true
+			first := i + 1
+			i += t.match
+			close := tokens[i]
+			pos = close.end
+			innerStart, innerEnd := t.end, close.start
+			innerPrefix := indent
+			if !block {
+				indent, innerPrefix = "", ""
+			} else {
+				if line, _, ok := strings.Cut(body[innerStart:innerEnd], "\n"); ok && strings.TrimSpace(line) == "" {
+					innerStart += len(line) + 1
+					// Audience blocks splice Markdown back into the parent. Keep
+					// each line's original list or quote prefix inside the block,
+					// including the first, and drop the opening tag's prefix.
+					if (t.name == "agents" || t.name == "humans") && t.start-len(indent) >= textStart {
+						textEnd -= len(indent)
+						innerPrefix = prefix
+					}
+				}
+				if idx := strings.LastIndexByte(body[innerStart:innerEnd], '\n'); idx >= 0 && strings.Trim(body[innerStart+idx+1:innerEnd], " \t>") == "" {
+					innerEnd = innerStart + idx
 				}
 			}
-			closed := stack[len(stack)-1]
-			stack = stack[:len(stack)-1]
-			appendNode(Node{Shortcode: &Shortcode{
-				Name: closed.open.name, Params: closed.open.params, Inner: trimInner(closed.children),
-				Paired: true, Block: closed.open.lineHead && t.lineTail, Line: closed.open.line,
-				Source: closed.open.text,
-			}})
+			sc.Inner = buildNodes(body, tokens[first:i], innerStart, innerEnd, innerPrefix)
 		}
-	}
-	for len(stack) > 1 {
-		unclosed := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		for _, node := range unclosedNodes(unclosed) {
-			appendNode(node)
+		tail, _, _ := strings.Cut(body[pos:], "\n")
+		sc.Block = block && strings.TrimSpace(tail) == ""
+		if sc.Block {
+			sc.Indent = strings.TrimPrefix(indent, prefix)
 		}
+		appendText(textStart, textEnd)
+		nodes = append(nodes, Node{Shortcode: sc})
 	}
-	return root.children
-}
-
-// unclosedNodes are an open tag with no close: a shortcode with no inner
-// content, followed by what came after it.
-func unclosedNodes(f *frame) []Node {
-	nodes := []Node{{Shortcode: &Shortcode{
-		Name: f.open.name, Params: f.open.params, Block: f.open.lineHead && f.open.lineTail,
-		Line: f.open.line, Source: f.open.text,
-	}}}
-	return append(nodes, f.children...)
-}
-
-// trimInner drops the newline right after an opening tag and right before
-// a closing tag, which belong to the tags' own lines.
-func trimInner(nodes []Node) []Node {
-	if len(nodes) == 0 {
-		return nodes
-	}
-	if first := &nodes[0]; first.Shortcode == nil {
-		first.Text = strings.TrimPrefix(first.Text, "\n")
-	}
-	if last := &nodes[len(nodes)-1]; last.Shortcode == nil {
-		last.Text = strings.TrimRight(last.Text, " \t")
-		last.Text = strings.TrimSuffix(last.Text, "\n")
-	}
+	appendText(pos, end)
 	return nodes
 }

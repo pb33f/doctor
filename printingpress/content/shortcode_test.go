@@ -99,3 +99,84 @@ func TestParseFrontMatter(t *testing.T) {
 	_, _, _, err = ParseFrontMatter("---\nnope: 1\n---\nBody\n")
 	assert.ErrorIs(t, err, ErrFrontMatterUnrecognized)
 }
+
+func TestParseCodeAndContainers(t *testing.T) {
+	is := known("callout", "tip")
+	literal := []string{
+		"`{{< callout >}}`", "``{{< callout >}} with ` tick``",
+		"    {{< callout >}}\n", "\\{{< callout >}}",
+		"~~~~md\n~~~\n{{< callout >}}\n~~~~\n",
+		"````md\n```\n{{< callout >}}\n````\n",
+		"```md\n~~~\n{{< callout >}}\n",
+	}
+	for _, example := range literal {
+		assert.Equal(t, []Node{{Text: example}}, Parse(example, is), example)
+	}
+	for _, body := range []string{
+		"1. First\n\n   {{< callout >}}\n   Note.\n   {{< /callout >}}",
+		"- Parent\n  - Child\n\n    {{< callout >}}\n    Note.\n    {{< /callout >}}",
+		"> {{< callout >}}\n> Note.\n> {{< /callout >}}",
+	} {
+		found := shortcodes(Parse(body, is))
+		require.Len(t, found, 1, body)
+		assert.True(t, found[0].Block)
+		assert.NotEmpty(t, found[0].Indent)
+		assert.Equal(t, []Node{{Text: "Note."}}, found[0].Inner)
+	}
+	fences := Fences("~~~~md title=Example\n~~~\n~~~go\n~~~~\n\n````js\n```\n````\n")
+	require.Len(t, fences, 2)
+	assert.Equal(t, "~~~\n~~~go\n", fences[0].Code)
+	assert.Equal(t, "```\n", fences[1].Code)
+	assert.Equal(t, "js", fences[1].Language)
+	assert.Equal(t, "md title=Example", fences[0].Info)
+}
+
+func TestParseTagArguments(t *testing.T) {
+	nodes := Parse(`{{< card
+ href=/docs/ title="a >}} b"
+ command='git commit -m ""' >}}Body{{< /card >}}
+{{< icon 'rocket' />}}
+{{< item title="Q" open >}}A{{< /item >}}
+{{< item title='Open?' open=false >}}B{{< /item >}}
+{{< card title="say \"hello\"" >}}`, known("item", "card", "icon"))
+	items := shortcodes(nodes)
+	require.Len(t, items, 5)
+	assert.True(t, items[0].Paired)
+	assert.Equal(t, "/docs/", items[0].Params.Get("href"))
+	assert.Equal(t, "a >}} b", items[0].Params.Get("title"))
+	assert.Equal(t, `git commit -m ""`, items[0].Params.Get("command"))
+	assert.Equal(t, "rocket", items[1].Params.Positional(0))
+	assert.Equal(t, "true", items[2].Params.Get("open"))
+	assert.Equal(t, "false", items[3].Params.Get("open"))
+	assert.Equal(t, `say "hello"`, items[4].Params.Get("title"))
+	assert.Equal(t, 4, items[1].Line)
+}
+
+func TestFrontMatterDelimitersAndKeyPresence(t *testing.T) {
+	for _, field := range []string{"hidden: false", "draft: false", "title: ''", "params: {}"} {
+		body, meta, present, err := ParseFrontMatter("\ufeff--- \r\n" + field + "\r\n---  \r\nArticle")
+		require.NoError(t, err)
+		assert.True(t, present)
+		assert.True(t, meta.HasRecognizedKey())
+		assert.Equal(t, "Article", body)
+	}
+	for _, broken := range []string{"title: Bad: colon\ndraft: true", "order: bad\naudience: agents", "unknown: field"} {
+		body, _, present, err := ParseFrontMatter("---\n" + broken + "\n---\nBody")
+		require.Error(t, err)
+		assert.True(t, present)
+		assert.Equal(t, "Body", body)
+	}
+}
+
+func TestFrontMatterIndentedDelimiters(t *testing.T) {
+	body, meta, present, err := ParseFrontMatter("  --- \r\n  title: Example\r\n  ---\r\nPage")
+	require.NoError(t, err)
+	assert.True(t, present)
+	assert.Equal(t, "Example", meta.Title)
+	assert.Equal(t, "Page", body)
+
+	body, _, present, err = ParseFrontMatter("  ---\ntitle: Example\n---\nPage")
+	require.ErrorIs(t, err, ErrFrontMatterUnclosed)
+	assert.True(t, present)
+	assert.Empty(t, body)
+}
