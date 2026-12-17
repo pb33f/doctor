@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -17,11 +18,9 @@ import (
 	"github.com/pb33f/doctor/printingpress/render"
 	"github.com/pb33f/doctor/printingpress/theme"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
 )
-
-// reservedShortcodes are handled before shortcodes expand: partials are
-// included, and audience blocks are kept or dropped.
-var reservedShortcodes = map[string]bool{"partial": true, "agents": true, "humans": true}
 
 // ShortcodeData is what a shortcode template gets.
 type ShortcodeData struct {
@@ -79,7 +78,10 @@ func (d *ShortcodeData) Get(key string) any {
 func (d *ShortcodeData) Has(key string) bool {
 	value := d.Get(key)
 	if text, ok := value.(string); ok {
-		return text != ""
+		return text != "" && (key != "open" || !strings.EqualFold(text, "false"))
+	}
+	if flag, ok := value.(bool); ok {
+		return flag
 	}
 	return value != nil
 }
@@ -140,6 +142,8 @@ type shortcodeExpander struct {
 	stack     *theme.Stack
 	extension goldmark.Extender
 	ordinal   int
+	sources   []contentSourceSpan
+	renderer  goldmark.Markdown
 	// warned holds the operation references already warned about, so the
 	// HTML and Markdown passes warn once.
 	warned map[string]bool
@@ -168,120 +172,125 @@ func (pp *PrintingPress) shortcodeTheme() *theme.Stack {
 }
 
 func (e *shortcodeExpander) isShortcode(name string) bool {
-	return !reservedShortcodes[name] && e.stack.HasShortcode(name)
+	return name == "agents" || name == "humans" || (name != "partial" && e.stack.HasShortcode(name))
 }
 
-func (e *shortcodeExpander) parse(body string) ([]content.Node, bool) {
-	if e.stack == nil || (!strings.Contains(body, "{{<") && !strings.Contains(body, "```") && !strings.Contains(body, "~~~")) {
-		return nil, false
-	}
-	nodes := content.Parse(body, e.isShortcode)
-	for _, node := range nodes {
-		if node.Shortcode != nil {
-			return nodes, true
+// applyAudienceBlocks unwraps the matching blocks before Markdown rendering.
+// An audience block can enclose any number of code fences and shortcodes.
+func applyAudienceBlocks(nodes []content.Node, forAgents bool) []content.Node {
+	var out []content.Node
+	start := 0
+	for i, node := range nodes {
+		sc := node.Shortcode
+		if sc == nil || (sc.Name != "agents" && sc.Name != "humans") {
+			continue
+		}
+		out = append(out, nodes[start:i]...)
+		start = i + 1
+		if !sc.Paired {
+			out = append(out, content.Node{Text: sc.Source})
+		} else if (sc.Name == "agents") == forAgents {
+			out = append(out, applyAudienceBlocks(sc.Inner, forAgents)...)
 		}
 	}
-	return nil, false
+	if start == 0 {
+		return nodes
+	}
+	return append(out, nodes[start:]...)
 }
 
-// HTML renders a page body with its shortcodes drawn.
-func (e *shortcodeExpander) HTML(body string) string {
-	nodes, ok := e.parse(body)
-	if !ok {
-		return e.markdownHTML(body)
+// Goldmark generates IDs from source lines before it parses inline HTML.
+type shortcodeIDs struct{ parser.IDs }
+
+var shortcodeMarker = regexp.MustCompile("<pp-sc-[0-9]+/>")
+
+func (ids shortcodeIDs) Generate(value []byte, kind ast.NodeKind) []byte {
+	if bytes.Contains(value, []byte("<pp-sc-")) {
+		value = shortcodeMarker.ReplaceAll(value, nil)
 	}
-	return e.nodesHTML(nodes)
+	return ids.IDs.Generate(value, kind)
 }
 
 func (e *shortcodeExpander) markdownHTML(body string) string {
-	if e.extension != nil {
-		return renderMarkdownWithExtensions(body, e.pp.engineConfig.NoMermaid, e.extension)
+	if body == "" {
+		return ""
 	}
-	return renderMarkdown(body, e.pp.engineConfig.NoMermaid)
+	if e.renderer == nil {
+		e.renderer = newMarkdownRenderer(!e.pp.engineConfig.NoMermaid, e.extension)
+	}
+	body = rewriteMarkdownSource(body, nil, func(raw string) (string, bool) {
+		return e.pp.rewriteContentPageAsset(e.ctx, e.page, raw)
+	})
+	ids := shortcodeIDs{parser.NewContext().IDs()}
+	context := parser.NewContext(parser.WithIDs(ids))
+	var out bytes.Buffer
+	if err := e.renderer.Convert([]byte(body), &out, parser.WithContext(context)); err != nil {
+		return body
+	}
+	return out.String()
 }
 
-// nodesHTML renders the Markdown around the shortcodes with a placeholder
-// for each one, then puts each shortcode's HTML in its placeholder. A block
-// shortcode's placeholder sits in a paragraph of its own, which the swap
-// replaces whole, so blank lines inside a shortcode never end it early.
-func (e *shortcodeExpander) nodesHTML(nodes []content.Node) string {
+// renderNodes produces both Inner and Children in one traversal. A block
+// comment interrupts the paragraph without disturbing the list or quote it
+// belongs to. Inline HTML markers are omitted from Markdown image alt text.
+func (e *shortcodeExpander) renderNodes(nodes []content.Node, markdown bool) (string, []*ShortcodeData) {
 	var source strings.Builder
-	type swap struct{ token, html string }
-	var swaps []swap
-	for _, node := range nodes {
+	var children []*ShortcodeData
+	var swaps []string
+	for _, node := range applyAudienceBlocks(nodes, markdown) {
 		sc := node.Shortcode
 		if sc == nil {
 			source.WriteString(node.Text)
 			continue
 		}
-		data, ok := e.data(sc, false)
+		data, ok := e.data(sc, markdown)
 		if !ok {
 			source.WriteString(sc.Source)
+			continue
+		}
+		children = append(children, data)
+		if markdown {
+			text, found, err := e.stack.ShortcodeMarkdown(sc.Name, data)
+			if err != nil {
+				e.warn(sc, "shortcode Markdown template failed", err)
+			}
+			if err != nil || !found {
+				text = string(data.Inner)
+			}
+			if sc.Block {
+				text = strings.TrimSpace(text)
+				if sc.Indent == "" {
+					text = "\n\n" + text + "\n\n"
+				} else {
+					text = strings.ReplaceAll(text, "\n", "\n"+sc.Indent)
+				}
+			}
+			source.WriteString(text)
 			continue
 		}
 		out, found, err := e.stack.ShortcodeHTML(sc.Name, data)
 		switch {
 		case err != nil:
 			e.warn(sc, "shortcode template failed", err)
-			out = template.HTML(`<pre class="pp-shortcode-error">` + html.EscapeString(sc.Source) + `</pre>`)
+			out = template.HTML("<pre class=\"pp-shortcode-error\">" + html.EscapeString(sc.Source) + "</pre>")
 		case !found:
 			out = data.Inner
 		}
-		e.ordinal++
-		token := fmt.Sprintf("PPSHORTCODE%06dZ", e.ordinal)
-		swaps = append(swaps, swap{token, string(out)})
+		token := fmt.Sprintf("<pp-sc-%d/>", e.ordinal)
 		if sc.Block {
-			source.WriteString("\n\n" + token + "\n\n")
-		} else {
-			source.WriteString(token)
+			token = fmt.Sprintf("<!--pp-sc-%d-->", e.ordinal)
 		}
+		swaps = append(swaps, token, string(out))
+		source.WriteString(token)
+	}
+	if markdown {
+		return source.String(), children
 	}
 	rendered := e.markdownHTML(source.String())
-	for _, s := range swaps {
-		rendered = strings.Replace(rendered, "<p>"+s.token+"</p>", s.html, 1)
-		rendered = strings.Replace(rendered, s.token, s.html, 1)
+	if len(swaps) > 0 {
+		rendered = strings.NewReplacer(swaps...).Replace(rendered)
 	}
-	return rendered
-}
-
-// Markdown writes a page body for page.md: each shortcode becomes its name.md
-// output, or its inner Markdown when it has no name.md.
-func (e *shortcodeExpander) Markdown(body string) string {
-	nodes, ok := e.parse(body)
-	if !ok {
-		return body
-	}
-	return e.nodesMarkdown(nodes)
-}
-
-func (e *shortcodeExpander) nodesMarkdown(nodes []content.Node) string {
-	var out strings.Builder
-	for _, node := range nodes {
-		sc := node.Shortcode
-		if sc == nil {
-			out.WriteString(node.Text)
-			continue
-		}
-		data, ok := e.data(sc, true)
-		if !ok {
-			out.WriteString(sc.Source)
-			continue
-		}
-		text, found, err := e.stack.ShortcodeMarkdown(sc.Name, data)
-		switch {
-		case err != nil:
-			e.warn(sc, "shortcode Markdown template failed", err)
-			text = string(data.Inner)
-		case !found:
-			text = string(data.Inner)
-		}
-		if sc.Block {
-			out.WriteString("\n\n" + strings.TrimSpace(text) + "\n\n")
-		} else {
-			out.WriteString(text)
-		}
-	}
-	return out.String()
+	return rendered, children
 }
 
 // data builds a shortcode's template data. ok is false when a fenced body
@@ -310,16 +319,20 @@ func (e *shortcodeExpander) data(sc *content.Shortcode, markdown bool) (*Shortco
 	if sc.Name == operationShortcode {
 		e.operation(sc, data)
 	}
-	if markdown {
-		data.Inner = template.HTML(strings.TrimSpace(e.nodesMarkdown(sc.Inner)))
-	} else if len(sc.Inner) > 0 {
-		data.Inner = template.HTML(e.nodesHTML(sc.Inner))
-		data.Blocks = e.codeBlocks(sc.Inner)
-	}
-	for _, child := range sc.Children() {
-		if childData, ok := e.data(child, markdown); ok {
-			data.Children = append(data.Children, childData)
+	if len(sc.Inner) > 0 {
+		inner, children := e.renderNodes(sc.Inner, markdown)
+		if markdown {
+			inner = strings.TrimSpace(inner)
+		} else {
+			if !sc.Block {
+				inner = strings.TrimSpace(inner)
+				if strings.HasPrefix(inner, "<p>") && strings.HasSuffix(inner, "</p>") && strings.Count(inner, "<p>") == 1 {
+					inner = inner[3 : len(inner)-4]
+				}
+			}
+			data.Blocks = e.codeBlocks(applyAudienceBlocks(sc.Inner, false))
 		}
+		data.Inner, data.Children = template.HTML(inner), children
 	}
 	return data, true
 }
@@ -338,10 +351,6 @@ func (e *shortcodeExpander) link(target string) string {
 	return target
 }
 
-// codeBlockFence finds the backtick code blocks in a shortcode's inner
-// text: the language, the rest of the info string, then the code.
-var codeBlockFence = regexp.MustCompile(`(?ms)^[ \t]*` + "```" + `+[ \t]*([^\s` + "`" + `]*)([^\n]*)\n(.*?)^[ \t]*` + "```" + `+[ \t]*$`)
-
 var codeBlockTitle = regexp.MustCompile(`title=(?:"([^"]*)"|(\S+))`)
 
 func (e *shortcodeExpander) codeBlocks(nodes []content.Node) []ShortcodeCodeBlock {
@@ -350,13 +359,13 @@ func (e *shortcodeExpander) codeBlocks(nodes []content.Node) []ShortcodeCodeBloc
 		if node.Shortcode != nil || !strings.Contains(node.Text, "```") && !strings.Contains(node.Text, "~~~") {
 			continue
 		}
-		for _, match := range codeBlockFence.FindAllStringSubmatch(node.Text, -1) {
-			language, info := match[1], match[2]
+		for _, block := range content.Fences(node.Text) {
+			language, info := block.Language, block.Info
 			title := language
 			if found := codeBlockTitle.FindStringSubmatch(info); found != nil {
 				title = found[1] + found[2]
 			}
-			fence := "```" + language + "\n" + match[3] + "```\n"
+			fence := block.Marker + language + "\n" + block.Code + block.Marker + "\n"
 			blocks = append(blocks, ShortcodeCodeBlock{Title: title, Language: language, HTML: template.HTML(e.markdownHTML(fence))})
 		}
 	}
@@ -364,5 +373,22 @@ func (e *shortcodeExpander) codeBlocks(nodes []content.Node) []ShortcodeCodeBloc
 }
 
 func (e *shortcodeExpander) warn(sc *content.Shortcode, message string, err error) {
-	e.pp.warnContentPage(message, fmt.Sprintf("%s:%d (%s)", e.page.SourcePath, sc.Line, sc.Name), err)
+	offset := sc.Offset
+	source, line := e.page.SourcePath, sc.Line+e.ctx.bodyLine[e.page.SourcePath]
+	for i := len(e.sources) - 1; i >= 0; i-- {
+		if span := e.sources[i]; span.offset <= sc.Offset {
+			source, line = span.path, sc.Line+span.lineDelta
+			offset += span.skipped
+			break
+		}
+	}
+	key := fmt.Sprintf("at:%d:%s", offset, message)
+	if e.warned[key] {
+		return
+	}
+	if e.warned == nil {
+		e.warned = make(map[string]bool)
+	}
+	e.warned[key] = true
+	e.pp.warnContentPage(message, fmt.Sprintf("%s:%d (%s)", source, line, sc.Name), err)
 }

@@ -202,13 +202,22 @@ func TestDocsNavFileReplacesTheFolderNav(t *testing.T) {
 	assert.Contains(t, welcome, `href="https://status.example.com"`, "links leave the site as written")
 }
 
-func TestDocsNavFileThatDoesNotParseFallsBackToFolders(t *testing.T) {
+func TestDocsNavFileErrorsStopTheBuild(t *testing.T) {
 	root := writeDocsTreeFixture(t)
-	writeGoldenFile(t, root, "docs/nav.yaml", "tabs:\n  - title: Broken\n    unknownKey: true\n")
-
-	catalog, _ := buildDocsSiteFixture(t, root, nil)
-	require.NotEmpty(t, catalog.Nav.Tabs)
-	assert.Equal(t, "Guides", catalog.Nav.Tabs[1].Title, "the folder navigation is used")
+	writeGoldenFile(t, root, "docs/nav.yaml", "tabs:\n  - title: Broken\n    section: []\n")
+	for _, configured := range []string{"", filepath.Join(root, "missing.yaml")} {
+		ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{
+			OutputDir: t.TempDir(), StateSQLitePath: filepath.Join(t.TempDir(), "state.db"), NavPath: configured,
+		})
+		require.NoError(t, err)
+		_, err = ap.PrintHTML()
+		require.ErrorContains(t, err, "reading navigation")
+		if configured != "" {
+			assert.ErrorContains(t, err, configured)
+		} else {
+			assert.ErrorContains(t, err, "section")
+		}
+	}
 }
 
 func TestDocsNavFileFromConfiguredPath(t *testing.T) {

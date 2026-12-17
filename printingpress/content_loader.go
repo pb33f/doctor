@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	ppmodel "github.com/pb33f/doctor/printingpress/model"
 )
 
 var (
@@ -122,32 +124,41 @@ func (l *contentLoader) Resolve(base, ref string) (string, error) {
 	return filepath.Clean(filepath.Join(base, filepath.FromSlash(ref))), nil
 }
 
-func (l *contentLoader) readLocal(rawPath string, limit int64) ([]byte, pageLoadResult, error) {
+func (l *contentLoader) statLocal(rawPath string, limit int64) (pageLoadResult, error) {
 	resolved, err := l.resolveLocalPath(rawPath)
 	result := pageLoadResult{Path: resolved}
 	if err != nil {
 		if errors.Is(err, errContentNotFound) {
 			result.NotFound = true
 		}
-		return nil, result, err
+		return result, err
 	}
 	info, err := os.Stat(resolved)
 	if err != nil {
 		if os.IsNotExist(err) {
 			result.NotFound = true
-			return nil, result, errContentNotFound
+			return result, errContentNotFound
 		}
-		return nil, result, err
+		return result, err
 	}
-	if info.IsDir() {
+	if !info.Mode().IsRegular() {
 		result.NotFound = true
-		return nil, result, errContentNotFound
+		return result, errContentNotFound
 	}
 	if info.Size() > limit {
 		result.Size = info.Size()
-		return nil, result, errContentSizeLimit
+		return result, errContentSizeLimit
 	}
-	file, err := os.Open(resolved)
+	result.Size = info.Size()
+	return result, nil
+}
+
+func (l *contentLoader) readLocal(rawPath string, limit int64) ([]byte, pageLoadResult, error) {
+	result, err := l.statLocal(rawPath, limit)
+	if err != nil {
+		return nil, result, err
+	}
+	file, err := os.Open(result.Path)
 	if err != nil {
 		return nil, result, err
 	}
@@ -331,4 +342,61 @@ func ensureParsedURLDirectory(parsed *url.URL) *url.URL {
 		copy.Path += "/"
 	}
 	return &copy
+}
+
+// writeContentAssetData streams local assets to both output files and build
+// fingerprints. Remote and host-provided assets already have their bytes.
+func writeContentAssetData(w io.Writer, asset *ppmodel.ContentPageAsset) (int64, error) {
+	if asset.Data != nil || asset.SourcePath == "" {
+		n, err := w.Write(asset.Data)
+		return int64(n), err
+	}
+	limit, ok := contentAssetReadLimit(path.Ext(asset.Href))
+	if !ok {
+		return 0, fmt.Errorf("unsupported content asset %s", asset.Href)
+	}
+	// The loader already resolved symlinks. Reject any path that changed
+	// between discovery and writing, including a replaced parent directory.
+	source, err := filepath.EvalSymlinks(asset.SourcePath)
+	if err != nil {
+		return 0, err
+	}
+	if source != asset.SourcePath {
+		return 0, errContentOutsideRoot
+	}
+	file, err := os.Open(source)
+	if err != nil {
+		return 0, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return 0, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return 0, errContentSizeLimit
+	}
+	return io.CopyN(w, file, info.Size())
+}
+
+func writeContentAsset(target string, asset *ppmodel.ContentPageAsset) error {
+	if asset.Data != nil || asset.SourcePath == "" {
+		return os.WriteFile(target, asset.Data, 0o644)
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(target), ".pp-asset-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = writeContentAssetData(tmp, asset)
+	if err == nil {
+		err = tmp.Chmod(0o644)
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), target)
 }

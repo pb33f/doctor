@@ -46,9 +46,11 @@ type SiteNav struct {
 
 // SiteNavTab is one top-level tab.
 type SiteNavTab struct {
-	Title string `json:"title"`
-	Slug  string `json:"slug"`
-	Href  string `json:"href"`
+	// GeneratedAPIs marks the API tab added by folder navigation.
+	GeneratedAPIs bool   `json:"generatedAPIs,omitempty"`
+	Title         string `json:"title"`
+	Slug          string `json:"slug"`
+	Href          string `json:"href"`
 	// Icon is the tab's icon name: its first folder's _index.md icon, or the
 	// landing page's in nav.yaml. Empty when none names one.
 	Icon     string            `json:"icon,omitempty"`

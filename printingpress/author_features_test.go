@@ -105,13 +105,13 @@ func TestDocsSite_CorporateDrawsEachPageKind(t *testing.T) {
 
 	section := readOutput(t, outputDir, "guide/index.html")
 	assert.Contains(t, section, `pp-kind-section`)
-	assert.Contains(t, section, `<header class="pp-content-page-header pp-content-page-header-tiled"><span class="pp-page-tile"><span class="pp-icon" data-icon="book" aria-hidden="true"></span></span><h1>Guide</h1>`)
-	assert.Contains(t, section, `<ol class="pp-reading-list"><li><a class="pp-reading-row" href="first.html"><strong>First</strong><span>The first page.</span>`)
+	assert.Regexp(t, `<header class="pp-content-page-header pp-content-page-header-tiled">\s*<span class="pp-page-tile">\s*<span class="pp-icon" data-icon="book" aria-hidden="true">\s*</span>\s*</span>\s*<h1>Guide</h1>`, section)
+	assert.Regexp(t, `<ol class="pp-reading-list">\s*<li>\s*<a class="pp-reading-row" href="first.html">\s*<strong>First</strong>\s*<span>The first page\.</span>`, section)
 	assert.NotContains(t, section, `corporate-aside`, "a section page is wide")
 
 	first := readOutput(t, outputDir, "guide/first.html")
 	assert.Contains(t, first, `pp-kind-page`)
-	assert.Contains(t, first, `<h2 class="corporate-aside-title">On this page</h2><ul class="corporate-aside-list"><li class="level-2"><a href="#one">One</a></li></ul>`)
+	assert.Regexp(t, `<h2 class="corporate-aside-title">On this page</h2>\s*<ul class="corporate-aside-list">\s*<li class="level-2">\s*<a href="#one">One</a>\s*</li>\s*</ul>`, first)
 	assert.Contains(t, first, `corporate-aside-action" href="https://app.example.com/#first" target="_blank" rel="noopener"><span class="pp-icon corporate-icon" data-icon="home" aria-hidden="true"></span>Open it</a>`, "the page's action joins the app's address")
 	assert.Contains(t, first, `<nav class="pp-neighbours" aria-label="Previous and next pages">`)
 

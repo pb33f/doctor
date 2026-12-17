@@ -48,7 +48,8 @@ func buildDocsFolderNav(catalog *ppmodel.CatalogSite) *ppmodel.SiteNav {
 			homeItems = append(homeItems, pageNavItem(page))
 			continue
 		}
-		folders.ensure(page.Section).pages = append(folders.ensure(page.Section).pages, page)
+		folder := folders.ensure(page.Section)
+		folder.pages = append(folder.pages, page)
 	}
 	if len(homeItems) > 0 {
 		home.Sections = append(home.Sections, &ppmodel.SiteNavSection{
@@ -61,14 +62,16 @@ func buildDocsFolderNav(catalog *ppmodel.CatalogSite) *ppmodel.SiteNav {
 	for _, top := range folders.sortedChildren(indexes) {
 		index := indexes[top.path]
 		title := docsFolderTitle(top.path, index)
-		tabTitle := title
+		var tab *ppmodel.SiteNavTab
 		if index != nil && index.Tab != "" {
-			tabTitle = index.Tab
+			title = index.Tab
+			tab = tabByTitle[title]
 		}
-		tab := tabByTitle[tabTitle]
 		if tab == nil {
-			tab = &ppmodel.SiteNavTab{Title: tabTitle, Slug: top.path}
-			tabByTitle[tabTitle] = tab
+			tab = &ppmodel.SiteNavTab{Title: title, Slug: top.path}
+			if index != nil && index.Tab != "" {
+				tabByTitle[title] = tab
+			}
 			tabs = append(tabs, tab)
 		}
 		if tab.Icon == "" && index != nil {
@@ -86,11 +89,12 @@ func buildDocsFolderNav(catalog *ppmodel.CatalogSite) *ppmodel.SiteNav {
 			section.Items = append(section.Items, serviceNavItem(service))
 		}
 		tabs = append(tabs, &ppmodel.SiteNavTab{
-			Title:    siteServicesLabel(ppmodel.SiteKindDocs),
-			Slug:     docsAPIsTabSlug,
-			Icon:     docsAPIsTabIcon,
-			Href:     firstSectionsHref([]*ppmodel.SiteNavSection{section}),
-			Sections: []*ppmodel.SiteNavSection{section},
+			Title:         siteServicesLabel(ppmodel.SiteKindDocs),
+			Slug:          docsAPIsTabSlug,
+			GeneratedAPIs: true,
+			Icon:          docsAPIsTabIcon,
+			Href:          firstSectionsHref([]*ppmodel.SiteNavSection{section}),
+			Sections:      []*ppmodel.SiteNavSection{section},
 		})
 	}
 	return &ppmodel.SiteNav{Tabs: tabs}
@@ -135,7 +139,11 @@ func (f *docsFolder) sortedChildren(indexes map[string]*ppmodel.ContentPage) []*
 		if left != right {
 			return left < right
 		}
-		return docsFolderTitle(children[i].path, indexes[children[i].path]) < docsFolderTitle(children[j].path, indexes[children[j].path])
+		a, b := docsFolderTitle(children[i].path, indexes[children[i].path]), docsFolderTitle(children[j].path, indexes[children[j].path])
+		if a != b {
+			return a < b
+		}
+		return children[i].path < children[j].path
 	})
 	return children
 }
@@ -204,13 +212,14 @@ func docsFolderOrder(index *ppmodel.ContentPage) int {
 }
 
 func pageNavItem(page *ppmodel.ContentPage) *ppmodel.SiteNavItem {
+	href, markdown := landingLinks(page)
 	return &ppmodel.SiteNavItem{
 		Kind:         ppmodel.SiteNavItemPage,
 		Title:        catalogContentPageNavLabel(page),
-		Href:         page.Href,
+		Href:         href,
 		Description:  page.Description,
 		Icon:         page.Icon,
-		MarkdownHref: page.MarkdownHref,
+		MarkdownHref: markdown,
 		Audience:     page.Audience,
 	}
 }
@@ -343,6 +352,9 @@ func siteNavReadingOrder(nav *ppmodel.SiteNav) []siteNavTrailStep {
 		}
 	}
 	for _, tab := range nav.Tabs {
+		if tab.MarkdownHref != "" && tab.Href != "" && contentMarkdownHref(tab.Href) == tab.MarkdownHref {
+			add(tab.Title, tab.Href)
+		}
 		for _, section := range tab.Sections {
 			if section.Href != pppaths.GuidesIndexHTML() {
 				add(section.Title, section.Href)
@@ -414,4 +426,47 @@ func visibleContentPages(pages []*ppmodel.ContentPage) []*ppmodel.ContentPage {
 		}
 	}
 	return visible
+}
+
+// humanSiteNav removes empty sections after pruning pages that have no HTML.
+// Keep the original tree intact for the agent indexes.
+func humanSiteNav(nav *ppmodel.SiteNav) *ppmodel.SiteNav {
+	if nav == nil {
+		return nil
+	}
+	out := &ppmodel.SiteNav{}
+	for _, tab := range nav.Tabs {
+		visible := *tab
+		visible.Sections = nil
+		for _, section := range tab.Sections {
+			copy := *section
+			copy.Items = humanNavItems(section.Items)
+			if len(copy.Items) > 0 || (copy.Href != "" && copy.Href != pppaths.GuidesIndexHTML()) {
+				visible.Sections = append(visible.Sections, &copy)
+			}
+		}
+		if len(visible.Sections) > 0 || visible.Href != "" {
+			out.Tabs = append(out.Tabs, &visible)
+		}
+	}
+	return out
+}
+
+func humanNavItems(items []*ppmodel.SiteNavItem) []*ppmodel.SiteNavItem {
+	var result []*ppmodel.SiteNavItem
+	for _, item := range items {
+		if !item.Audience.ForHumans() {
+			continue
+		}
+		if item.Kind == ppmodel.SiteNavItemGroup {
+			copy := *item
+			copy.Children = humanNavItems(item.Children)
+			if copy.Href == "" && len(copy.Children) == 0 {
+				continue
+			}
+			item = &copy
+		}
+		result = append(result, item)
+	}
+	return result
 }

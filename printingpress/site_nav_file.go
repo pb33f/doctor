@@ -103,6 +103,7 @@ func readSiteNavFile(filePath string) (*siteNavFile, error) {
 type siteNavFileResolver struct {
 	baseDir  string
 	pages    map[string]*ppmodel.ContentPage
+	listed   map[*ppmodel.ContentPage]bool
 	services map[string]*ppmodel.CatalogService
 	warn     func(message, context string)
 }
@@ -111,15 +112,16 @@ func newSiteNavFileResolver(filePath string, catalog *ppmodel.CatalogSite, warn 
 	resolver := &siteNavFileResolver{
 		baseDir:  filepath.Dir(filePath),
 		pages:    make(map[string]*ppmodel.ContentPage),
+		listed:   make(map[*ppmodel.ContentPage]bool),
 		services: make(map[string]*ppmodel.CatalogService),
 		warn:     warn,
 	}
 	for _, page := range catalog.ContentPages {
-		if page != nil && page.SourcePath != "" {
+		if page != nil && !page.Hidden && page.SourcePath != "" {
 			resolver.pages[canonicalSiteNavPath(page.SourcePath)] = page
 		}
 	}
-	if home := catalog.HomePage; home != nil && home.SourcePath != "" {
+	if home := catalog.HomePage; home != nil && !home.Hidden && home.SourcePath != "" {
 		resolver.pages[canonicalSiteNavPath(home.SourcePath)] = home
 	}
 	for _, service := range visibleCatalogServices(catalog) {
@@ -147,6 +149,8 @@ func (r *siteNavFileResolver) page(ref string) *ppmodel.ContentPage {
 	page := r.pages[canonicalSiteNavPath(target)]
 	if page == nil {
 		r.warn("nav.yaml names a page that is not in the build; skipping it", ref)
+	} else {
+		r.listed[page] = true
 	}
 	return page
 }

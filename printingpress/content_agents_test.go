@@ -7,7 +7,10 @@ package printingpress
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/pb33f/doctor/printingpress/content"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/testify/assert"
@@ -17,13 +20,21 @@ import (
 func TestApplyAudienceBlocks(t *testing.T) {
 	body := "Intro.\n\n{{< humans >}}\nClick the button.\n{{< /humans >}}\n\n{{< agents >}}\nRun `example go`.\n{{< /agents >}}\n\n```md\n{{< agents >}}literal{{< /agents >}}\n```\n"
 
-	humans := applyAudienceBlocks(body, false)
+	nodes := content.Parse(body, func(name string) bool { return name == "humans" || name == "agents" })
+	text := func(agents bool) string {
+		var out strings.Builder
+		for _, node := range applyAudienceBlocks(nodes, agents) {
+			out.WriteString(node.Text)
+		}
+		return out.String()
+	}
+	humans := text(false)
 	assert.Contains(t, humans, "Click the button.")
 	assert.NotContains(t, humans, "example go")
 	assert.NotContains(t, humans, "{{< humans >}}")
 	assert.Contains(t, humans, "{{< agents >}}literal{{< /agents >}}", "blocks inside code fences stay literal")
 
-	agents := applyAudienceBlocks(body, true)
+	agents := text(true)
 	assert.Contains(t, agents, "Run `example go`.")
 	assert.NotContains(t, agents, "Click the button.")
 	assert.Contains(t, agents, "{{< agents >}}literal{{< /agents >}}")
@@ -132,9 +143,9 @@ func TestSingleSpecGuidesInAgentFiles(t *testing.T) {
 		EnableContentPages: true,
 	})
 	require.NoError(t, err)
-	_, err = pp.PrintHTML()
-	require.NoError(t, err)
 	_, err = pp.PrintLLM()
+	require.NoError(t, err)
+	_, err = pp.PrintHTML()
 	require.NoError(t, err)
 
 	assert.Contains(t, readOutput(t, outputDir, "about.md"), "ABOUT-TEXT")
