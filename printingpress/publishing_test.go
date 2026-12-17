@@ -5,7 +5,9 @@
 package printingpress
 
 import (
+	"bytes"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +17,7 @@ import (
 	"testing"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/doctor/printingpress/render"
 	"github.com/pb33f/testify/assert"
 	"github.com/pb33f/testify/require"
 )
@@ -236,4 +239,92 @@ func TestSharedFontRulesResolveRelativeToSharedStylesheet(t *testing.T) {
 			assert.Contains(t, page, `rel="preload" href="/shared/pp/`+name+`"`)
 		}
 	}
+}
+
+func TestFastNestedGuideUsesSiteShortcodesAndOperations(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "services/notes/openapi.yaml", minimalContentPageSpec())
+	writeGoldenFile(t, root, "services/notes/docs/start.md", `---
+title: Start
+---
+{{< diagram >}}
+
+{{< operation "getPing" >}}
+`)
+	writeGoldenFile(t, root, "shortcodes/diagram.html", `<img alt="Map" src="{{.Asset "map.svg"}}">`)
+	cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
+	cfg.SiteKind = ppmodel.SiteKindDocs
+	var logs bytes.Buffer
+	cfg.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
+	require.NoError(t, err)
+	for _, version := range []string{"first", "second", "second"} {
+		writeGoldenFile(t, root, "services/notes/docs/map.svg", `<svg id="`+version+`"/>`)
+		_, err := ap.PrintHTML()
+		require.NoError(t, err)
+		dir := ap.plan.discovered[0].OutputSubdir
+		html := readOutput(t, cfg.OutputDir, path.Join(dir, "start.html"))
+		href := hrefOf(t, html, `src="([^"]*map.svg)"`)
+		assert.Contains(t, readOutput(t, cfg.OutputDir, path.Join(dir, href)), version)
+		assert.Contains(t, html, "/ping")
+		assert.NotContains(t, logs.String(), "no API reference")
+		assert.NotContains(t, logs.String(), "unknown shortcode")
+	}
+}
+
+func TestFailedOperationLayoutInvalidatesItsPagesBeforePublishingAssets(t *testing.T) {
+	root := t.TempDir()
+	spec := minimalContentPageSpec() + `  /health:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Healthy
+`
+	writeGoldenFile(t, root, "services/notes/openapi.yaml", spec)
+	writeGoldenFile(t, root, "assets/css/site.css", "body { color: green }")
+	cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
+	cfg.SiteKind = ppmodel.SiteKindDocs
+	cfg.WorkersPerPool = 1
+	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
+	require.NoError(t, err)
+	_, err = ap.PrintHTML()
+	require.NoError(t, err)
+	dir := filepath.Join(cfg.OutputDir, ap.plan.discovered[0].OutputSubdir)
+	paths, err := filepath.Glob(filepath.Join(dir, "operations", "*.html"))
+	require.NoError(t, err)
+	require.Len(t, paths, 2)
+	writeGoldenFile(t, root, "layouts/api/operation.html", "{{.Missing}}")
+	writeGoldenFile(t, root, "assets/css/site.css", "body { color: red }")
+	_, err = ap.PrintHTML()
+	require.ErrorContains(t, err, "operation.html")
+	for _, name := range paths {
+		assert.NoFileExists(t, name)
+	}
+	assert.FileExists(t, filepath.Join(dir, "index.html"))
+	assert.Contains(t, readOutput(t, cfg.OutputDir, "static/site-css/site.css"), "green")
+	require.NoError(t, os.Remove(filepath.Join(root, "layouts/api/operation.html")))
+	_, err = ap.PrintHTML()
+	require.NoError(t, err)
+	for _, name := range paths {
+		assert.FileExists(t, name)
+	}
+	assert.Contains(t, readOutput(t, cfg.OutputDir, "static/site-css/site.css"), "red")
+}
+
+func TestPageWorkerStopsPreparingAfterTemplateError(t *testing.T) {
+	stack, err := render.LoadTheme("simple", "")
+	require.NoError(t, err)
+	count := 0
+	jobs := make([]htmlWriteJob, 16)
+	out := t.TempDir()
+	for i := range jobs {
+		jobs[i] = htmlWriteJob{
+			path:    filepath.Join(out, strconv.Itoa(i)+".html"),
+			params:  pageParams{Theme: stack},
+			prepare: func() render.Body { count++; return render.Body{Template: "missing.html"} },
+		}
+	}
+	require.ErrorContains(t, writeHTMLJobs(jobs, 1, nil), "missing.html")
+	assert.Equal(t, 1, count)
 }
