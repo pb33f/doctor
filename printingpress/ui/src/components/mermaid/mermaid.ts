@@ -30,6 +30,7 @@ export class PpMermaid extends LightElement {
     renderer!: MermaidRenderer;
 
     private resizeObserver: ResizeObserver | null = null;
+    private resizeFrame = 0;
     private embeddedDataObserver: MutationObserver | null = null;
     private expandedDialog: HTMLElement | null = null;
     private readonly ids = elementID('pp-mermaid');
@@ -63,6 +64,7 @@ export class PpMermaid extends LightElement {
     connectedCallback() {
         super.connectedCallback();
         setTimeout(() => {
+            if (!this.isConnected || this.resizeObserver) return;
             this.hydrateEmbeddedData();
             this.wide = this.offsetWidth >= 900;
 
@@ -75,11 +77,15 @@ export class PpMermaid extends LightElement {
             });
             this.embeddedDataObserver.observe(this, {childList: true});
 
-            this.resizeObserver = new ResizeObserver((entries) => {
-                for (const entry of entries) {
+            this.resizeObserver = new ResizeObserver(([entry]) => {
+                // Switching layouts replaces the observed split panel. Let the
+                // browser finish delivering its size before changing the DOM.
+                cancelAnimationFrame(this.resizeFrame);
+                this.resizeFrame = requestAnimationFrame(() => {
+                    this.resizeFrame = 0;
                     this.wide = entry.contentRect.width >= 900;
-                }
-                this.scheduleRenderer();
+                    this.scheduleRenderer();
+                });
             });
             this.resizeObserver.observe(this);
             this.scheduleRenderer();
@@ -94,6 +100,8 @@ export class PpMermaid extends LightElement {
         this.embeddedDataObserver = null;
         this.resizeObserver?.disconnect();
         this.resizeObserver = null;
+        cancelAnimationFrame(this.resizeFrame);
+        this.resizeFrame = 0;
         this.expandedDialog?.remove();
         this.expandedDialog = null;
     }

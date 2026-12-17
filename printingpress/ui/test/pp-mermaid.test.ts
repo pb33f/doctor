@@ -21,6 +21,31 @@ describe('pp-mermaid', () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    it('switches layout after resize delivery and cancels the frame on disconnect', async () => {
+        vi.useFakeTimers();
+        let resize: (width: number) => void;
+        vi.stubGlobal('ResizeObserver', class extends ResizeObserverStub {
+            constructor(callback: (sizes: {contentRect: {width: number}}[]) => void) {
+                super();
+                resize = width => callback([{contentRect: {width}}]);
+            }
+        });
+        const el = document.createElement('pp-mermaid') as PpMermaid;
+        document.body.appendChild(el);
+        vi.advanceTimersByTime(0);
+        await el.updateComplete;
+
+        resize!(940);
+        expect(el.wide).toBe(false);
+        vi.advanceTimersToNextFrame();
+        expect(el.wide).toBe(true);
+        resize!(500);
+        el.remove();
+        vi.advanceTimersToNextFrame();
+        expect(el.wide).toBe(true);
     });
 
     it.each([false, true])('opens only the requested source with wide layout %s', async wide => {
