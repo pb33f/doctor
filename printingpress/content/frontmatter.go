@@ -9,6 +9,8 @@ package content
 
 import (
 	"errors"
+	"io"
+	"reflect"
 	"strings"
 
 	"github.com/pb33f/go-yaml"
@@ -16,6 +18,7 @@ import (
 
 // FrontMatter is the YAML block at the top of a page.
 type FrontMatter struct {
+	recognized  bool   // includes explicit false, zero and empty values
 	Title       string `yaml:"title"`
 	Label       string `yaml:"label"`
 	Slug        string `yaml:"slug"`
@@ -50,7 +53,7 @@ type FrontMatterAction struct {
 
 // HasRecognizedKey reports whether the front matter set any known field.
 func (f FrontMatter) HasRecognizedKey() bool {
-	return strings.TrimSpace(f.Title) != "" ||
+	return f.recognized || strings.TrimSpace(f.Title) != "" ||
 		strings.TrimSpace(f.Label) != "" ||
 		strings.TrimSpace(f.Slug) != "" ||
 		f.Order != nil ||
@@ -60,7 +63,7 @@ func (f FrontMatter) HasRecognizedKey() bool {
 		strings.TrimSpace(f.Icon) != "" ||
 		f.Draft ||
 		strings.TrimSpace(f.Audience) != "" ||
-		strings.TrimSpace(f.Action.Label) != "" ||
+		f.Action != (FrontMatterAction{}) ||
 		len(f.Params) > 0
 }
 
@@ -70,31 +73,62 @@ var ErrFrontMatterUnclosed = errors.New("front matter close delimiter not found"
 // ErrFrontMatterUnrecognized reports front matter with no known field.
 var ErrFrontMatterUnrecognized = errors.New("front matter did not contain recognized keys")
 
-// ParseFrontMatter splits a page into its front matter and body. hasMeta is
-// true when the page opens with a front matter block. On an error the body is
-// the whole page, so the page still renders.
+// ParseFrontMatter splits a page into its front matter and body. A malformed
+// block is never returned as page text. Callers should skip pages on decode
+// errors. ErrFrontMatterUnrecognized is a warning for unknown fields.
 func ParseFrontMatter(raw string) (body string, meta FrontMatter, hasMeta bool, err error) {
-	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
-	if !strings.HasPrefix(normalized, "---\n") {
+	raw = strings.TrimPrefix(raw, "\ufeff")
+	header, rest, ok := strings.Cut(raw, "\n")
+	if !ok || strings.TrimSpace(header) != "---" {
 		return raw, meta, false, nil
 	}
-	rest := normalized[len("---\n"):]
-	end, delimiterLen := findFrontMatterClose(rest)
+	end, delimiterLen := findFrontMatterClose(rest, strings.TrimRight(header, " \t\r"))
 	if end < 0 {
-		return raw, meta, false, ErrFrontMatterUnclosed
+		return "", meta, true, ErrFrontMatterUnclosed
 	}
 	block := rest[:end]
-	body = rest[end+delimiterLen:]
-	if err := yaml.Unmarshal([]byte(block), &meta); err != nil {
-		return raw, FrontMatter{}, true, err
+	body = strings.ReplaceAll(rest[end+delimiterLen:], "\r\n", "\n")
+	var doc yaml.Node
+	decoder := yaml.NewDecoder(strings.NewReader(block))
+	if err := decoder.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
+		return body, FrontMatter{}, true, err
 	}
-	if strings.TrimSpace(block) != "" && !meta.HasRecognizedKey() {
-		return raw, FrontMatter{}, true, ErrFrontMatterUnrecognized
+	// The first document may end with "...". Reject any remaining YAML
+	// instead of silently ignoring fields such as draft or audience.
+	if err := decoder.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = errors.New("front matter must contain a single YAML document")
+		}
+		return body, FrontMatter{}, true, err
+	}
+	if len(doc.Content) == 0 {
+		// A Markdown heading between thematic breaks is only a YAML
+		// comment. Leave this established Markdown form intact.
+		if strings.HasPrefix(strings.TrimSpace(block), "#") {
+			return raw, meta, false, nil
+		}
+		return body, meta, true, nil
+	}
+	fields := doc.Content[0]
+	if err := fields.Decode(&meta); err != nil {
+		return body, FrontMatter{}, true, err
+	}
+	if !meta.HasRecognizedKey() {
+		kind := reflect.TypeFor[FrontMatter]()
+		for i := 0; i+1 < len(fields.Content); i += 2 {
+			for j := range kind.NumField() {
+				if key := kind.Field(j).Tag.Get("yaml"); key != "" && fields.Content[i].Value == key {
+					meta.recognized = true
+					return body, meta, true, nil
+				}
+			}
+		}
+		return body, meta, true, ErrFrontMatterUnrecognized
 	}
 	return body, meta, true, nil
 }
 
-func findFrontMatterClose(rest string) (int, int) {
+func findFrontMatterClose(rest, delimiter string) (int, int) {
 	offset := 0
 	for len(rest) > 0 {
 		line := rest
@@ -103,7 +137,7 @@ func findFrontMatterClose(rest string) (int, int) {
 			line = rest[:idx]
 			advance = idx + 1
 		}
-		if strings.TrimSpace(line) == "---" {
+		if strings.TrimRight(line, " \t\r") == delimiter {
 			return offset, advance
 		}
 		offset += advance
