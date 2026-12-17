@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"strings"
@@ -13,6 +14,9 @@ import (
 // prismJSON highlights JSON with the token classes Prism's JSON grammar
 // uses, so the page CSS colours it as it coloured Prism's output.
 func prismJSON(code string) string {
+	if !json.Valid([]byte(code)) {
+		return html.EscapeString(code)
+	}
 	var w strings.Builder
 	token := func(class, text string) {
 		w.WriteString(`<span class="token ` + class + `">` + html.EscapeString(text) + `</span>`)
@@ -63,7 +67,7 @@ func prismJSON(code string) string {
 			token("null keyword", "null")
 			i += 4
 		default:
-			w.WriteString(html.EscapeString(string(ch)))
+			w.WriteByte(ch) // only JSON whitespace remains
 			i++
 		}
 	}

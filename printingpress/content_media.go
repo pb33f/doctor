@@ -52,6 +52,13 @@ func (c *contentRenderer) extensionValue(value any) string {
 			return ""
 		}
 		return c.codeViewer(jsPretty(raw), "json", "pp-extensions")
+	case float64:
+		// JSON uses the same decimal and exponent thresholds as the browser.
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return ""
+		}
+		return `<span class="ext-scalar">` + string(raw) + `</span>`
 	case string:
 		return `<span class="ext-scalar">` + html.EscapeString(v) + `</span>`
 	default:
@@ -63,12 +70,13 @@ func (c *contentRenderer) extensionValue(value any) string {
 // other languages are written as text and highlighted in place in the
 // browser, which leaves a monospace block the same size.
 func (c *contentRenderer) codeViewer(code, language, owner string) string {
-	body := html.EscapeString(code)
+	var body string
 	attrs := ` language="` + html.EscapeString(language) + `"`
 	if language == "json" {
 		body = prismJSON(code)
 		attrs += ` pretty`
 	} else {
+		body = html.EscapeString(code)
 		attrs += ` data-pp-highlight`
 	}
 	return `<pp-code-viewer` + attrs + ` data-pp-owner="` + owner + `" data-pp-ssr><pre class="language-` + html.EscapeString(language) +
@@ -77,14 +85,15 @@ func (c *contentRenderer) codeViewer(code, language, owner string) string {
 
 // mediaTypeMock is the mock and the language a media type's example shows.
 func mediaTypeMock(mt *ppmodel.MediaTypeInfo) (string, string) {
-	lower := strings.ToLower(mt.MediaType)
-	if strings.Contains(lower, "yaml") && mt.MockYAML != "" {
-		return mt.MockYAML, "yaml"
+	lang := mockLanguageForMediaType(mt.MediaType)
+	switch lang {
+	case "yaml":
+		return mt.MockYAML, lang
+	case "xml":
+		return mt.MockXML, lang
+	default:
+		return mt.MockJSON, lang
 	}
-	if strings.Contains(lower, "xml") && mt.MockXML != "" {
-		return mt.MockXML, "xml"
-	}
-	return mt.MockJSON, "json"
 }
 
 // mediaTypeExamples are a media type's named examples, in key order, then

@@ -184,11 +184,6 @@ func buildModelHydrationPayload(page *ppmodel.ModelPage, sourceCache *yamlSliceH
 			SchemaRawJSON: page.SchemaRawJSON,
 		}
 	}
-	if page.AsyncAPI != nil && len(page.AsyncAPI.Content) > 0 && page.AsyncAPI.ContentHTML == "" {
-		payload.Attributes["pp-message-content"] = map[string]string{
-			"content-json": render.MustJSON(page.AsyncAPI.Content),
-		}
-	}
 	payload.Developer = buildDeveloperHydrationPayloadWithCache(page.Counts, page.Problems, page.Slices, ppmodel.ViolationCounts{}, 0, sourceCache)
 
 	if len(payload.Attributes) == 0 {
@@ -217,55 +212,12 @@ func buildOperationHydrationPayload(page *ppmodel.OperationPage, sourceCache *ya
 		}
 	}
 
-	if page.RequestBody != nil {
-		if page.RequestBody.RawYAML != "" || page.RequestBody.RawJSON != "" {
-			payload.Attributes["pp-request-body-raw"] = map[string]string{
-				"raw-json": page.RequestBody.RawJSON,
-				"raw-yaml": page.RequestBody.RawYAML,
-			}
-		}
-		if len(page.RequestBody.Content) > 0 && page.Content == nil {
-			payload.Attributes["pp-request-body-content"] = map[string]string{
-				"content-json": render.MustJSON(page.RequestBody.Content),
-			}
-		}
-	}
-
-	// Server-written sections carry their content in the page.
-	if page.Content != nil {
-		payload.Developer = buildDeveloperHydrationPayloadWithCache(page.Counts, page.Problems, page.Slices, ppmodel.ViolationCounts{}, 0, sourceCache)
-		if len(payload.Attributes) == 0 {
-			payload.Attributes = nil
-		}
-		return payload
-	}
-
-	if page.ResponsesJSON != "" || page.CommonHeadersJSON != "" {
-		attrs := make(map[string]string)
-		if page.ResponsesJSON != "" {
-			attrs["responses-json"] = page.ResponsesJSON
-		}
-		if page.CommonHeadersJSON != "" {
-			attrs["common-headers-json"] = page.CommonHeadersJSON
-		}
-		payload.Attributes["section-responses"] = attrs
-	}
-
-	if page.ParametersJSON != "" {
-		payload.Attributes["pp-operation-parameters"] = map[string]string{
-			"parameters-json": page.ParametersJSON,
-		}
-	}
-
-	if page.CurlJSON != "" {
-		payload.Attributes["pp-operation-curl"] = map[string]string{
-			"curl-json": page.CurlJSON,
-		}
-	}
-
-	if page.CallbacksJSON != "" {
-		payload.Attributes["pp-operation-callbacks"] = map[string]string{
-			"callbacks-json": page.CallbacksJSON,
+	// Operation sections already render on the server. Only the raw
+	// viewers and developer diagnostics read this payload.
+	if body := page.RequestBody; body != nil && (body.RawYAML != "" || body.RawJSON != "") {
+		payload.Attributes["pp-request-body-raw"] = map[string]string{
+			"raw-json": body.RawJSON,
+			"raw-yaml": body.RawYAML,
 		}
 	}
 	payload.Developer = buildDeveloperHydrationPayloadWithCache(page.Counts, page.Problems, page.Slices, ppmodel.ViolationCounts{}, 0, sourceCache)

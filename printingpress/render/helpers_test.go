@@ -401,3 +401,15 @@ func TestOperationDocHref(t *testing.T) {
 		})
 	}
 }
+
+func TestOperationNavSectionsUsesCollectedSections(t *testing.T) {
+	page := &ppmodel.OperationPage{
+		Responses:  []*ppmodel.ResponseInfo{{StatusCode: "200"}},
+		Parameters: []*ppmodel.ParameterInfo{{Name: "limit", In: "query"}},
+		Callbacks:  []*ppmodel.CallbackInfo{{Name: "notify"}},
+	}
+	const want = `[{"label":"Responses","id":"section-responses"},{"label":"Parameters","id":"section-parameters"},{"label":"Callbacks","id":"section-callbacks"}]`
+	if got := operationNavSections(page); got != want {
+		t.Fatalf("sections = %s, want %s", got, want)
+	}
+}

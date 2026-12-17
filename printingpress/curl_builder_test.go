@@ -286,3 +286,33 @@ func TestBuildCurlCommandsHandlesNilInputs(t *testing.T) {
 	require.Len(t, variants, 1)
 	assert.True(t, strings.Contains(variants[0].Command, "https://api.example.com"))
 }
+
+func TestBuildCurlCommandsPreservesNumericText(t *testing.T) {
+	op := &OperationPage{
+		Method: "POST",
+		Path:   "/items/{id}",
+		Parameters: []*ParameterInfo{
+			{Name: "id", In: "path", Examples: map[string]string{"sample": "9223372036854775807"}},
+			{Name: "start", In: "query", SchemaJSON: `{"default":9007199254740993}`},
+			{Name: "end", In: "query", SchemaJSON: `{"enum":[9007199254740995]}`},
+			{Name: "factor", In: "query", SchemaJSON: `{"example":1.0}`},
+			{Name: "scale", In: "query", SchemaJSON: `{"examples":[1e21]}`},
+		},
+		RequestBody: &RequestBodyInfo{Content: []*MediaTypeInfo{{
+			MediaType: "multipart/form-data",
+			Examples:  map[string]string{"sample": `{"price":2.50,"id":9223372036854775807,"items":[1e21]}`},
+		}}},
+	}
+	cmd := BuildCurlCommands(op, nil, nil)[0].Command
+	assert.Contains(t, cmd, "/items/9223372036854775807?start=9007199254740993&end=9007199254740995&factor=1.0&scale=1e21")
+	assert.Contains(t, cmd, "--form-string 'price=2.50'")
+	assert.Contains(t, cmd, "--form-string 'id=9223372036854775807'")
+	assert.Contains(t, cmd, "--form-string 'items=[1e21]'")
+
+	op.Method = "PATCH"
+	op.RequestBody.Content = []*MediaTypeInfo{{MediaType: "application/json-patch+json"}}
+	op.Responses = []*ResponseInfo{{StatusCode: "200", Content: []*MediaTypeInfo{{SchemaJSON: `{"properties":{"price":{"example":2.50},"id":{"default":9223372036854775807}}}`}}}}
+	cmd = BuildCurlCommands(op, nil, nil)[0].Command
+	assert.Contains(t, cmd, `"value":2.50`)
+	assert.Contains(t, cmd, `"value":9223372036854775807`)
+}

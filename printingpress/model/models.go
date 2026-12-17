@@ -398,12 +398,12 @@ type OperationPage struct {
 	Deprecated            bool
 	Slug                  string
 	Parameters            []*ParameterInfo
-	ParametersJSON        string `json:"-"` // pre-serialized for Lit component; excluded from JSON writer
+	ParametersJSON        string `json:"-"` // Deprecated: Use Parameters directly. This field is no longer populated.
 	RequestBody           *RequestBodyInfo
 	Responses             []*ResponseInfo
-	ResponsesJSON         string `json:"-"` // pre-serialized for Lit component; excluded from JSON writer
+	ResponsesJSON         string `json:"-"` // Deprecated: Use Responses directly. This field is no longer populated.
 	CommonHeaders         []*HeaderInfo
-	CommonHeadersJSON     string `json:"-"` // pre-serialized for the page template
+	CommonHeadersJSON     string `json:"-"` // Deprecated: Use CommonHeaders directly. This field is no longer populated.
 	Security              []*SecurityRequirement
 	SecurityGroups        []*SecurityRequirementGroup `json:"securityGroups,omitempty"`
 	HasSecurityOverride   bool                        `json:"-"`
@@ -416,7 +416,7 @@ type OperationPage struct {
 	PathExtensions        []*ExtensionEntry `json:"pathExtensions,omitempty"`
 	PathExtensionsJSON    string            `json:"-"`
 	Callbacks             []*CallbackInfo   `json:"callbacks,omitempty"`
-	CallbacksJSON         string            `json:"-"` // pre-serialized for Lit component
+	CallbacksJSON         string            `json:"-"` // Deprecated: Use Callbacks directly. This field is no longer populated.
 	SchemaJSON            string            // full operation rendered as JSON for cowboy-components
 	SchemaHighlightedHTML string            `json:"-"` // chroma output, for the page template
 	RawYAML               string            `json:"-"` // re-rendered YAML from Render(), for raw viewer
