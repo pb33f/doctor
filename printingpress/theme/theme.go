@@ -372,7 +372,7 @@ func parseLayers(layers []fs.FS, funcs template.FuncMap) (*template.Template, er
 	sort.Strings(names)
 	root := template.New("").Funcs(funcs)
 	for _, name := range names {
-		if _, err := root.New(name).Parse(compactSource(sources[name])); err != nil {
+		if _, err := root.New(name).Parse(sources[name]); err != nil {
 			return nil, err
 		}
 	}
@@ -514,7 +514,7 @@ func parseShortcodes(layers []fs.FS, funcs template.FuncMap) (*template.Template
 	}
 	htmlRoot := template.New("").Funcs(funcs)
 	for _, name := range sortedKeys(htmlSources) {
-		if _, err := htmlRoot.New(name).Parse(compactSource(htmlSources[name])); err != nil {
+		if _, err := htmlRoot.New(name).Parse(htmlSources[name]); err != nil {
 			return nil, nil, fmt.Errorf("shortcode %s.html: %w", name, err)
 		}
 	}

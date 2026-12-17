@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pb33f/doctor/printingpress/render"
@@ -142,11 +143,11 @@ func TestThemeErrorsNameTheProblem(t *testing.T) {
 
 	execution := t.TempDir()
 	writeFile(t, execution, "theme.yaml", "name: execution\n")
-	writeFile(t, execution, "layouts/layout.html", "{{.Missing}}")
+	writeFile(t, execution, "layouts/layout.html", strings.Repeat("<p>text</p>\n", 9)+"{{.Missing}}")
 	stack, err := render.LoadTheme(execution, "")
 	require.NoError(t, err)
 	_, err = stack.RenderString(siteView())
-	assert.ErrorContains(t, err, "layout.html:1", "an execution error names the file and line")
+	assert.ErrorContains(t, err, "layout.html:10", "an execution error names the file and line")
 }
 
 func paletteNames(stack *theme.Stack) []string {
@@ -155,4 +156,43 @@ func paletteNames(stack *theme.Stack) []string {
 		names = append(names, palette.Name)
 	}
 	return names
+}
+
+func TestTemplateSourceSurvivesParsing(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "theme.yaml", "name: exact\n")
+	const src = "<body class=\"site\n  {{if .}}embedded{{end}}\n  wide\">\n<input type=\"checkbox\"\n{{if .}}checked{{end}}><p>ȺȺ İ Read the\n  <a>guide</a>\n  for\n  {{.Page.Title}}\n  today.</p>\n<script>x()</script></body>"
+	const want = "<body class=\"site\n  embedded\n  wide\">\n<input type=\"checkbox\"\nchecked><p>ȺȺ İ Read the\n  <a>guide</a>\n  for\n  Page\n  today.</p>\n<script>x()</script></body>"
+	writeFile(t, root, "layouts/layout.html", src)
+	writeFile(t, root, "shortcodes/prose.html", src)
+	stack, err := render.LoadTheme(root, "")
+	require.NoError(t, err)
+	got, err := stack.RenderString(siteView())
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+	html, found, err := stack.ShortcodeHTML("prose", siteView())
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, want, string(html))
+	writeFile(t, root, "layouts/layout.html", "<p>\xa9 Soci\xe9t\xe9</p>\n<script>x()</script>")
+	_, err = render.LoadTheme(root, "")
+	require.NoError(t, err)
+}
+
+func TestSiteOverridesReachEveryPageShell(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "layouts/partials/head-extra.html", "<meta name=\"extra\">")
+	writeFile(t, root, "layouts/partials/html-attrs.html", " data-shell=\"extra\"")
+	for _, name := range theme.BuiltinNames() {
+		stack, err := render.LoadTheme(name, filepath.Join(root, "layouts"))
+		require.NoError(t, err)
+		for _, shape := range []theme.Shape{theme.ShapeAPI, theme.ShapeSite, theme.ShapeSiteNav} {
+			view := siteView()
+			view.Shape = shape
+			html, err := stack.RenderString(view)
+			require.NoError(t, err)
+			assert.Contains(t, html, "<meta name=\"extra\">", "%s %s", name, shape)
+			assert.Contains(t, html, " data-shell=\"extra\"", "%s %s", name, shape)
+		}
+	}
 }
