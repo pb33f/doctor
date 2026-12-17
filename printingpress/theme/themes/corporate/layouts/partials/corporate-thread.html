@@ -1,0 +1,3 @@
+{{/* Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+https://pb33f.io
+SPDX-License-Identifier: Apache-2.0 */}}{{if .Title}}<li>{{if .Href}}<a class="corporate-row corporate-thread{{if .Active}} is-on{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}{{if .External}} rel="noopener"{{end}}><span class="corporate-row-label">{{.Title}}</span></a>{{else}}<span class="corporate-row corporate-thread"><span class="corporate-row-label">{{.Title}}</span></span>{{end}}{{if .Children}}<ul class="corporate-threads">{{range .Children}}{{template "partials/corporate-thread.html" .}}{{end}}</ul>{{end}}</li>{{end}}

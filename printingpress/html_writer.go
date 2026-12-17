@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	texttemplate "text/template"
 	"time"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
@@ -527,10 +528,11 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressIndexCSS)}
 		indexContent := render.ModelsIndexBody(site.NavModelGroups, render.ModelsIndexBreadcrumb(), templateDocBaseURL(p.AssetMode, p.BaseURL))
 		jobs = append(jobs, htmlWriteJob{
-			path:      filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelsIndexHTML())),
-			pageTitle: "Models - " + title,
-			params:    p,
-			content:   indexContent,
+			path:       filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelsIndexHTML())),
+			pageTitle:  "Models - " + title,
+			activeSlug: "index:models",
+			params:     p,
+			content:    indexContent,
 		})
 		progressTracker.advance("preparing models index")
 	}
@@ -545,10 +547,11 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		pageTitle := fmt.Sprintf("%s - %s", group.Name, title)
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelTypeIndexHTML(group.TypeSlug)))
 		jobs = append(jobs, htmlWriteJob{
-			path:      path,
-			pageTitle: pageTitle,
-			params:    p,
-			content:   content,
+			path:       path,
+			pageTitle:  pageTitle,
+			activeSlug: "index:models/" + group.TypeSlug,
+			params:     p,
+			content:    content,
 		})
 		progressTracker.advance("preparing model type indexes")
 	}
@@ -602,10 +605,11 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			pageTitle := fmt.Sprintf("%s - %s", tag.DisplayName(), title)
 			path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.TagHTML(tag.Slug)))
 			jobs = append(jobs, htmlWriteJob{
-				path:      path,
-				pageTitle: pageTitle,
-				params:    p,
-				content:   content,
+				path:       path,
+				pageTitle:  pageTitle,
+				activeSlug: "index:tags/" + tag.Slug,
+				params:     p,
+				content:    content,
 			})
 			progressTracker.advance("preparing tag pages")
 			collectTagJobs(tag.Children)
@@ -638,6 +642,9 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		progressTracker.advance("preparing webhook pages")
 	}
 
+	// Hydration is now serialized. Release the source and line index before
+	// rendering operation and model bodies in parallel.
+	sourceCache.Close()
 	if err := writeHTMLJobs(jobs, workers, progressTracker); err != nil {
 		var failure *pageRenderError
 		if errors.As(err, &failure) {
@@ -939,15 +946,21 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 			linkDir = strings.Trim(p.DocsSite.SpecPath, "/")
 		}
 		docs = docsChromeForAPIPage(p.DocsSite, sitePath, linkDir)
-		if title := strings.TrimSpace(p.DocsSite.Title); title != "" && !strings.HasSuffix(pageTitle, " - "+title) {
-			pageTitle += " - " + title
+		if docs.Kind != ppmodel.SiteKindCatalog {
+			if title := strings.TrimSpace(p.DocsSite.Title); title != "" && !strings.HasSuffix(pageTitle, " - "+title) {
+				pageTitle += " - " + title
+			}
+			body = body.WithBreadcrumbPrefix(docsAPIBreadcrumb(p.DocsSite, sitePath))
 		}
-		body = body.WithBreadcrumbPrefix(docsAPIBreadcrumb(p.DocsSite, sitePath))
 	}
 	content, err := stack.RenderTemplate(body.Template, body.Data)
 	if err != nil {
 		failure := failedPage(filePath, stack, err)
-		failure.body = body.Template
+		// A nested partial can be shared by several types of page.
+		var execution texttemplate.ExecError
+		if errors.As(err, &execution) && execution.Name == body.Template {
+			failure.body = body.Template
+		}
 		return failure
 	}
 	var breadcrumb template.HTML

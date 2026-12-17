@@ -66,6 +66,7 @@ type LayoutPageParams struct {
 // site title and home link, the brand, the navigation, and the breadcrumb
 // that leads to the API. Hrefs are ready for the page.
 type DocsChrome struct {
+	Kind     ppmodel.SiteKind
 	Title    string
 	HomeHref string
 	Brand    *ppmodel.SiteBrand
@@ -155,6 +156,7 @@ func APIPageView(params LayoutPageParams, content template.HTML, themeAssetDir s
 			Description:  params.Description,
 			MarkdownHref: params.MarkdownHref,
 			HomeHref:     DocHref(params.linkBase(), pppaths.FileIndexHTML),
+			Root:         params.linkBase(),
 		},
 		Site: theme.SiteInfo{Title: params.SiteTitle},
 		Head: theme.NewHeadView(baseHref, extra, script,
@@ -179,9 +181,14 @@ func APIPageView(params LayoutPageParams, content template.HTML, themeAssetDir s
 		Content: content,
 	}
 	if docs := params.Docs; docs != nil {
+		view.Page.Root = strings.TrimSuffix(docs.HomeHref, pppaths.FileIndexHTML)
+		if docs.Kind == ppmodel.SiteKindCatalog {
+			view.Site.Kind = docs.Kind
+			view.Site.Brand = docs.Brand
+			return view, nil
+		}
 		view.Site = theme.SiteInfo{Title: docs.Title, Kind: ppmodel.SiteKindDocs, Brand: docs.Brand, Nav: docs.Nav}
 		view.Page.HomeHref = docs.HomeHref
-		view.Page.Root = strings.TrimSuffix(docs.HomeHref, pppaths.FileIndexHTML)
 		view.Header.TitleHref = docs.HomeHref
 		view.Engine.SiteNav = docs.NavHTML
 	}

@@ -310,6 +310,13 @@ func TestFailedOperationLayoutInvalidatesItsPagesBeforePublishingAssets(t *testi
 		assert.FileExists(t, name)
 	}
 	assert.Contains(t, readOutput(t, cfg.OutputDir, "static/site-css/site.css"), "red")
+	writeGoldenFile(t, root, "layouts/api/partials/breadcrumb.html", "{{.Missing}}")
+	_, err = ap.PrintHTML()
+	require.ErrorContains(t, err, "breadcrumb.html")
+	for _, name := range paths {
+		assert.NoFileExists(t, name)
+	}
+	assert.NoFileExists(t, filepath.Join(dir, "index.html"))
 }
 
 func TestPageWorkerStopsPreparingAfterTemplateError(t *testing.T) {
@@ -327,4 +334,70 @@ func TestPageWorkerStopsPreparingAfterTemplateError(t *testing.T) {
 	}
 	require.ErrorContains(t, writeHTMLJobs(jobs, 1, nil), "missing.html")
 	assert.Equal(t, 1, count)
+}
+
+func TestCatalogBrandOnEntryPages(t *testing.T) {
+	for _, name := range []string{"pb33f", "simple", "corporate", "folder"} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeGoldenFile(t, root, "services/notes/openapi.yaml", minimalContentPageSpec())
+			writeGoldenFile(t, root, "services/notes/docs/manual/start.md", "---\ntitle: Start\n---\nRead this first.")
+			writeGoldenFile(t, root, "images/logo.svg", "<svg/>")
+			writeGoldenFile(t, root, "images/icon.ico", "icon")
+			cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
+			cfg.SiteKind = ppmodel.SiteKindCatalog
+			cfg.Theme = name
+			if name == "folder" {
+				cfg.Theme = t.TempDir()
+				writeGoldenFile(t, cfg.Theme, "theme.yaml", "name: base-child\n")
+			}
+			cfg.Brand = &ppmodel.SiteBrand{Logo: "images/logo.svg", Favicon: "images/icon.ico", HeaderLinks: []*ppmodel.SiteHeaderLink{{Label: "Support", Href: "https://example.org/help"}, {Label: "Company", Href: "company.html"}, {Label: "Top", Href: "#top"}}}
+			ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
+			require.NoError(t, err)
+			_, err = ap.PrintHTML()
+			require.NoError(t, err)
+			dir := ap.plan.discovered[0].OutputSubdir
+			ops, err := filepath.Glob(filepath.Join(cfg.OutputDir, dir, "operations", "*.html"))
+			require.NoError(t, err)
+			require.Len(t, ops, 1)
+			op := path.Join(dir, "operations", filepath.Base(ops[0]))
+			for _, rel := range []string{"index.html", op, path.Join(dir, "manual/start.html")} {
+				html := readOutput(t, cfg.OutputDir, rel)
+				logo := hrefOf(t, html, `src="([^"]*images/logo.svg)"`)
+				favicon := hrefOf(t, html, `rel="icon" href="([^"]+)"`)
+				assert.Equal(t, "images/logo.svg", resolvePageHref(html, rel, logo))
+				assert.Equal(t, "images/icon.ico", resolvePageHref(html, rel, favicon))
+				assert.Contains(t, html, `href="https://example.org/help"`)
+				company := hrefOf(t, html, `href="([^"]*company.html)"`)
+				assert.Equal(t, "company.html", resolvePageHref(html, rel, company))
+				assert.Contains(t, html, `href="#top"`)
+				assert.NotContains(t, html, "<html lang=\"en\"\n>")
+			}
+			ap.config.Brand.HeaderLinks[0].Href = "https://example.org/support"
+			_, err = ap.PrintHTML()
+			require.NoError(t, err)
+			assert.Contains(t, readOutput(t, cfg.OutputDir, op), `href="https://example.org/support"`)
+		})
+	}
+}
+
+func TestReferenceIndexesDoNotSelectTheOverview(t *testing.T) {
+	spec := strings.Replace(minimalContentPageSpec(), "summary: Ping", "summary: Ping\n      tags: [Health]", 1) + `
+components:
+  schemas:
+    Receipt: {type: object}
+`
+	out := t.TempDir()
+	pp, err := CreatePrintingPressFromBytes([]byte(spec), &PrintingPressConfig{OutputDir: out})
+	require.NoError(t, err)
+	_, err = pp.PrintHTML()
+	require.NoError(t, err)
+	site, err := pp.PressModel()
+	require.NoError(t, err)
+	require.NotEmpty(t, site.NavTags)
+	for _, name := range []string{"models/index.html", "models/schemas/index.html", "tags/" + site.NavTags[0].Slug + ".html"} {
+		html := readOutput(t, out, name)
+		assert.NotContains(t, html, `class="nav-home active"`)
+		assert.Contains(t, html, `data-active="index:`)
+	}
 }

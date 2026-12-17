@@ -135,14 +135,20 @@ func docsTabDescription(tab *ppmodel.SiteNavTab) string {
 	return strings.Join(titles, " · ")
 }
 
-// entryDocsContext is the docs site a spec's pages are part of, or nil when
-// the build is not a docs site.
+// entryDocsContext supplies navigation for docs and shared branding for catalogs.
 func (ap *AggregatePrintingPress) entryDocsContext(spec *aggregateDiscoveredSpec) *ppmodel.SiteDocsContext {
 	catalog := ap.catalog
-	if catalog == nil || !catalog.Kind.IsDocs() || spec == nil {
+	if catalog == nil || spec == nil {
 		return nil
 	}
+	if !catalog.Kind.IsDocs() {
+		if catalog.Brand == nil {
+			return nil
+		}
+		return &ppmodel.SiteDocsContext{Kind: ppmodel.SiteKindCatalog, Brand: catalog.Brand, SpecPath: spec.OutputSubdir}
+	}
 	return &ppmodel.SiteDocsContext{
+		Kind:      catalog.Kind,
 		Title:     catalog.Title,
 		HomeLabel: siteHomeLabel(catalog),
 		Brand:     catalog.Brand,
@@ -152,10 +158,9 @@ func (ap *AggregatePrintingPress) entryDocsContext(spec *aggregateDiscoveredSpec
 }
 
 // docsChromeFingerprint identifies the docs chrome API pages carry: the site
-// title, brand and navigation. Empty outside a docs site, or before its
-// navigation is built.
+// title, brand and navigation. A branded catalog has no docs sidebar.
 func docsChromeFingerprint(catalog *ppmodel.CatalogSite) string {
-	if catalog == nil || !catalog.Kind.IsDocs() || catalog.Nav == nil {
+	if catalog == nil || (!catalog.Kind.IsDocs() && catalog.Brand == nil) {
 		return ""
 	}
 	encoded, err := json.Marshal(struct {

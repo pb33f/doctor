@@ -283,3 +283,21 @@ func TestExternalLayoutFilesStayInTheirSelectedFolder(t *testing.T) {
 	_, err := render.LoadTheme("simple", dir)
 	assert.ErrorContains(t, err, "footer.html")
 }
+
+func TestCorporateDeepNavigation(t *testing.T) {
+	stack, err := render.LoadTheme("corporate", "")
+	require.NoError(t, err)
+	view := siteView()
+	node := &theme.NavItemView{Title: "Deep link", Href: "https://example.org/guide", External: true}
+	for _, name := range []string{"Three", "Two", "One"} {
+		node = &theme.NavItemView{Title: name, Children: []*theme.NavItemView{node}}
+	}
+	section := &theme.NavSectionView{Items: []*theme.NavItemView{node}}
+	view.Site.Nav = &theme.NavView{Tabs: []*theme.NavTabView{{Title: "Guides", Active: true, Sections: []*theme.NavSectionView{section}}}}
+	for _, heading := range []string{"Guides", "Setup"} {
+		section.Title = heading
+		html, err := stack.RenderString(view)
+		require.NoError(t, err)
+		assert.Contains(t, html, `href="https://example.org/guide" rel="noopener"`)
+	}
+}

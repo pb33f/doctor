@@ -35,7 +35,7 @@ func TestNavMarkupOpensTheGroupHoldingTheActivePage(t *testing.T) {
 	for _, expected := range []string{
 		`<pp-nav-tag data-pp-owner="pp-nav" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open developer"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-icon"><pp-model-icon icon="operations"></pp-model-icon></span><span class="tag-name"><span>Burgers</span></span>`,
 		`<wa-badge class="violation-badge warn">1<span class="sr-only"> 1 warning</span></wa-badge>`,
-		`<a href="operations/create-burger.html" class="active developer" title="Create a new burger` + "\n" + `POST /burgers"><span class="op-title">Create a new burger</span>`,
+		`<a href="operations/create-burger.html" class="active developer" title="Create a new burger` + "\n" + `POST /burgers" aria-current="page"><span class="op-title">Create a new burger</span>`,
 		`<pp-http-method mode="nav-naked" method="POST" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="pp-http-method__naked post">POST</span></pp-http-method>`,
 		`<a href="operations/delete-burger.html" class="deprecated developer" title="DELETE /burgers/{id}"><span class="op-title">/burgers/{id}</span>`,
 		`<span class="pp-http-method__naked delete">DEL</span>`,
@@ -66,7 +66,7 @@ func TestNavMarkupKeepsActiveModelBeyondInitialRows(t *testing.T) {
 	if got := strings.Count(html, `<li><a href="models/schemas/`); got != initialNavRows+1 {
 		t.Fatalf("expected first viewport and active row, got %d of %d", got, len(models))
 	}
-	if !strings.Contains(html, `<a href="models/schemas/`+active.Slug+`.html" class="active" title="`+active.Name+`">`) {
+	if !strings.Contains(html, `<a href="models/schemas/`+active.Slug+`.html" class="active" title="`+active.Name+`" aria-current="page">`) {
 		t.Fatalf("expected the active model marked")
 	}
 }
@@ -169,7 +169,7 @@ func TestNavMarkupWritesAModelGroupAsItsTagTree(t *testing.T) {
 	for _, expected := range []string{
 		`<div class="group-body group-tags"><pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Work</span></span></button><div class="tag-body"><ul><li><a href="models/schemas/finding.html"`,
 		`<div class="children"><pp-nav-model-tag data-pp-owner="pp-nav-model-tag" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open">`,
-		`<a href="models/schemas/claim.html" class="active" title="claim">`,
+		`<a href="models/schemas/claim.html" class="active" title="claim" aria-current="page">`,
 		// A tag that does not hold the page is its header only.
 		`<pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><button type="button" aria-expanded="false" class="tag-header"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="tag-name"><span>Administration</span></span></button></pp-nav-model-tag>`,
 	} {
@@ -221,5 +221,21 @@ func TestBreadcrumbPrefixOmitsMissingLabel(t *testing.T) {
 	items, ok := crumbs.Breadcrumb()
 	if !ok || len(items.Items) != 1 || items.Items[0].Label != "Docs" {
 		t.Fatalf("unexpected prefix: %#v", items)
+	}
+}
+
+func TestCurrentPageIsMarkedBeforeHydration(t *testing.T) {
+	p := NavMarkupParams{
+		DeveloperMode: true,
+		Pages:         []*ppmodel.ContentPage{{Title: "Manual", Href: "manual.html", Slug: "manual"}},
+		Tags:          []*ppmodel.NavTag{{Name: "Orders", Operations: []*ppmodel.NavOperation{{Slug: "orders"}}}},
+		Webhooks:      []*ppmodel.NavOperation{{Slug: "order-created"}},
+		ModelGroups:   []*ppmodel.NavModelGroup{{Name: "Schemas", TypeSlug: "schemas", Models: []*ppmodel.NavModel{{Name: "Order", Slug: "order", TypeSlug: "schemas"}}}},
+	}
+	for _, slug := range []string{"", "diagnostics", "content/manual", "orders", "order-created", "schemas/order"} {
+		p.ActiveSlug = slug
+		if got := strings.Count(navMarkupForTest(p), `aria-current="page"`); got != 1 {
+			t.Errorf("active %q marks %d links", slug, got)
+		}
 	}
 }

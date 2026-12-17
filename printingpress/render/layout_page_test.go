@@ -237,7 +237,7 @@ func TestLayoutPageContentPagesInNav(t *testing.T) {
 	if !strings.Contains(html, `data-has-content-pages="true"`) {
 		t.Fatalf("expected content page hint on nav element")
 	}
-	if !strings.Contains(html, `<div class="nav-section nav-pages-section"><h4>Guides</h4><ul class="nav-pages-list"><li><a class="nav-page-link active" href="content/welcome.html">`) {
+	if !strings.Contains(html, `<div class="nav-section nav-pages-section"><h4>Guides</h4><ul class="nav-pages-list"><li><a class="nav-page-link active" href="content/welcome.html" aria-current="page">`) {
 		t.Fatalf("expected the active guide in the server-written nav")
 	}
 }
@@ -325,6 +325,26 @@ func TestSharedNavCacheScriptOnlyPassesNavData(t *testing.T) {
 	for _, removed := range []string{`pp-nav-preview`, `renderNavPreview`, `pp-nav-fallback`} {
 		if strings.Contains(bootstrapSharedNavCacheSource, removed) {
 			t.Fatalf("the cache script must not draw a nav preview; found %q", removed)
+		}
+	}
+}
+
+func TestAPIPageSiteAssetRespectsTheLinkBase(t *testing.T) {
+	for _, tc := range []struct {
+		base string
+		emit bool
+		want string
+	}{
+		{"../../", false, "../../images/logo.svg"},
+		{"../../", true, "images/logo.svg"},
+		{"/reference/", false, "/reference/images/logo.svg"},
+	} {
+		view, err := APIPageView(LayoutPageParams{BaseURL: tc.base, EmitBaseHref: tc.emit}, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := view.Page.SiteAsset("images/logo.svg"); got != tc.want {
+			t.Errorf("base=%q emit=%t: got %q, want %q", tc.base, tc.emit, got, tc.want)
 		}
 	}
 }
