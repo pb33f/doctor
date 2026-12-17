@@ -152,12 +152,19 @@ paths:
 		{"maximum: 11", "maximum: 9", "[1].schema"},
 		{", maximum: 11", "", "[1].schema"},
 		{"original", "revised", "[1]"},
+		{"description: original, ", "", "[1]"},
 	} {
 		_, changes := buildComparisonGraph(t, before, strings.Replace(before, tc.old, tc.new, 1))
 		rows := changes.GetAllChanges()
 		require.Len(t, rows, 1)
 		require.Equal(t, path+tc.owner, rows[0].Path)
 	}
+	both := strings.Replace(before, "in: query,", "in: query, description: original,", 1)
+	c, annotations := buildComparisonGraph(t, both, strings.ReplaceAll(both, "original", "new"))
+	require.Len(t, annotations.GetAllChanges(), 2)
+	require.Equal(t, "query=amount", c.ResolveParameterName(path+"[0]"))
+	require.Equal(t, "header=amount", c.ResolveParameterName(path+"[1]"))
+
 	_, changes := buildComparisonGraph(t, before, strings.NewReplacer("maximum: 10", "maximum: 8", "maximum: 11", "maximum: 9").Replace(before))
 	rows := changes.GetAllChanges()
 	require.Len(t, rows, 2)
