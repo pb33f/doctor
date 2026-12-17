@@ -561,6 +561,13 @@ type RequestBodyInfo struct {
 	ExtensionsJSON string            `json:"-"`
 }
 
+// MediaTypeName returns the lowercase media type without parameters for
+// comparison. Keep the original spelling and parameters in HTTP headers.
+func MediaTypeName(mediaType string) string {
+	kind, _, _ := strings.Cut(mediaType, ";")
+	return strings.ToLower(strings.TrimSpace(kind))
+}
+
 // MediaTypeInfo holds a single media type entry.
 type MediaTypeInfo struct {
 	MediaType             string            `json:"mediaType"`

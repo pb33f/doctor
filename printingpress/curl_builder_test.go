@@ -61,7 +61,7 @@ func TestBuildCurlCommandsJSONPatchUsesDerivedPayloadAndContentType(t *testing.T
 		RequestBody: &RequestBodyInfo{
 			Content: []*MediaTypeInfo{
 				{
-					MediaType: "application/json-patch+json",
+					MediaType: "application/json-patch+json; charset=utf-8",
 					MockJSON:  `[{"op":"replace","path":"/maximumAttempts","value":"7,"},{"op":"add","path":"/lockoutDuration","value":35}]`,
 				},
 			},
@@ -84,7 +84,7 @@ func TestBuildCurlCommandsJSONPatchUsesDerivedPayloadAndContentType(t *testing.T
 	require.Len(t, variants, 1)
 
 	cmd := variants[0].Command
-	assert.Contains(t, cmd, "-H 'Content-Type: application/json-patch+json'")
+	assert.Contains(t, cmd, "-H 'Content-Type: application/json-patch+json; charset=utf-8'")
 	assert.Contains(t, cmd, `-d '[{"op":"replace","path":"/maximumAttempts","value":5},{"op":"replace","path":"/lockoutDuration","value":15}]'`)
 	assert.NotContains(t, cmd, `"7,"`)
 }
@@ -315,4 +315,24 @@ func TestBuildCurlCommandsPreservesNumericText(t *testing.T) {
 	cmd = BuildCurlCommands(op, nil, nil)[0].Command
 	assert.Contains(t, cmd, `"value":2.50`)
 	assert.Contains(t, cmd, `"value":9223372036854775807`)
+}
+
+func TestBuildCurlCommandsParameterizedMediaTypes(t *testing.T) {
+	for _, tt := range []struct{ mediaType, flag string }{
+		{"Application/JSON; charset=utf-8", `-d '{"name":"Ada"}'`},
+		{"application/vnd.example+json; version=2", `-d '{"name":"Ada"}'`},
+		{"application/xml; charset=utf-8", `--data-raw '<name>Ada</name>'`},
+		{"multipart/form-data; charset=utf-8", `--form-string 'name=Ada'`},
+		{"application/x-www-form-urlencoded; charset=utf-8", `--data-urlencode 'name=Ada'`},
+	} {
+		mt := &MediaTypeInfo{MediaType: tt.mediaType, MockJSON: `{"name":"Ada"}`, MockXML: "<name>Ada</name>"}
+		body := &RequestBodyInfo{Content: []*MediaTypeInfo{mt}}
+		if strings.HasPrefix(tt.mediaType, "Application/JSON") {
+			body.Content = []*MediaTypeInfo{{MediaType: "application/xml"}, mt}
+		}
+		variants := BuildCurlCommands(&OperationPage{Method: "POST", Path: "/entries", RequestBody: body}, nil, nil)
+		require.Len(t, variants, 1)
+		assert.Contains(t, variants[0].Command, "Content-Type: "+tt.mediaType)
+		assert.Contains(t, variants[0].Command, tt.flag)
+	}
 }

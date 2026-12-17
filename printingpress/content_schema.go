@@ -152,7 +152,10 @@ func (t *contentSchemaType) UnmarshalJSON(raw []byte) error {
 }
 
 func (t contentSchemaType) Is(name string) bool {
-	return len(t) == 1 && t[0] == name
+	// A nullable type still has one concrete shape. A union of several
+	// non-null types cannot be rendered as any one of those shapes.
+	return len(t) == 1 && t[0] == name ||
+		len(t) == 2 && (t[0] == "null" && t[1] == name || t[1] == "null" && t[0] == name)
 }
 
 // contentProperty is one named property.

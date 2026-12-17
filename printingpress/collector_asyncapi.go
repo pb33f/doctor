@@ -696,7 +696,7 @@ func (pp *PrintingPress) asyncMessageMediaType(key string, msg *highasync.Messag
 	}
 	schema := payloadProxy.Schema()
 	if schema != nil {
-		if len(schema.Type) > 0 && schema.Type[0] == "array" && schema.Items != nil && schema.Items.IsA() {
+		if contentSchemaType(schema.Type).Is("array") && schema.Items != nil && schema.Items.IsA() && schema.Items.A != nil {
 			mt.IsArray = true
 			if schema.Items.A.IsReference() {
 				mt.ItemsRef = pp.resolveComponentLink(schema.Items.A.GetReference())

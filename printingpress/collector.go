@@ -647,7 +647,7 @@ func (pp *PrintingPress) collectMediaType(mediaTypeName string, mt *v3.MediaType
 		sch = mt.SchemaProxy.Value.Schema()
 		if sch != nil {
 			// Detect array schemas with $ref items (e.g. type: array, items: $ref: ...)
-			if firstNonNullType(sch.Type) == "array" && sch.Items != nil && sch.Items.IsA() && sch.Items.A != nil {
+			if contentSchemaType(sch.Type).Is("array") && sch.Items != nil && sch.Items.IsA() && sch.Items.A != nil {
 				mti.IsArray = true
 				if sch.Items.A.IsReference() {
 					mti.ItemsRef = pp.resolveComponentLink(sch.Items.A.GetReference())
@@ -1704,14 +1704,20 @@ func (pp *PrintingPress) collectJSONMock(mockable any, schema *highbase.Schema, 
 		example = source.Example
 	}
 	if example == nil && named != nil {
-		if first := named.First(); first != nil && first.Value() != nil {
-			example = first.Value().Value
+		for pair := named.First(); pair != nil; pair = pair.Next() {
+			if candidate := pair.Value(); candidate != nil && candidate.Value != nil {
+				example = candidate.Value
+				break
+			}
 		}
 	}
 	if example == nil && schema != nil {
 		example = schema.Example
-		if len(schema.Examples) > 0 {
-			example = schema.Examples[0]
+		for _, candidate := range schema.Examples {
+			if candidate != nil {
+				example = candidate
+				break
+			}
 		}
 	}
 	if example == nil {

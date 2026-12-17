@@ -19,6 +19,7 @@ import (
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	slugpkg "github.com/pb33f/doctor/printingpress/slug"
 	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/libopenapi/utils"
 )
 
 // operationShortcode is the name of the shortcode that embeds one API
@@ -302,7 +303,11 @@ func newCatalogOperationIndex(scanRoot string, catalog *ppmodel.CatalogSite, war
 					warn("operation index: spec could not be read", spec.RelativePath, err)
 					continue
 				}
-				found, err := indexOperationsWithBundle(data, filepath.Dir(file), func(bundle []byte) { hashes[spec.RelativePath] = hashSpecBytes(bundle) })
+				var record func([]byte)
+				if hashes != nil {
+					record = func(bundle []byte) { hashes[spec.RelativePath] = hashSpecBytes(bundle) }
+				}
+				found, err := indexOperationsWithBundle(data, filepath.Dir(file), record)
 				if err != nil {
 					warn("operation index: spec could not be fully indexed", spec.RelativePath, err)
 				}
@@ -457,11 +462,12 @@ type openAPIDocument struct {
 	externalRef string
 }
 
-// resolve follows local $refs (#/…) to the node they name. It returns nil
+// resolve follows YAML aliases and local $refs (#/…) to the node they name. It returns nil
 // for a $ref to another file, and stops after a few hops so a cycle ends.
 func (d *openAPIDocument) resolve(node *yaml.Node) *yaml.Node {
 	for hops := 0; node != nil && hops < 8; hops++ {
-		if node.Kind != yaml.MappingNode {
+		node = utils.NodeAlias(node)
+		if node == nil || node.Kind != yaml.MappingNode {
 			return node
 		}
 		ref := scalarValue(mappingValue(node, "$ref"))
@@ -477,8 +483,7 @@ func (d *openAPIDocument) resolve(node *yaml.Node) *yaml.Node {
 		}
 		node = d.root
 		for _, token := range strings.Split(pointer, "/") {
-			token = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
-			if node = mappingValue(node, token); node == nil {
+			if node = mappingValue(node, decodeJSONPointerToken(token)); node == nil {
 				return nil
 			}
 		}
@@ -582,7 +587,7 @@ func mappingValue(node *yaml.Node, key string) *yaml.Node {
 	}
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		if node.Content[i].Value == key {
-			return node.Content[i+1]
+			return utils.NodeAlias(node.Content[i+1])
 		}
 	}
 	return nil

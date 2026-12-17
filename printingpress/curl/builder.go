@@ -498,7 +498,7 @@ func selectRequestMediaType(body *ppmodel.RequestBodyInfo) *ppmodel.MediaTypeInf
 	}
 	for _, mediaTypeName := range preferred {
 		for _, mediaType := range body.Content {
-			if mediaType != nil && strings.EqualFold(mediaType.MediaType, mediaTypeName) {
+			if mediaType != nil && ppmodel.MediaTypeName(mediaType.MediaType) == mediaTypeName {
 				return mediaType
 			}
 		}
@@ -517,14 +517,9 @@ func buildRequestBodyFlags(op *ppmodel.OperationPage, mediaType *ppmodel.MediaTy
 		return nil
 	}
 
-	switch strings.ToLower(mediaType.MediaType) {
-	case "application/json-patch+json":
-		body := selectJSONBodyPayload(op, mediaType)
-		if body == "" {
-			return nil
-		}
-		return []string{fmt.Sprintf("-d %s", shellQuote(body))}
-	case "application/json":
+	kind := ppmodel.MediaTypeName(mediaType.MediaType)
+	switch kind {
+	case "application/json-patch+json", "application/json":
 		body := selectJSONBodyPayload(op, mediaType)
 		if body == "" {
 			return nil
@@ -575,7 +570,7 @@ func buildRequestBodyFlags(op *ppmodel.OperationPage, mediaType *ppmodel.MediaTy
 	case "application/octet-stream":
 		return []string{"--data-binary @file.bin"}
 	default:
-		if strings.HasSuffix(strings.ToLower(mediaType.MediaType), "+json") {
+		if strings.HasSuffix(kind, "+json") {
 			if body := selectJSONBodyPayload(op, mediaType); body != "" {
 				return []string{fmt.Sprintf("-d %s", shellQuote(body))}
 			}
@@ -592,7 +587,7 @@ func selectJSONBodyPayload(op *ppmodel.OperationPage, mediaType *ppmodel.MediaTy
 	if body := compactFirstJSONExample(mediaType.Examples); body != "" {
 		return body
 	}
-	if strings.EqualFold(mediaType.MediaType, "application/json-patch+json") {
+	if ppmodel.MediaTypeName(mediaType.MediaType) == "application/json-patch+json" {
 		if body := deriveJSONPatchBodyPayload(op, mediaType); body != "" {
 			return body
 		}

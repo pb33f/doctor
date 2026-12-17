@@ -279,7 +279,7 @@ func (c *contentRenderer) modelSchema(page *ppmodel.ModelPage, schema *contentSc
 
 // refComponentLink is the component link of a $ref, from the site's pages.
 func (c *contentRenderer) refComponentLink(ref string) *ppmodel.ComponentLink {
-	page := c.refs[ref]
+	page := contentRefPage(c.refs, ref)
 	if page == nil {
 		return nil
 	}

@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/url"
 	"strings"
@@ -82,47 +83,109 @@ type tryBody struct {
 	FormSchema string            `json:"formSchema,omitempty"`
 }
 
-// Only resolve the controls on the form. Nested object fields are edited as
-// JSON. Retain the reference, field order, and any constraints on the use site.
-func tryFormSchema(source string, refs map[string]*model.ModelPage) string {
-	if !strings.Contains(source, "\"$ref\"") {
-		return source
-	}
-	var schema orderedmap.OrderedMap[string, json.RawMessage]
-	if json.Unmarshal([]byte(source), &schema) != nil {
-		return source
-	}
-	raw, _ := schema.Get("properties")
-	var fields orderedmap.OrderedMap[string, json.RawMessage]
-	if json.Unmarshal(raw, &fields) != nil {
-		return source
-	}
-	changed := false
-	for name, field := range fields.FromOldest() {
-		var link struct {
-			Ref string `json:"$ref"`
-		}
-		if json.Unmarshal(field, &link) != nil || refs[link.Ref] == nil {
-			continue
-		}
-		//untyped:boundary OpenAPI property schemas can contain arbitrary keywords.
-		var property, definition map[string]json.RawMessage
-		if json.Unmarshal(field, &property) != nil || json.Unmarshal([]byte(refs[link.Ref].SchemaJSON), &definition) != nil {
-			continue
-		}
-		for _, key := range []string{"type", "format", "enum", "description", "default", "example"} {
-			if property[key] == nil && definition[key] != nil {
-				property[key] = definition[key]
+//untyped:boundary A form field can carry arbitrary JSON Schema keywords.
+type formKeywords map[string]json.RawMessage
+
+// formDefinitions visits the use site first, then its referenced and allOf
+// schemas. A component contributes once per field, even in a cycle.
+func formDefinitions(schema formKeywords, refs map[string]*model.ModelPage, visit func(formKeywords)) {
+	seen := map[*model.ModelPage]bool{}
+	var walk func(formKeywords)
+	walk = func(node formKeywords) {
+		visit(node)
+		var ref string
+		if raw := node["$ref"]; raw != nil && json.Unmarshal(raw, &ref) == nil {
+			if page := contentRefPage(refs, ref); page != nil && !seen[page] {
+				seen[page] = true
+				var target formKeywords
+				if json.Unmarshal([]byte(page.SchemaJSON), &target) == nil {
+					walk(target)
+				}
 			}
 		}
-		fields.Set(name, json.RawMessage(render.MustJSON(property)))
-		changed = true
+		var parts []formKeywords
+		if raw := node["allOf"]; raw != nil && json.Unmarshal(raw, &parts) == nil {
+			for _, part := range parts {
+				walk(part)
+			}
+		}
 	}
-	if !changed {
+	walk(schema)
+}
+
+// The editor needs the control and the immediate item type for file lists.
+// Leave nested objects as JSON and preserve constraints at the use site.
+func tryFormField(raw json.RawMessage, refs map[string]*model.ModelPage, withItems bool) json.RawMessage {
+	if !bytes.Contains(raw, []byte(`"$ref"`)) && !bytes.Contains(raw, []byte(`"allOf"`)) {
+		return raw
+	}
+	var field formKeywords
+	if json.Unmarshal(raw, &field) != nil || field == nil {
+		return raw
+	}
+	formDefinitions(field, refs, func(node formKeywords) {
+		for _, key := range []string{"type", "format", "enum", "description", "default", "example", "minimum", "maximum", "minLength", "maxLength", "items"} {
+			if field[key] == nil && node[key] != nil {
+				field[key] = node[key]
+			}
+		}
+	})
+	if withItems && field["items"] != nil {
+		field["items"] = tryFormField(field["items"], refs, false)
+	}
+	return json.RawMessage(render.MustJSON(field))
+}
+
+// Flatten the properties and required names a composed form contributes.
+// Keep declaration order and the original schema for the model preview.
+func tryFormSchema(source string, refs map[string]*model.ModelPage) string {
+	if !strings.Contains(source, `"$ref"`) && !strings.Contains(source, `"allOf"`) {
 		return source
 	}
-	schema.Set("properties", json.RawMessage(render.MustJSON(&fields)))
-	return render.MustJSON(&schema)
+	var root formKeywords
+	if json.Unmarshal([]byte(source), &root) != nil {
+		return source
+	}
+	fields := orderedmap.New[string, json.RawMessage]()
+	var required []string
+	seenRequired := map[string]bool{}
+	formDefinitions(root, refs, func(node formKeywords) {
+		var names []string
+		if raw := node["required"]; raw != nil && json.Unmarshal(raw, &names) == nil {
+			for _, name := range names {
+				if !seenRequired[name] {
+					seenRequired[name] = true
+					required = append(required, name)
+				}
+			}
+		}
+		var properties orderedmap.OrderedMap[string, json.RawMessage]
+		if raw := node["properties"]; raw != nil && json.Unmarshal(raw, &properties) == nil {
+			for name, field := range properties.FromOldest() {
+				if prior, exists := fields.Get(name); exists {
+					// A second branch can describe or constrain a field from
+					// the first. Keep earlier (use-site) keywords on conflict.
+					var merged formKeywords
+					if json.Unmarshal(field, &merged) != nil || json.Unmarshal(prior, &merged) != nil {
+						continue
+					}
+					field = json.RawMessage(render.MustJSON(merged))
+				}
+				fields.Set(name, field)
+			}
+		}
+	})
+	if fields.Len() == 0 {
+		return source
+	}
+	for name, field := range fields.FromOldest() {
+		fields.Set(name, tryFormField(field, refs, true))
+	}
+	root["properties"] = json.RawMessage(render.MustJSON(fields))
+	if len(required) > 0 {
+		root["required"] = json.RawMessage(render.MustJSON(required))
+	}
+	return render.MustJSON(root)
 }
 
 func tryItJSON(op *model.OperationPage, root *model.RootPage, refs map[string]*model.ModelPage) string {
@@ -165,7 +228,7 @@ func tryItJSON(op *model.OperationPage, root *model.RootPage, refs map[string]*m
 			if len(m.Examples) == 0 {
 				b.Mock, _ = mediaTypeMock(m)
 			}
-			switch mediaTypeName(m.MediaType) {
+			switch model.MediaTypeName(m.MediaType) {
 			case "multipart/form-data", "application/x-www-form-urlencoded":
 				b.FormSchema = tryFormSchema(m.SchemaJSON, refs)
 				b.SchemaJSON = "" // The form already carries the resolved schema.
@@ -207,7 +270,7 @@ func (req *tryOperation) considerExample(status string, media *model.MediaTypeIn
 	if req.Example != nil {
 		return
 	}
-	kind := mediaTypeName(media.MediaType)
+	kind := model.MediaTypeName(media.MediaType)
 	if kind != "application/json" && !strings.HasSuffix(kind, "+json") {
 		if req.Accept == "" {
 			req.Accept = media.MediaType
