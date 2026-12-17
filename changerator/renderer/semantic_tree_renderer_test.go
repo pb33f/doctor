@@ -82,8 +82,8 @@ func TestBuildSemanticRenderModel_GroupsBreakingStatusAcrossSortedChanges(t *tes
 	require.NotNil(t, leaf)
 	require.False(t, leaf.change.Breaking, "sorted representative should be the non-breaking change")
 	require.True(t, leaf.breaking)
-	assert.Equal(t, semanticNodeStats{total: 1, breaking: 1}, model.statsByNode[schema])
-	assert.Equal(t, semanticNodeStats{total: 1, breaking: 1}, model.statsByNode[root])
+	assert.Equal(t, semanticNodeStats{total: 2, breaking: 1}, model.statsByNode[schema])
+	assert.Equal(t, semanticNodeStats{total: 2, breaking: 1}, model.statsByNode[root])
 
 	tree := NewSemanticTreeRenderer(root, []*wcModel.Change{removed, added}, &TreeConfig{
 		UseEmojis:       false,
@@ -228,4 +228,32 @@ func TestSemanticTreeRendererIncludesRootChanges(t *testing.T) {
 	require.Equal(t, 1, strings.Count(output, "openapi:"))
 	require.Contains(t, output, "title: Booking -> Rail")
 	require.NotContains(t, output, "(2:14)")
+}
+
+func TestCompositionBranchCounts(t *testing.T) {
+	line, first, second := 1, 40, 80
+	change := &wcModel.Change{Path: "$.components.schemas['Choice']", Property: "anyOf", ChangeType: wcModel.ObjectRemoved, Breaking: true, Context: &wcModel.ChangeContext{OriginalLine: &line, OriginalColumn: &first}}
+	other, repeat := *change, *change
+	other.Context = &wcModel.ChangeContext{OriginalLine: &line, OriginalColumn: &second}
+	changes := []*wcModel.Change{change, &other, &repeat}
+	require.Len(t, DeduplicateChanges(changes), 2)
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	root.AppendChange(&mockChanged{changes: changes})
+	tree := buildSemanticRenderModel(root, changes)
+	require.Len(t, tree.leavesByKey, 2)
+	require.Equal(t, 2, tree.statsByNode[root].total)
+	require.Equal(t, 2, tree.statsByNode[root].breaking)
+}
+
+func TestGroupedStatisticsCountEdits(t *testing.T) {
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	changes := []*wcModel.Change{
+		{Path: "$.components", Property: "schemas", ChangeType: wcModel.ObjectAdded, New: "A"},
+		{Path: "$.components", Property: "schemas", ChangeType: wcModel.ObjectRemoved, Original: "B", Breaking: true},
+	}
+	root.AppendChange(&mockChanged{changes: changes})
+	tree := buildSemanticRenderModel(root, changes)
+	require.Len(t, tree.leavesByKey, 1)
+	require.Equal(t, 2, tree.statsByNode[root].total)
+	require.Equal(t, 1, tree.statsByNode[root].breaking)
 }
