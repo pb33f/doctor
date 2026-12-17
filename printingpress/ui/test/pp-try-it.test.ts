@@ -153,6 +153,65 @@ describe('Try It editor', () => {
     }
   });
 
+  it('sets visibility before page navigation connects, even for unavailable operations', () => {
+    for (const [protocol, allowed, hidden] of [['file:', true, true], ['https:', false, true], ['https:', true, false]] as const) {
+      vi.stubGlobal('location', {protocol});
+      window.printingPressTryIt = {canExecute: () => allowed};
+      const el = document.createElement('pp-try-it');
+      el.dataset.operation = JSON.stringify(op);
+      document.body.append(el);
+      expect(el.hidden).toBe(hidden);
+      el.remove();
+    }
+  });
+
+  it('starts just one session when launched twice before the dialog opens', async () => {
+    const choices = vi.fn(() => [{label: 'North', value: '42'}]);
+    const el = await mount({choices}, {...op, parameters: [op.parameters![0]]});
+    const launch = el.querySelector<HTMLButtonElement>('.launch')!;
+    launch.click();
+    launch.click();
+    await vi.waitFor(() => expect(el.querySelector('dialog[open] select')?.value).toBe('42'));
+    expect(choices).toHaveBeenCalledTimes(1);
+    el.querySelector<HTMLButtonElement>('.close')!.click();
+    await el.updateComplete;
+    launch.click();
+    await vi.waitFor(() => expect(choices).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows object examples as JSON and skips null enum members without losing the string "null"', async () => {
+    const el = await open({}, {id: 'list', path: '/parcels', method: 'GET', parameters: [
+      {name: 'filter', in: 'query', description: 'Match by bay', schema: '{"type":"object","example":{"bay":3}}'},
+      {name: 'rows', in: 'query', schema: '{"type":"array","example":[{"id":1},{"id":2}]}'},
+      {name: 'tags', in: 'query', schema: '{"type":"array"}', example: '[{"tag":"a"},{"tag":"b"}]'},
+      {name: 'status', in: 'query', schema: '{"type":["string","null"],"enum":["active",null]}'},
+      {name: 'mode', in: 'query', schema: '{"type":"string","enum":["null",null]}'},
+    ]});
+    expect(el.querySelector('.example-value code')?.textContent).toBe('{"bay":3}');
+    expect([...el.querySelectorAll('textarea')].map(input => input.placeholder)).toEqual([
+      '{"bay":3}', '{"id":1}\n{"id":2}', '{"tag":"a"}\n{"tag":"b"}',
+    ]);
+    const [status, mode] = el.querySelectorAll('select');
+    expect([...status.options].map(option => option.value)).toEqual(['', 'active']);
+    expect([...mode.options].map(option => option.value)).toEqual(['', 'null']);
+    expect(el.querySelector('.target code')?.textContent).toBe(location.origin + '/parcels');
+  });
+
+  it('keeps multipart object examples and array file controls intact after form projection', async () => {
+    const el = await open({}, {id: 'upload', path: '/parcels', method: 'POST', bodies: [{
+      mediaType: 'multipart/form-data', formSchema: JSON.stringify({properties: {
+        metadata: {type: 'object', example: {bay: 3, fragile: true}},
+        photos: {type: 'array', items: {type: 'string', format: 'binary'}},
+        name: {type: 'string', minLength: 2, maxLength: 8},
+        count: {type: 'integer', minimum: 0, maximum: 15},
+      }}),
+    }]});
+    expect(el.querySelector('[name="form:metadata"]')).toHaveProperty('placeholder', '{"bay":3,"fragile":true}');
+    expect(el.querySelector('input[type="file"][multiple][name="form:photos"]')).not.toBeNull();
+    expect(el.querySelector('[name="form:name"]')).toMatchObject({minLength: 2, maxLength: 8});
+    expect(el.querySelector('[name="form:count"]')).toMatchObject({min: '0', max: '15'});
+  });
+
   it('allows the host to exclude operations without resolving any inputs', async () => {
     const choices = vi.fn();
     const el = await mount({canExecute: current => current.id !== op.id, choices});

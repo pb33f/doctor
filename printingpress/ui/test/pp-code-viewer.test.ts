@@ -13,6 +13,20 @@ describe('pp-code-viewer', () => {
         document.body.innerHTML = '';
     });
 
+    it.each([false, true])('keeps unknown-language content as text (numbered %s)', async lineNumbers => {
+        const el = create();
+        el.setAttribute('language', 'unknown');
+        el.code = '<strong>One &amp; two</strong>\nThree';
+        el.lineNumbers = lineNumbers;
+        await el.updateComplete;
+
+        expect(el.querySelector('strong')).toBeNull();
+        const text = lineNumbers
+            ? [...el.querySelectorAll('.line-content')].map(line => line.textContent).join('\n')
+            : el.querySelector('code')?.textContent;
+        expect(text).toBe(el.code);
+    });
+
     // Basic rendering
     it('should render highlighted code without line numbers by default', async () => {
         const el = create();

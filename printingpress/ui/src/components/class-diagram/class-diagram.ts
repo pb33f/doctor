@@ -4,6 +4,8 @@ import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import {CLASS_GRAPH_DRAWN, ClassGraph, type ClassGraphData} from '@pb33f/printing-press-components/class-graph/class-graph.js';
 import {classDiagramRenderer, type ClassDiagramRenderer} from '@pb33f/printing-press-components/class-graph/renderer.js';
 import {diagramSplit, mermaidCode} from '../mermaid/diagram-split.js';
+import {observeWidth} from '../../utils/observe-width.js';
+import {readPreference, savePreference} from '../../utils/preferences.js';
 import {elementID, iconButton} from '../../utils/icon-button.js';
 import {openExpandedDialog} from '../../utils/expanded-dialog.js';
 import type {MermaidRenderer} from '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
@@ -44,7 +46,7 @@ export class PpClassDiagram extends LightElement {
 
     private diagramConfig = { class: { padding: 15 } };
     @state() private sourceOpen = false;
-    @state() private diagramHidden = localStorage.getItem('pp-diagram-hidden') === 'true';
+    @state() private diagramHidden = readPreference('pp-diagram-hidden') ?? false;
 
     @query('pp-mermaid-renderer, pp-class-graph')
     renderer!: DiagramView;
@@ -52,11 +54,11 @@ export class PpClassDiagram extends LightElement {
     // The renderer the theme chose, read once when the diagram first draws.
     private rendererChoice: ClassDiagramRenderer | null = null;
 
-    private resizeObserver: ResizeObserver | null = null;
+    private stopObservingWidth?: () => void;
     private expandedDialog: HTMLElement | null = null;
     private readonly ids = elementID('pp-class-diagram');
     private embeddedDataObserver: MutationObserver | null = null;
-    private tabShowHandler: ((event: Event) => void) | null = null;
+    private tabEvents?: AbortController;
     private visualizationLoaded = false;
 
     private hydrateEmbeddedData() {
@@ -68,6 +70,7 @@ export class PpClassDiagram extends LightElement {
     connectedCallback() {
         super.connectedCallback();
         setTimeout(() => {
+            if (!this.isConnected || this.stopObservingWidth) return;
             this.wide = this.offsetWidth >= 900;
             this.requestUpdate();
 
@@ -80,12 +83,9 @@ export class PpClassDiagram extends LightElement {
             });
             this.embeddedDataObserver.observe(this, {childList: true});
 
-            this.resizeObserver = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    this.wide = entry.contentRect.width >= 900;
-                }
+            this.stopObservingWidth = observeWidth(this, width => {
+                this.wide = width >= 900;
             });
-            this.resizeObserver.observe(this);
             if (this.shouldLoadOnConnect()) {
                 void this.loadVisualizationData();
             }
@@ -99,12 +99,10 @@ export class PpClassDiagram extends LightElement {
         clearInterval(this._modalZoomInterval);
         this.embeddedDataObserver?.disconnect();
         this.embeddedDataObserver = null;
-        this.resizeObserver?.disconnect();
-        this.resizeObserver = null;
-        if (this.tabShowHandler) {
-            this.closest('wa-tab-group')?.removeEventListener('wa-tab-show', this.tabShowHandler);
-            this.tabShowHandler = null;
-        }
+        this.stopObservingWidth?.();
+        this.stopObservingWidth = undefined;
+        this.tabEvents?.abort();
+        this.tabEvents = undefined;
         this.expandedDialog?.remove();
         this.expandedDialog = null;
     }
@@ -119,13 +117,13 @@ export class PpClassDiagram extends LightElement {
     private setupTabHooks() {
         const panel = this.closest('wa-tab-panel');
         const panelName = panel?.getAttribute('name');
-        if (!panelName || this.tabShowHandler) return;
-        this.tabShowHandler = (event: Event) => {
+        if (!panelName || this.tabEvents) return;
+        this.tabEvents = new AbortController();
+        this.closest('wa-tab-group')?.addEventListener('wa-tab-show', (event: Event) => {
             const detail = (event as CustomEvent<{ name?: string }>).detail;
             if (detail?.name !== panelName) return;
             void this.loadVisualizationData();
-        };
-        this.closest('wa-tab-group')?.addEventListener('wa-tab-show', this.tabShowHandler);
+        }, {signal: this.tabEvents.signal});
     }
 
     private async loadVisualizationData() {
@@ -199,7 +197,7 @@ export class PpClassDiagram extends LightElement {
 
     private toggleDiagram() {
         this.diagramHidden = !this.diagramHidden;
-        localStorage.setItem('pp-diagram-hidden', String(this.diagramHidden));
+        savePreference('pp-diagram-hidden', this.diagramHidden);
         if (!this.diagramHidden) {
             this._initialZoomDone = false;
         }

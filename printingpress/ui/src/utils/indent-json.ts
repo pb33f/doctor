@@ -20,7 +20,9 @@ export function indentJSON(source: string): string {
       indent = indent.slice(2);
       return '\n' + indent + token;
     }
-    return token.trim();
+    if (token[0] === '[') return '[]';
+    if (token[0] === '{') return '{}';
+    return '';
   });
 }
 

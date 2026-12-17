@@ -83,10 +83,10 @@ export interface InputSchema {
   description?: string;
   default?: unknown;
   example?: unknown;
-  minimum?: string;
-  maximum?: string;
-  maxLength?: string;
-  minLength?: string;
+  minimum?: string | number;
+  maximum?: string | number;
+  maxLength?: string | number;
+  minLength?: string | number;
   properties?: Record<string, InputSchema>;
   required?: string[];
 }
@@ -110,7 +110,22 @@ export function fieldKey(p: Parameter): string {
  * identifiers, intact before parsing schemas, examples and object parameters. */
 export function parseInput<T = unknown>(source: string): T {
   const tokens = /"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
-  return JSON.parse(source.replace(tokens, value => value.startsWith('"') ? value : `"${value}"`));
+  return JSON.parse(source.replace(tokens, value => {
+    // Keep ordinary numbers numeric in structured examples. Preserve the exact
+    // text of IDs and decimals that JavaScript would otherwise round or rewrite.
+    if (value.startsWith('"') || String(Number(value)) === value) return value;
+    return `"${value}"`;
+  }));
+}
+
+/** Format native controls as text and show structured examples as editable JSON. */
+export function fieldText(value: unknown): string {
+  if (Array.isArray(value)) return value.map(itemText).join('\n');
+  return itemText(value);
+}
+
+function itemText(value: unknown): string {
+  return value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
 }
 
 /** Preserve text examples while unwrapping JSON-encoded strings. */
@@ -118,7 +133,7 @@ export function exampleText(value: string, multiple = false): string {
   try {
     const parsed: unknown = parseInput(value);
     if (typeof parsed === 'string') return parsed;
-    if (multiple && Array.isArray(parsed)) return parsed.join('\n');
+    if (multiple && Array.isArray(parsed)) return fieldText(parsed);
   } catch { /* Plain text is already ready to edit. */ }
   return value;
 }

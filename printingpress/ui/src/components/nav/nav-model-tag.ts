@@ -36,6 +36,7 @@ export function renderNavModelRow(model: NavModel, activeSlug: string, dev: bool
         <li>
             <a href=${modelHref(model.typeSlug, model.slug)}
                class="${modelSlug === activeSlug ? 'active' : ''} ${dev ? 'developer' : ''}"
+               aria-current=${modelSlug === activeSlug ? 'page' : nothing}
                title=${model.name}>
                 <span class="model-name">
                     ${model.protocol

@@ -37,6 +37,7 @@ describe('pp-nav', () => {
     expect(tag).not.toBe(written);
     expect(el.querySelectorAll('pp-nav-tag')).toHaveLength(1);
     expect(tag.querySelector('.tag-header')?.classList.contains('active')).toBe(true);
+    expect(tag.querySelector('a.active')?.getAttribute('aria-current')).toBe('page');
     expect(tag.querySelector('a.active .op-title')?.textContent).toBe('Create a new burger');
     const header = tag.querySelector<HTMLButtonElement>('button.tag-header')!;
     expect(header.type).toBe('button');
@@ -71,6 +72,26 @@ describe('pp-nav', () => {
     }
   });
 
+  it.each([true, false])('scrolls to the active model only outside a focused filter (focused %s)', async focused => {
+    document.body.innerHTML = `<pp-nav data-pp-ssr data-active="schemas/pet">
+      <div class="nav-filter"><input type="search" class="nav-filter-input"></div></pp-nav>`;
+    const nav = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    await nav.updateComplete;
+    if (focused) nav.querySelector('input')!.focus();
+    nav.setAttribute('data-models', JSON.stringify([{name: 'Schemas', typeSlug: 'schemas', models: [
+      {name: 'Pet', slug: 'pet', typeSlug: 'schemas'}, {name: 'Owner', slug: 'owner', typeSlug: 'schemas'},
+    ]}]));
+    await nav.updateComplete;
+    await (nav.querySelector('pp-nav-model-group') as HTMLElement & {updateComplete: Promise<unknown>}).updateComplete;
+    const current = nav.querySelector<HTMLElement>('a.active')!;
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(nav.querySelectorAll('a[aria-current]')).toHaveLength(1);
+    const scroll = vi.fn();
+    current.scrollIntoView = scroll;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(scroll).toHaveBeenCalledTimes(focused ? 0 : 1);
+  });
+
   it('filters every operation and model into one flat list, and clears on Escape', async () => {
     document.body.innerHTML = '<pp-nav id="pp-nav" data-active="list-pets"></pp-nav>';
     const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
@@ -100,6 +121,7 @@ describe('pp-nav', () => {
     expect([...el.querySelectorAll('.nav-filter-list .op-title')].map((n) => n.textContent)).toEqual(['List pets']);
     expect(el.querySelector('.nav-filter-list a')?.getAttribute('title')).toBe('List pets\nGET /pets');
     expect(el.querySelector('.nav-filter-list a')?.classList.contains('active')).toBe(true);
+    expect(el.querySelector('.nav-filter-list a')?.getAttribute('aria-current')).toBe('page');
 
     const status = el.querySelector('[role="status"]')!;
     expect(status.textContent).toBe('1 result');

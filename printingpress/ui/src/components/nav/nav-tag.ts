@@ -106,7 +106,8 @@ export class PpNavTag extends LightElement {
                                             ${tag.operations.map(
                                                     (op) => html`
                                                         <li>
-                                                            <a href=${operationHref(op.slug)} class="${op.deprecated ? 'deprecated' : ''} ${op.slug === activeSlug ? 'active' : ''} ${dev ? 'developer' : ''}" title=${navOperationTooltip(op)}>
+                                                            <a href=${operationHref(op.slug)} class="${op.deprecated ? 'deprecated' : ''} ${op.slug === activeSlug ? 'active' : ''} ${dev ? 'developer' : ''}" title=${navOperationTooltip(op)}
+                                                               aria-current=${op.slug === activeSlug ? 'page' : nothing}>
                                                                 <span class="op-title">${op.summary || op.path}</span>
                                                                 ${isAsyncAPIOperation(op)
                                                                         ? html`<pp-asyncapi-action action=${op.method} size="small"></pp-asyncapi-action>`

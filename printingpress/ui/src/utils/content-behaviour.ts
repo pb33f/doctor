@@ -10,6 +10,16 @@ import type {ShowExampleDetail} from '../components/shared/example-drawer.js';
 
 const variantTabs = ':scope > .pp-variant-tabs > .pp-variant-tab';
 
+/** Server markup survives reconnects. Attach each behavior once per owning element. */
+function bindOnce<Args extends unknown[]>(bind: (root: HTMLElement, ...args: Args) => void) {
+  const bound = new WeakSet<HTMLElement>();
+  return (root: HTMLElement, ...args: Args) => {
+    if (bound.has(root)) return;
+    bind(root, ...args);
+    bound.add(root);
+  };
+}
+
 /** selectVariant shows one variant of a variant group, and marks its tab and select. */
 export function selectVariant(group: Element, index: number) {
   for (const tab of group.querySelectorAll<HTMLElement>(variantTabs)) {
@@ -27,7 +37,7 @@ export function selectVariant(group: Element, index: number) {
 }
 
 /** bindVariantChoice makes the variant tabs and selects inside root choose a variant. */
-export function bindVariantChoice(root: HTMLElement) {
+export const bindVariantChoice = bindOnce((root: HTMLElement) => {
   root.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const tab = event.target instanceof Element ? event.target.closest<HTMLElement>('.pp-variant-tab') : null;
@@ -64,7 +74,7 @@ export function bindVariantChoice(root: HTMLElement) {
       selectVariant(group, Number(select.value));
     }
   });
-}
+});
 
 /** shownExampleCode is the code of the example a selector shows now. */
 function shownExampleCode(root: HTMLElement, from: Element): string {
@@ -89,7 +99,7 @@ function showDrawerExample(root: HTMLElement, index: string, language: string) {
 }
 
 /** bindExampleActions makes an example selector's select and buttons work. */
-export function bindExampleActions(root: HTMLElement, title: () => string, language: () => string) {
+export const bindExampleActions = bindOnce((root: HTMLElement, title: () => string, language: () => string) => {
   root.addEventListener('change', (event) => {
     const select = (event.target as Element | null)?.closest?.('.pp-example-select') as HTMLSelectElement | null;
     if (!select || !root.contains(select)) {
@@ -132,7 +142,7 @@ export function bindExampleActions(root: HTMLElement, title: () => string, langu
         break;
     }
   });
-}
+});
 
 /** Initial property-pane width in percent, shared by model and media splits. */
 export const SCHEMA_SPLIT_POSITION = 45;
@@ -152,7 +162,7 @@ export function bindSplits(root: HTMLElement) {
   }
 }
 
-function bindSplit(split: HTMLElement) {
+const bindSplit = bindOnce((split: HTMLElement) => {
   const divider = split.querySelector<HTMLElement>(':scope > .schema-split-divider');
   const restore = split.querySelector<HTMLElement>('[data-pp-example-restore]');
   const min = Number(divider?.getAttribute('aria-valuemin'));
@@ -201,7 +211,7 @@ function bindSplit(split: HTMLElement) {
       setPosition(next);
     }
   });
-}
+});
 
 /** showChoice shows the child of root, among those matching selector, at index. */
 function showChoice(root: HTMLElement, selector: string, index: number): HTMLElement | null {
@@ -220,7 +230,7 @@ function showChoice(root: HTMLElement, selector: string, index: number): HTMLEle
  * the media type it names. Each block holds its own select; focus moves to the
  * select of the block that shows.
  */
-export function bindMediaTypeChoice(root: HTMLElement) {
+export const bindMediaTypeChoice = bindOnce((root: HTMLElement) => {
   root.addEventListener('change', (event) => {
     const select = (event.target as Element | null)?.closest?.('.pp-media-type-select') as HTMLSelectElement | null;
     if (!select || select.closest('pp-media-type-selector') !== root) {
@@ -233,29 +243,36 @@ export function bindMediaTypeChoice(root: HTMLElement) {
       next.focus();
     }
   });
-}
+});
 
 /** bindCurlChoice makes a cURL command's select show the variant it names. */
-export function bindCurlChoice(root: HTMLElement) {
+export const bindCurlChoice = bindOnce((root: HTMLElement) => {
   root.addEventListener('change', (event) => {
     const select = (event.target as Element | null)?.closest?.('.pp-curl-select') as HTMLSelectElement | null;
     if (select && root.contains(select)) {
       showChoice(root, ':scope > .pp-curl-variant', Number(select.value));
     }
   });
-}
+});
 
 /**
  * bindReveal makes the in-page links inside root (data-pp-reveal) open the
  * details their target sits in, then scroll the target into view.
  */
-export function bindReveal(root: HTMLElement) {
+export const bindReveal = bindOnce((root: HTMLElement) => {
   root.addEventListener('click', (event) => {
     const link = (event.target as Element | null)?.closest?.('a[data-pp-reveal]') as HTMLAnchorElement | null;
     if (!link || !root.contains(link)) {
       return;
     }
-    const target = document.getElementById(decodeURIComponent((link.getAttribute('href') ?? '').slice(1)));
+    const fragment = (link.getAttribute('href') ?? '').slice(1);
+    let id = fragment;
+    try {
+      id = decodeURIComponent(fragment);
+    } catch {
+      // An authored ID may contain a literal percent sign.
+    }
+    const target = document.getElementById(id);
     if (!target) {
       return;
     }
@@ -270,4 +287,4 @@ export function bindReveal(root: HTMLElement) {
     }
     reveal();
   });
-}
+});

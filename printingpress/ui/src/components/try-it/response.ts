@@ -81,7 +81,7 @@ export async function readReply(response: Response, start: number, update: (repl
     signal?.removeEventListener('abort', stop);
     reader.releaseLock();
   }
-  if (binary && !result.truncated) result.binary = new Blob(parts, {type: 'application/octet-stream'});
+  if (binary && result.size > 0 && !result.truncated) result.binary = new Blob(parts, {type: 'application/octet-stream'});
   if (!binary) result.text += decoder.decode();
   result.elapsed = performance.now() - start;
   return result;

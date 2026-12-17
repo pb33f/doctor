@@ -658,14 +658,15 @@ export class PpNav extends LightElement {
         const results = terms.length ? this.filterResults(terms) : undefined;
         const count = results ? results.ops.length + results.models.length : 0;
         return html`
-            <a class="nav-home ${!this.activeSlug ? 'active' : ''}" href=${overviewHref()}>
+            <a class="nav-home ${!this.activeSlug ? 'active' : ''}" href=${overviewHref()}
+               aria-current=${!this.activeSlug ? 'page' : nothing}>
                 <wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>
                 ${this.overviewLabel()}
             </a>
             ${this.developerMode()
                 ? html`
                     <a class="nav-home diagnostics ${this.activeSlug === 'diagnostics' ? 'active' : ''}"
-                       href=${docHref('diagnostics.html')}>
+                       href=${docHref('diagnostics.html')} aria-current=${this.activeSlug === 'diagnostics' ? 'page' : nothing}>
                         <wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>
                         Diagnostics
                     </a>
@@ -680,7 +681,8 @@ export class PpNav extends LightElement {
                                 const active = this.activeSlug === `content/${page.slug}`;
                                 return html`
                                     <li>
-                                        <a class="nav-page-link ${active ? 'active' : ''}" href=${docHref(page.href || '')}>
+                                        <a class="nav-page-link ${active ? 'active' : ''}" href=${docHref(page.href || '')}
+                                           aria-current=${active ? 'page' : nothing}>
                                             <wa-icon name="chevron-right" class="nav-page-chevron"></wa-icon>
                                             <span>${page.label || page.title || page.slug}</span>
                                         </a>
@@ -769,7 +771,8 @@ export class PpNav extends LightElement {
                         <ul class="nav-filter-list">
                             ${ops.map(({op}) => html`
                                 <li>
-                                    <a href=${operationHref(op.slug)} class="${op.deprecated ? 'deprecated' : ''} ${op.slug === this.activeSlug ? 'active' : ''}" title=${navOperationTooltip(op)}>
+                                    <a href=${operationHref(op.slug)} class="${op.deprecated ? 'deprecated' : ''} ${op.slug === this.activeSlug ? 'active' : ''}" title=${navOperationTooltip(op)}
+                                       aria-current=${op.slug === this.activeSlug ? 'page' : nothing}>
                                         <span class="op-title">${op.summary || op.path}</span>
                                         ${op.specKind === 'asyncapi'
                                             ? html`<pp-asyncapi-action action=${op.method} size="small"></pp-asyncapi-action>`
@@ -787,7 +790,8 @@ export class PpNav extends LightElement {
                         <ul class="nav-filter-list">
                             ${models.map((model) => html`
                                 <li>
-                                    <a href=${modelHref(model.typeSlug, model.slug)} class="${`${model.typeSlug}/${model.slug}` === this.activeSlug ? 'active' : ''}" title=${model.name}>
+                                    <a href=${modelHref(model.typeSlug, model.slug)} class="${`${model.typeSlug}/${model.slug}` === this.activeSlug ? 'active' : ''}" title=${model.name}
+                                       aria-current=${`${model.typeSlug}/${model.slug}` === this.activeSlug ? 'page' : nothing}>
                                         <span class="model-name">${model.name}</span>
                                     </a>
                                 </li>`)}

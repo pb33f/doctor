@@ -55,9 +55,12 @@ export class PpTryIt extends LightElement {
       this.op = JSON.parse(this.dataset.operation || 'null');
       if (this.op?.parameters) this.op.parameters = this.op.parameters.filter(editableParameter);
     } catch {
+      this.hidden = true;
       return;
     }
     this.options = window.printingPressTryIt ?? {};
+    // Page navigation reads a CSS default based on our visibility as it connects.
+    this.hidden = !this.op || !/^https?:$/.test(location.protocol) || this.options.canExecute?.(this.op) === false;
   }
 
   override disconnectedCallback() {
@@ -66,6 +69,7 @@ export class PpTryIt extends LightElement {
   }
 
   private async launch() {
+    if (this.open) return;
     const session = this.session = new AbortController();
     this.open = true;
     this.loading = true;
@@ -88,7 +92,7 @@ export class PpTryIt extends LightElement {
       if (!session.signal.aborted) {
         this.loading = false;
         await this.updateComplete;
-        this.preview();
+        if (!session.signal.aborted) this.preview();
       }
     }
   }
@@ -310,10 +314,6 @@ export class PpTryIt extends LightElement {
   private switchPane(headers: boolean) {
     this.headers = headers;
     this.copied = undefined;
-  }
-
-  protected override willUpdate() {
-    this.hidden = !this.op || !/^https?:$/.test(location.protocol) || this.options.canExecute?.(this.op) === false;
   }
 
   override render() {

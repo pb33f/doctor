@@ -116,7 +116,10 @@ export class PpCodeViewer extends LightElement {
         try {
             const prismLang = this.language === 'xml' ? 'markup' : this.language;
             return Prism.highlight(code, Prism.languages[prismLang], prismLang);
-        } catch { return code; }
+        } catch {
+            // Both display modes consume highlighted HTML, even without a grammar.
+            return code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        }
     }
 
     private splitHighlightedLines(html: string): string[] {
