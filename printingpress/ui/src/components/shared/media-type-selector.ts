@@ -6,6 +6,7 @@ import '@awesome.me/webawesome/dist/components/button/button.js';
 import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
 import '@awesome.me/webawesome/dist/components/icon/icon.js';
 import '@awesome.me/webawesome/dist/components/tooltip/tooltip.js';
+import {observeWidth} from '../../utils/observe-width.js';
 import {elementID} from '../../utils/icon-button.js';
 import {MediaTypeData} from '../../utils/schema.js';
 import {renderComponentRefLink} from '../../utils/render-helpers.js';
@@ -34,7 +35,7 @@ export class PpMediaTypeSelector extends LightElement {
     @query('.schema-props-pane') propsPane!: HTMLElement;
     @query('.schema-example-pane') examplePane!: HTMLElement;
 
-    private resizeObserver: ResizeObserver | null = null;
+    private stopObservingWidth?: () => void;
     private paneResizeObserver: ResizeObserver | null = null;
     private _sizePending = false;
     private _rafId = 0;
@@ -58,26 +59,28 @@ export class PpMediaTypeSelector extends LightElement {
             return;
         }
         setTimeout(() => {
+            if (!this.isConnected || this.stopObservingWidth) return;
             this.wide = this.offsetWidth >= 900;
             if (typeof ResizeObserver === 'undefined') return;
-            this.resizeObserver = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    this.wide = entry.contentRect.width >= 900;
-                }
+            this.stopObservingWidth = observeWidth(this, width => {
+                this.wide = width >= 900;
             });
-            this.resizeObserver.observe(this);
             this.paneResizeObserver = new ResizeObserver(() => {
                 this.sizeSplitPanel();
             });
+            // The panes may already be present when a split reconnects at the same width.
+            this.syncPaneObservers();
         }, 0);
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
         cancelAnimationFrame(this._rafId);
+        this._sizePending = false;
         window.clearTimeout(this._splitRepositionTimer);
-        this.resizeObserver?.disconnect();
-        this.resizeObserver = null;
+        this._splitRepositioning = false;
+        this.stopObservingWidth?.();
+        this.stopObservingWidth = undefined;
         this.paneResizeObserver?.disconnect();
         this.paneResizeObserver = null;
         this.observedPropsPane = null;

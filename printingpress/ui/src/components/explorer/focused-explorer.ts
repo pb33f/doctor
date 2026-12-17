@@ -3,6 +3,7 @@ import {customElement, property, state, query} from 'lit/decorators.js';
 // The explorer imports the method tags and paths its nodes draw.
 import {ExplorerComponent, ExplorerNodeClicked} from '@pb33f/printing-press-components/explorer/explorer.js';
 import {createGraphDependentWorker} from '../../graph-dependent-worker-inline.js';
+import {readPreference, savePreference} from '../../utils/preferences.js';
 import {ensureModelGraphVisualization} from '../../utils/model-visualization.js';
 import {docHref} from '../../utils/doc-links.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
@@ -26,7 +27,7 @@ export class PpFocusedExplorer extends LightElement {
     @query('pp-explorer') private explorer!: ExplorerComponent;
     @query('.explorer-container') private explorerContainer!: HTMLDivElement;
     @state() private graphData: any = null;
-    @state() private explorerHidden = localStorage.getItem('pp-explorer-hidden') === 'true';
+    @state() private explorerHidden = readPreference('pp-explorer-hidden') ?? false;
 
     private _readyPoll = 0;
     private _readyTimeout = 0;
@@ -35,7 +36,7 @@ export class PpFocusedExplorer extends LightElement {
     private _initializedExplorer: ExplorerComponent | null = null;
     private _fitRaf = 0;
     private _visibilityResizeObserver: ResizeObserver | null = null;
-    private _tabShowHandler: ((event: Event) => void) | null = null;
+    private tabEvents?: AbortController;
     private embeddedDataObserver: MutationObserver | null = null;
     private visualizationLoaded = false;
     private readonly _handleExplorerNodeClick = (event: Event) => {
@@ -63,6 +64,7 @@ export class PpFocusedExplorer extends LightElement {
     connectedCallback() {
         super.connectedCallback();
         setTimeout(() => {
+            if (!this.isConnected || this.embeddedDataObserver) return;
             // The component renders into itself, so only a change to its
             // data script is a reason to read the data again.
             this.embeddedDataObserver = new MutationObserver((records) => {
@@ -87,10 +89,8 @@ export class PpFocusedExplorer extends LightElement {
         this.embeddedDataObserver = null;
         this._visibilityResizeObserver?.disconnect();
         this._visibilityResizeObserver = null;
-        if (this._tabShowHandler) {
-            this.closest('wa-tab-group')?.removeEventListener('wa-tab-show', this._tabShowHandler);
-            this._tabShowHandler = null;
-        }
+        this.tabEvents?.abort();
+        this.tabEvents = undefined;
         this.expandedDialog?.remove();
         this.expandedDialog = null;
     }
@@ -113,18 +113,18 @@ export class PpFocusedExplorer extends LightElement {
             this._visibilityResizeObserver.observe(this);
         }
 
-        if (!this._tabShowHandler) {
+        if (!this.tabEvents) {
             const panel = this.closest('wa-tab-panel');
             const panelName = panel?.getAttribute('name');
-            this._tabShowHandler = (event: Event) => {
+            this.tabEvents = new AbortController();
+            this.closest('wa-tab-group')?.addEventListener('wa-tab-show', (event: Event) => {
                 const detail = (event as CustomEvent<{ name?: string }>).detail;
                 if (!panelName || detail?.name !== panelName) return;
                 void this.loadVisualizationData().then(() => {
                     this._ensureExplorerReady();
                     this._scheduleViewportRefresh();
                 });
-            };
-            this.closest('wa-tab-group')?.addEventListener('wa-tab-show', this._tabShowHandler);
+            }, {signal: this.tabEvents.signal});
         }
     }
 
@@ -297,7 +297,7 @@ export class PpFocusedExplorer extends LightElement {
 
     private toggleExplorer() {
         this.explorerHidden = !this.explorerHidden;
-        localStorage.setItem('pp-explorer-hidden', String(this.explorerHidden));
+        savePreference('pp-explorer-hidden', this.explorerHidden);
         if (this.explorerHidden) {
             this._initializedExplorer = null;
             return;

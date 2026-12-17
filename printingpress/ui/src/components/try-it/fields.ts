@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {html, nothing, type TemplateResult} from 'lit';
-import {exampleText, fieldKey, inputType, parseInput, type Choice, type Parameter, type InputSchema} from './request.js';
+import {exampleText, fieldKey, fieldText, inputType, parseInput, type Choice, type Parameter, type InputSchema} from './request.js';
 
 /** Keep the platform picker and reserve space for one aligned chevron. */
 export function picker(select: TemplateResult) {
@@ -16,12 +16,11 @@ export function inputField(p: Parameter, choices?: Choice[], multipart = false) 
   const key = fieldKey(p);
   const kind = inputType(schema);
   const multiple = kind === 'array';
-  const example = p.example ? exampleText(p.example, multiple) : schema.example;
-  const defaultValue = schema.default == null ? '' : String(schema.default);
-  const hint = Array.isArray(example) ? example.join('\n') : String(example ?? '');
+  const hint = p.example ? exampleText(p.example, multiple) : fieldText(schema.example);
+  const defaultValue = fieldText(schema.default);
   const unset = defaultValue ? `Default (${defaultValue})` : 'Not set';
   const items = choices ?? (schema.enum ?? (kind === 'boolean' ? [true, false] : undefined))
-    ?.map(value => ({value: String(value), label: String(value)}));
+    ?.filter(value => value !== null).map(value => ({value: String(value), label: String(value)}));
   const initial = choices?.length === 1 && p.required ? choices[0].value : p.required ? defaultValue : '';
   const type = schema.format === 'int64' ? 'text' : kind === 'number' || kind === 'integer' ? 'number'
     : schema.format === 'date' ? 'date' : schema.format === 'email' ? 'email' : 'text';

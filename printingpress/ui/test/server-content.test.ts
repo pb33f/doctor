@@ -136,6 +136,22 @@ describe('server-written content', () => {
         expect(scrolled).toBe(true);
     });
 
+    it('reveals encoded fragments and literal percent signs once after reconnection', async () => {
+        const el = await mount<HTMLElement>(
+            `<pp-operation-responses data-pp-ssr>
+              <a data-pp-reveal href="#rate%">Literal</a>
+              <a data-pp-reveal href="#rate%25">Encoded</a>
+              <div id="rate%"></div>
+            </pp-operation-responses>`, 'pp-operation-responses');
+        el.remove();
+        document.body.append(el);
+        const target = document.getElementById('rate%')!;
+        let scrolls = 0;
+        target.scrollIntoView = () => { scrolls++; };
+        for (const link of el.querySelectorAll('a')) link.click();
+        expect(scrolls).toBe(2);
+    });
+
     it('expands the selected example from the shared toolbar without changing its JSON', async () => {
         const code = '{"text":"A long string with  two spaces"}';
         const el = await mount<HTMLElement>(
@@ -148,12 +164,14 @@ describe('server-written content', () => {
               <div class="pp-example-entry" data-index="1" hidden><pre><code><span>${code}</span></code></pre></div>
               <div class="pp-example-desc" data-index="1" hidden>Second</div>
             </pp-example-selector>`, 'pp-example-selector');
-        let detail: unknown;
-        el.addEventListener('pp-show-example', event => { detail = (event as CustomEvent).detail; });
+        el.remove();
+        document.body.append(el);
+        const details: unknown[] = [];
+        el.addEventListener('pp-show-example', event => { details.push((event as CustomEvent).detail); });
         change(el.querySelector('select')!, '1');
         expect(el.querySelector<HTMLElement>('.pp-example-desc')!.hidden).toBe(false);
         el.querySelector('button')!.click();
-        expect(detail).toEqual({title: 'Orders', json: code, language: 'json'});
+        expect(details).toEqual([{title: 'Orders', json: code, language: 'json'}]);
     });
 
     it('keeps the keyboard divider in sync with its limits through hide and restore', async () => {
@@ -161,6 +179,8 @@ describe('server-written content', () => {
             `<pp-media-type-selector data-pp-ssr><div class="schema-split" data-pp-model-split>
               <div class="schema-split-divider" aria-valuenow="45" aria-valuemin="35" aria-valuemax="65"></div>
               <button data-pp-example-restore hidden></button></div></pp-media-type-selector>`, 'pp-media-type-selector');
+        el.remove();
+        document.body.append(el);
         const split = el.querySelector<HTMLElement>('.schema-split')!;
         const divider = el.querySelector<HTMLElement>('.schema-split-divider')!;
         const move = (key: string) => divider.dispatchEvent(new KeyboardEvent('keydown', {key}));

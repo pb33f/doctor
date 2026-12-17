@@ -1,5 +1,6 @@
 import {html, nothing} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
+import {readPreference, savePreference} from '../../utils/preferences.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface NavSection {
@@ -30,14 +31,12 @@ export class PpPageNav extends LightElement {
 
     connectedCallback() {
         super.connectedCallback();
-        this.collapsed = localStorage.getItem(COLLAPSED_KEY) === 'true';
+        this.collapsed = readPreference(COLLAPSED_KEY) ?? false;
         // The reader's own choice wins. Without one, a theme may start the
         // panel folded to its edge tab (--pp-page-nav-start: hidden), when
         // its pages have no free column for it.
-        const stored = localStorage.getItem(HIDDEN_KEY);
-        this.navHidden = stored !== null
-            ? stored === 'true'
-            : getComputedStyle(this).getPropertyValue('--pp-page-nav-start').trim() === 'hidden';
+        this.navHidden = readPreference(HIDDEN_KEY) ??
+            getComputedStyle(this).getPropertyValue('--pp-page-nav-start').trim() === 'hidden';
         document.addEventListener('pp:hydrated', this.boundHydrationHandler);
     }
 
@@ -192,7 +191,7 @@ export class PpPageNav extends LightElement {
 
     private toggleCollapsed() {
         this.collapsed = !this.collapsed;
-        localStorage.setItem(COLLAPSED_KEY, String(this.collapsed));
+        savePreference(COLLAPSED_KEY, this.collapsed);
     }
 
     private toggleNavHidden() {
@@ -210,7 +209,7 @@ export class PpPageNav extends LightElement {
             container.style.height = '';
         }
         this.navHidden = !this.navHidden;
-        localStorage.setItem(HIDDEN_KEY, String(this.navHidden));
+        savePreference(HIDDEN_KEY, this.navHidden);
     }
 
     private handleTabKeydown(e: KeyboardEvent) {

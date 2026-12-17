@@ -74,6 +74,7 @@ describe('Try It requests', () => {
       '{', '  "id": 912345678912345678,', '  "rows": [', '    {', '      "a": "x, } : \\" y"',
       '    },', '    {}', '  ],', '  "id": 1.10e+10', '}',
     ].join('\n'));
+    expect(indentJSON('[{ \n },[  ],"[  ]"]')).toBe('[\n  {},\n  [],\n  "[  ]"\n]');
     expect(() => indentJSON('{oops')).toThrow();
   });
 
@@ -211,6 +212,10 @@ describe('Try It responses', () => {
   it('retains an empty response and a complete binary file', async () => {
     const empty = await readReply(new Response(null, {status: 204}), 0, vi.fn());
     expect(empty).toMatchObject({status: 204, size: 0, text: ''});
+    const emptyFile = await readReply(new Response(new Uint8Array(), {
+      headers: {'content-type': 'application/octet-stream'},
+    }), 0, vi.fn());
+    expect(emptyFile.binary).toBeUndefined();
     const file = await readReply(new Response(new Uint8Array([1, 255]), {
       headers: {'content-type': 'application/octet-stream'},
     }), 0, vi.fn());

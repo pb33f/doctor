@@ -4,6 +4,8 @@ import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import '@awesome.me/webawesome/dist/components/icon/icon.js';
 import {diagramSplit, mermaidCode} from './diagram-split.js';
 import type {MermaidRenderer} from '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
+import {observeWidth} from '../../utils/observe-width.js';
+import {readPreference, savePreference} from '../../utils/preferences.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 import {elementID, iconButton} from '../../utils/icon-button.js';
 import {openExpandedDialog} from '../../utils/expanded-dialog.js';
@@ -24,18 +26,18 @@ export class PpMermaid extends LightElement {
     @state() wide = false;
     @state() private renderFailed = false;
     @state() private sourceOpen = false;
-    @state() private diagramHidden = localStorage.getItem(diagramHiddenKey) === 'true';
+    @state() private diagramHidden = readPreference(diagramHiddenKey) ?? false;
 
     @query('pp-mermaid-renderer')
     renderer!: MermaidRenderer;
 
-    private resizeObserver: ResizeObserver | null = null;
-    private resizeFrame = 0;
+    private stopObservingWidth?: () => void;
     private embeddedDataObserver: MutationObserver | null = null;
     private expandedDialog: HTMLElement | null = null;
     private readonly ids = elementID('pp-mermaid');
     private renderCheckInterval = 0;
     private renderScheduleHandle = 0;
+    private renderFrame = 0;
 
     private hydrateEmbeddedData() {
         const scriptEl = this.querySelector<HTMLScriptElement>(':scope > script.pp-mermaid-data');
@@ -64,7 +66,7 @@ export class PpMermaid extends LightElement {
     connectedCallback() {
         super.connectedCallback();
         setTimeout(() => {
-            if (!this.isConnected || this.resizeObserver) return;
+            if (!this.isConnected || this.stopObservingWidth) return;
             this.hydrateEmbeddedData();
             this.wide = this.offsetWidth >= 900;
 
@@ -77,17 +79,10 @@ export class PpMermaid extends LightElement {
             });
             this.embeddedDataObserver.observe(this, {childList: true});
 
-            this.resizeObserver = new ResizeObserver(([entry]) => {
-                // Switching layouts replaces the observed split panel. Let the
-                // browser finish delivering its size before changing the DOM.
-                cancelAnimationFrame(this.resizeFrame);
-                this.resizeFrame = requestAnimationFrame(() => {
-                    this.resizeFrame = 0;
-                    this.wide = entry.contentRect.width >= 900;
-                    this.scheduleRenderer();
-                });
+            this.stopObservingWidth = observeWidth(this, width => {
+                this.wide = width >= 900;
+                this.scheduleRenderer();
             });
-            this.resizeObserver.observe(this);
             this.scheduleRenderer();
         }, 0);
     }
@@ -98,10 +93,8 @@ export class PpMermaid extends LightElement {
         this.clearScheduledRender();
         this.embeddedDataObserver?.disconnect();
         this.embeddedDataObserver = null;
-        this.resizeObserver?.disconnect();
-        this.resizeObserver = null;
-        cancelAnimationFrame(this.resizeFrame);
-        this.resizeFrame = 0;
+        this.stopObservingWidth?.();
+        this.stopObservingWidth = undefined;
         this.expandedDialog?.remove();
         this.expandedDialog = null;
     }
@@ -146,6 +139,8 @@ export class PpMermaid extends LightElement {
     private clearScheduledRender() {
         clearTimeout(this.renderScheduleHandle);
         this.renderScheduleHandle = 0;
+        cancelAnimationFrame(this.renderFrame);
+        this.renderFrame = 0;
     }
 
     private canRenderDiagram(): boolean {
@@ -158,6 +153,7 @@ export class PpMermaid extends LightElement {
 
     private scheduleRenderer() {
         this.clearScheduledRender();
+        if (!this.isConnected) return;
         if (!this.diagram || this.diagramHidden) {
             this.clearRendererPolling();
             this.rendererDiagram = '';
@@ -171,22 +167,20 @@ export class PpMermaid extends LightElement {
         }
 
         let attempts = 0;
-        const tryRender = () => {
-            if (!this.diagram || this.diagramHidden || this.renderFailed) return;
-            if (this.canRenderDiagram()) {
-                if (this.rendererDiagram !== this.diagram) {
-                    this.rendererDiagram = this.diagram;
-                }
-                return;
-            }
-            if (attempts > 120) {
-                this.renderScheduleHandle = window.setTimeout(() => requestAnimationFrame(tryRender), 500);
-                return;
-            }
-            attempts += 1;
-            this.renderScheduleHandle = window.setTimeout(() => requestAnimationFrame(tryRender), 50);
+        const queueFrame = () => {
+            this.renderScheduleHandle = 0;
+            if (this.isConnected) this.renderFrame = requestAnimationFrame(tryRender);
         };
-        this.renderScheduleHandle = window.setTimeout(() => requestAnimationFrame(tryRender), 0);
+        const tryRender = () => {
+            this.renderFrame = 0;
+            if (!this.isConnected || !this.diagram || this.diagramHidden || this.renderFailed) return;
+            if (this.canRenderDiagram()) {
+                this.rendererDiagram = this.diagram;
+                return;
+            }
+            this.renderScheduleHandle = window.setTimeout(queueFrame, attempts++ < 120 ? 50 : 500);
+        };
+        this.renderScheduleHandle = window.setTimeout(queueFrame, 0);
     }
 
     private watchRenderer(renderer: MermaidRenderer) {
@@ -228,7 +222,7 @@ export class PpMermaid extends LightElement {
 
     private toggleDiagram() {
         this.diagramHidden = !this.diagramHidden;
-        localStorage.setItem(diagramHiddenKey, String(this.diagramHidden));
+        savePreference(diagramHiddenKey, this.diagramHidden);
         this.clearScheduledRender();
         this.clearRendererPolling();
         this.setRenderFailed(false);

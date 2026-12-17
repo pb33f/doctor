@@ -30,6 +30,7 @@ describe('pp-mermaid', () => {
         vi.stubGlobal('ResizeObserver', class extends ResizeObserverStub {
             constructor(callback: (sizes: {contentRect: {width: number}}[]) => void) {
                 super();
+                callback([]);
                 resize = width => callback([{contentRect: {width}}]);
             }
         });
@@ -89,24 +90,28 @@ describe('pp-mermaid', () => {
         expect(root.querySelector('pp-code-viewer')).toBeNull();
     });
 
-    it('does not mark hidden diagrams as failed while waiting to render', () => {
+    it('stops waiting for hidden diagrams when detached with a render frame queued', async () => {
         vi.useFakeTimers();
-        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
-            callback(0);
-            return 1;
-        });
-
         const el = document.createElement('pp-mermaid') as PpMermaid;
-        el.diagram = 'graph TD\nA-->B';
-        (el as any).canRenderDiagram = () => false;
-        (el as any).scheduleRenderer();
-
-        for (let i = 0; i < 130; i++) {
-            vi.runOnlyPendingTimers();
-        }
-
+        el.innerHTML = '<script class="pp-mermaid-data" type="text/plain">graph TD\nA-->B</script>';
+        document.body.append(el);
+        vi.advanceTimersByTime(0);
+        await el.updateComplete;
+        // jsdom has no layout. A hidden diagram stays pending until it has width.
+        const measure = vi.spyOn(el, 'getBoundingClientRect');
+        vi.advanceTimersByTime(10000);
+        expect(measure.mock.calls.length).toBeGreaterThan(120);
         expect(el.hasAttribute('data-render-failed')).toBe(false);
-        expect((el as any).rendererDiagram).toBe('');
+        expect(el.renderer.diagram).toBe('');
+
+        const frames = vi.spyOn(window, 'requestAnimationFrame');
+        const cancel = vi.spyOn(window, 'cancelAnimationFrame');
+        vi.advanceTimersToNextTimer();
+        expect(frames).toHaveBeenCalledTimes(1);
+        el.remove();
+        expect(cancel).toHaveBeenCalledWith(frames.mock.results[0].value);
+        vi.advanceTimersByTime(2000);
+        expect(frames).toHaveBeenCalledTimes(1);
     });
 
     it('shows the error and reveals the original source on request', async () => {

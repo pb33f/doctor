@@ -58,6 +58,8 @@ export class PpNavModelGroup extends LightElement {
         if (changed.has('activeSlug') || changed.has('group')) {
             if (this.open && this.activeSlug) {
                 requestAnimationFrame(() => {
+                    // Hydration may finish after the reader starts filtering.
+                    if (!this.isConnected || this.closest('pp-nav')?.querySelector('.nav-filter-input:focus')) return;
                     const active = this.renderRoot.querySelector('a.active');
                     active?.scrollIntoView?.({block: 'center', behavior: 'auto'});
                 });
