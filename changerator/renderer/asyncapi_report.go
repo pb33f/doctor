@@ -150,7 +150,7 @@ func changeKey(ch *model.Change) changeIdentity {
 		originalEncoded: ch.OriginalEncoded, newEncoded: ch.NewEncoded,
 		reference: ch.Reference, changeType: ch.ChangeType, breaking: ch.Breaking,
 	}
-	if ch.Path == "" {
+	if ch.Path == "" || compositionMember(ch) {
 		if position, ok := changePosition(ch.Context); ok {
 			key.position = position
 		} else {
@@ -158,6 +158,16 @@ func changeKey(ch *model.Change) changeIdentity {
 		}
 	}
 	return key
+}
+
+// An added or removed branch has its parent's path. The declaration
+// position distinguishes different members of the same composition.
+func compositionMember(ch *model.Change) bool {
+	switch ch.Property {
+	case "anyOf", "oneOf", "allOf", "prefixItems":
+		return ch.ChangeType == model.ObjectAdded || ch.ChangeType == model.ObjectRemoved
+	}
+	return false
 }
 
 func changePosition(context *model.ChangeContext) (sourcePosition, bool) {

@@ -1057,3 +1057,13 @@ func TestTardis_MultiFile_MultiRef(t *testing.T) {
 	assert.Len(t, cd.ChangedEdges, 8)
 	assert.Equal(t, "$.paths['/test'].get.responses['200'].content['application/json'].schema.properties['PropC']", cd.ChangedNodes[0].Id)
 }
+
+func TestStatisticsCountDistinctEditsWithoutGraphCopies(t *testing.T) {
+	line, a, b := 1, 100, 185
+	first := &whatChangedModel.Change{Path: "$.components.schemas['Member']", Property: "oneOf", ChangeType: whatChangedModel.ObjectRemoved, Context: &whatChangedModel.ChangeContext{OriginalLine: &line, OriginalColumn: &a}}
+	other := *first
+	other.Context = &whatChangedModel.ChangeContext{OriginalLine: &line, OriginalColumn: &b}
+	report := &whatChangedModel.DocumentChanges{PropertyChanges: whatChangedModel.NewPropertyChanges([]*whatChangedModel.Change{first, &other, first})}
+	c := &Changerator{ChangeReport: report}
+	assert.Equal(t, &ChangeStatistics{Deletions: 2}, c.Calculatoratron())
+}

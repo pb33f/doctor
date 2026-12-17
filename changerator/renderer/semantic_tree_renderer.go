@@ -153,7 +153,7 @@ func buildSemanticRenderModel(root *v3.Node, allChanges []*wcModel.Change) *sema
 		return model
 	}
 
-	for _, change := range sortedSemanticChanges(allChanges) {
+	for _, change := range sortedSemanticChanges(DeduplicateChanges(allChanges)) {
 		key := semanticChangeKey(change)
 		if key == "" {
 			continue
@@ -267,9 +267,13 @@ func computeSemanticStats(node *v3.Node, model *semanticRenderModel) semanticNod
 
 	stats := semanticNodeStats{}
 	for _, key := range model.ownedKeysByNode[node] {
-		stats.total++
-		if leaf := model.leavesByKey[key]; leaf != nil && leaf.breaking {
-			stats.breaking++
+		// A display group can contain several distinct edits, including
+		// a mix of compatible and breaking members.
+		for _, change := range model.rawByKey[key] {
+			stats.total++
+			if change.Breaking {
+				stats.breaking++
+			}
 		}
 	}
 	for _, child := range node.Children {
@@ -315,6 +319,9 @@ func semanticLeafBreaking(representative *wcModel.Change, rawChanges []*wcModel.
 func semanticChangeKey(change *wcModel.Change) string {
 	if change == nil {
 		return ""
+	}
+	if compositionMember(change) {
+		return fmt.Sprintf("%q/%q/%q/%d/%+v", change.SchemaResource, change.Path, change.Property, change.ChangeType, changeKey(change).position)
 	}
 	// Keep typed enum members separate. A removal and an addition can
 	// display the same scalar text but have different types and locations.
@@ -416,7 +423,7 @@ func semanticChangeFingerprint(change *wcModel.Change) string {
 	if change == nil {
 		return ""
 	}
-	if change.SchemaResource != "" {
+	if change.SchemaResource != "" || compositionMember(change) {
 		return semanticChangeKey(change)
 	}
 	var originalObject, newObject string
