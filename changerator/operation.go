@@ -5,7 +5,10 @@ package changerator
 
 import (
 	"context"
+	"strings"
+
 	"github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/what-changed/model"
 )
 
@@ -190,11 +193,22 @@ func matchOperationParameterChange(
 	}
 
 	if changeName != "" {
-		if idx := findUnmatchedParameterIndex(parameters, used, func(parameter *v3.Parameter) bool {
-			return parameterName(parameter) == changeName
-		}); idx >= 0 {
-			used[idx] = true
-			return parameters[idx]
+		first := -1
+		for i, p := range parameters {
+			if used[i] || parameterName(p) != changeName {
+				continue
+			}
+			if first >= 0 {
+				if owner := sameNameParameterIndex(parameters, used, change); owner >= 0 {
+					first = owner
+				}
+				break
+			}
+			first = i
+		}
+		if first >= 0 {
+			used[first] = true
+			return parameters[first]
 		}
 	}
 
@@ -220,6 +234,53 @@ func matchOperationParameterChange(
 	}
 
 	return nil
+}
+
+// A query and a header can share a name. Use the edited parameter's
+// identity even when the edited keyword was removed. Annotation edits
+// have no contract use, so match their revised source position instead.
+func sameNameParameterIndex(parameters []*v3.Parameter, used []bool, change *model.ParameterChanges) int {
+	if change.PropertyChanges == nil {
+		return -1
+	}
+	for _, edit := range change.GetAllChanges() {
+		if edit == nil {
+			continue
+		}
+		for _, use := range edit.GetUses() {
+			if i := strings.LastIndex(use.Identity, "/parameters/"); i >= 0 {
+				location, _, ok := strings.Cut(use.Identity[i+len("/parameters/"):], "=")
+				if ok {
+					return findUnmatchedParameterIndex(parameters, used, func(p *v3.Parameter) bool {
+						return parameterName(p) == change.Name && parameterIn(p) == location
+					})
+				}
+			}
+		}
+		c := edit.Context
+		if c != nil && c.NewLine != nil && c.NewColumn != nil {
+			return findUnmatchedParameterIndex(parameters, used, func(p *v3.Parameter) bool {
+				return parameterName(p) == change.Name && p.Value.GoLow() != nil &&
+					containsParameterPosition(p.Value.GoLow().RootNode, *c.NewLine, *c.NewColumn)
+			})
+		}
+	}
+	return -1
+}
+
+func containsParameterPosition(n *yaml.Node, line, column int) bool {
+	if n == nil {
+		return false
+	}
+	if n.Line == line && n.Column == column {
+		return true
+	}
+	for _, child := range n.Content {
+		if containsParameterPosition(child, line, column) {
+			return true
+		}
+	}
+	return false
 }
 
 func findUnmatchedParameterIndex(parameters []*v3.Parameter, used []bool, match func(*v3.Parameter) bool) int {
