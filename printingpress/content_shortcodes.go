@@ -11,6 +11,7 @@ import (
 	"html"
 	"html/template"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/pb33f/doctor/printingpress/content"
@@ -37,9 +38,6 @@ type ShortcodeData struct {
 	Children []*ShortcodeData
 	// ID is unique on the page, for element ids.
 	ID string
-	// Blocks are the code blocks written inside the shortcode, for a code
-	// group to lay out. Empty in name.md.
-	Blocks []ShortcodeCodeBlock
 	// Operation is the API operation an operation shortcode names, with its
 	// hrefs from this page. It is nil for other shortcodes, and when the site
 	// has no such operation.
@@ -47,9 +45,10 @@ type ShortcodeData struct {
 	// OperationError says why an operation shortcode has no Operation.
 	OperationError string
 
-	asset  func(string) string
-	link   func(string) string
-	appURL string
+	expander   *shortcodeExpander
+	blockNodes []content.Node
+	blocks     []ShortcodeCodeBlock
+	appURL     string
 }
 
 // ShortcodeCodeBlock is one code block inside a shortcode.
@@ -59,6 +58,63 @@ type ShortcodeCodeBlock struct {
 	Language string
 	// HTML is the block drawn as the page draws code.
 	HTML template.HTML
+}
+
+// Blocks returns the inner code samples for an HTML template. Highlight
+// them only when requested, once per shortcode. Markdown uses Inner.
+func (d *ShortcodeData) Blocks() []ShortcodeCodeBlock {
+	if d.blockNodes != nil {
+		d.blocks = d.expander.codeBlocks(applyAudienceBlocks(d.blockNodes, false))
+		d.blockNodes = nil
+	}
+	return d.blocks
+}
+
+// PositiveInt returns a positive integer parameter or zero if it is invalid.
+func (d *ShortcodeData) PositiveInt(key string) int {
+	value, err := strconv.Atoi(strings.TrimSpace(fmt.Sprint(d.Get(key))))
+	if err != nil || value <= 0 {
+		return 0
+	}
+	return value
+}
+
+// VideoID returns a YouTube or Vimeo identifier suitable for an embed path.
+// A URL or a path is not a video identifier.
+func (d *ShortcodeData) VideoID(provider string) string {
+	if provider != "youtube" && provider != "vimeo" {
+		return ""
+	}
+	var id string
+	switch value := d.Get(provider).(type) {
+	case string:
+		id = strings.TrimSpace(value)
+	case float64:
+		// JSON video IDs may be numbers. Keep their decimal digits.
+		id = strconv.FormatFloat(value, 'f', -1, 64)
+	default:
+		return ""
+	}
+	for _, c := range id {
+		if c >= '0' && c <= '9' {
+			continue
+		}
+		if provider == "youtube" && (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '-' || c == '_') {
+			continue
+		}
+		return ""
+	}
+	return id
+}
+
+// MarkdownDestination escapes a path or URL for use inside a Markdown link.
+func (d *ShortcodeData) MarkdownDestination(value any) string {
+	return markdownDestination.Replace(fmt.Sprint(value))
+}
+
+// MarkdownLabel escapes text for a Markdown link or image label.
+func (d *ShortcodeData) MarkdownLabel(value any) string {
+	return markdownLinkLabel(fmt.Sprint(value))
 }
 
 // Get is a parameter, or a field of the JSON body, by name.
@@ -88,22 +144,22 @@ func (d *ShortcodeData) Has(key string) bool {
 
 // Asset copies a file the page refers to (an image, a video, a PDF) into the
 // output and returns its href from the page. path is relative to the page's
-// source file, as in Markdown. In name.md, write paths as given: the page's
-// Markdown pass rewrites them.
+// source file, as in Markdown. In name.md, use MarkdownDestination so
+// the Markdown pass can resolve the original path.
 func (d *ShortcodeData) Asset(path string) string {
-	if d.asset == nil || strings.TrimSpace(path) == "" {
+	if d.expander == nil || strings.TrimSpace(path) == "" {
 		return path
 	}
-	return d.asset(path)
+	return d.expander.asset(path)
 }
 
 // Link points a link written in a shortcode at its page, as a Markdown link
 // in the page would be (other.md becomes other.html).
 func (d *ShortcodeData) Link(target string) string {
-	if d.link == nil || strings.TrimSpace(target) == "" {
+	if d.expander == nil || strings.TrimSpace(target) == "" {
 		return target
 	}
-	return d.link(target)
+	return d.expander.link(target)
 }
 
 // AppLink is a link into the product the docs describe (the site's appURL):
@@ -191,6 +247,13 @@ func applyAudienceBlocks(nodes []content.Node, forAgents bool) []content.Node {
 			out = append(out, content.Node{Text: sc.Source})
 		} else if (sc.Name == "agents") == forAgents {
 			out = append(out, applyAudienceBlocks(sc.Inner, forAgents)...)
+		} else if strings.Contains(sc.Indent, ">") && start < len(nodes) {
+			// The removed tag occupied a quote line. A bare newline here
+			// would split the surrounding quote into two separate blocks.
+			if first, rest, ok := strings.Cut(nodes[start].Text, "\n"); ok && strings.TrimSpace(first) == "" {
+				out = append(out, content.Node{Text: rest})
+				start++
+			}
 		}
 	}
 	if start == 0 {
@@ -298,11 +361,10 @@ func (e *shortcodeExpander) renderNodes(nodes []content.Node, markdown bool) (st
 func (e *shortcodeExpander) data(sc *content.Shortcode, markdown bool) (*ShortcodeData, bool) {
 	e.ordinal++
 	data := &ShortcodeData{
-		Name:   sc.Name,
-		Params: sc.Params,
-		ID:     fmt.Sprintf("pp-%s-%d", sc.Name, e.ordinal),
-		asset:  e.asset,
-		link:   e.link,
+		Name:     sc.Name,
+		Params:   sc.Params,
+		ID:       fmt.Sprintf("pp-%s-%d", sc.Name, e.ordinal),
+		expander: e,
 	}
 	if e.pp.site != nil {
 		data.appURL = e.pp.site.AppURL
@@ -322,7 +384,14 @@ func (e *shortcodeExpander) data(sc *content.Shortcode, markdown bool) (*Shortco
 	if len(sc.Inner) > 0 {
 		inner, children := e.renderNodes(sc.Inner, markdown)
 		if markdown {
-			inner = strings.TrimSpace(inner)
+			inner = strings.Trim(inner, "\r\n")
+			if strings.HasPrefix(inner, "    ") || strings.HasPrefix(inner, "\t") {
+				// A template may prepend a heading on the same line. Keep
+				// indented code on its own, with its leading spaces intact.
+				inner = "\n\n" + inner
+			} else {
+				inner = strings.TrimSpace(inner)
+			}
 		} else {
 			if !sc.Block {
 				inner = strings.TrimSpace(inner)
@@ -330,7 +399,7 @@ func (e *shortcodeExpander) data(sc *content.Shortcode, markdown bool) (*Shortco
 					inner = inner[3 : len(inner)-4]
 				}
 			}
-			data.Blocks = e.codeBlocks(applyAudienceBlocks(sc.Inner, false))
+			data.blockNodes = sc.Inner
 		}
 		data.Inner, data.Children = template.HTML(inner), children
 	}

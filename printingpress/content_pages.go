@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/pb33f/doctor/printingpress/content"
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/textlimit"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	slugpkg "github.com/pb33f/doctor/printingpress/slug"
 	"golang.org/x/text/unicode/norm"
@@ -467,7 +469,7 @@ func (pp *PrintingPress) resolveContentPages(drafts []*contentPageDraft, docsSit
 			continue // docs site home
 		}
 		dir, base := path.Split(page.Slug)
-		unique := strings.ToValidUTF8(used.Register(dir, base), "")
+		unique := used.Register(dir, base)
 		if unique != base {
 			pp.warnContentPage("custom page slug conflicts with an earlier page; adding a suffix", page.SourcePath, nil)
 			page.Slug = dir + unique
@@ -659,7 +661,7 @@ func (s *contentPartialExpansionState) append(source string, line int, value str
 	}
 	remaining := contentPartialExpandLimit - s.size
 	if len(value) > remaining {
-		value = value[:remaining]
+		value = textlimit.Bytes(value, remaining)
 		s.truncated = true
 	}
 	s.pieces = append(s.pieces, contentPartialPiece{source: source, value: value, line: line, audience: s.audience})
@@ -768,42 +770,82 @@ func (pp *PrintingPress) includePartial(ctx *contentPageContext, state *contentP
 	state.audience = parent
 }
 
+// Partials are local files. Use a separate root for each _partials directory
+// so a relative symlink cannot escape into the rest of the source tree.
 func (pp *PrintingPress) readContentPartial(ctx *contentPageContext, name string) ([]byte, string, error) {
-	sourcePartialRoot, _ := ctx.loader.Resolve(ctx.root, "_partials")
-	docsPartialRoot := ""
-	if ctx.docsRoot != "" {
-		docsPartialRoot, _ = ctx.loader.Resolve(ctx.docsRoot, "_partials")
+	name = strings.TrimPrefix(name, "./")
+	if !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "\\:\x00") || !filepath.IsLocal(name) || isURLString(ctx.root) {
+		return nil, "", errContentOutsideRoot
 	}
-	rootPath, err := ctx.loader.Resolve(sourcePartialRoot, name)
+	root, err := os.OpenRoot(ctx.root)
 	if err != nil {
 		return nil, "", err
 	}
-	rootData, rootResult, rootErr := ctx.loader.Read(rootPath, contentPartialReadLimit)
-	if rootErr == nil {
-		if docsPartialRoot != "" {
-			if docsPath, err := ctx.loader.Resolve(docsPartialRoot, name); err == nil {
-				if exists, err := ctx.loader.Exists(docsPath); err == nil && exists {
-					pp.warnContentPage("custom page partial in docs ignored because root partial takes precedence", docsPath, nil)
-				}
+	defer root.Close()
+	name = filepath.FromSlash(name)
+	var data []byte
+	var source string
+	for _, dir := range []string{"_partials", filepath.Join("docs", "_partials")} {
+		file, err := openContentPartial(root, dir, name)
+		if source != "" {
+			if err == nil {
+				file.Close()
+				pp.warnContentPage("custom page partial in docs ignored because root partial takes precedence", filepath.Join(ctx.root, dir, name), nil)
 			}
+			break
 		}
-		return rootData, rootResult.Path, nil
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		data, err = readLimited(file, contentPartialReadLimit)
+		file.Close()
+		if err != nil {
+			return nil, "", err
+		}
+		source = filepath.Join(ctx.root, dir, name)
+		if ctx.docsRoot == "" {
+			break
+		}
 	}
-	if !isContentNotFound(rootErr, rootResult) {
-		return nil, rootPath, rootErr
+	if source == "" {
+		return nil, "", errContentNotFound
 	}
-	if docsPartialRoot == "" {
-		return nil, rootPath, errContentNotFound
-	}
-	docsPath, err := ctx.loader.Resolve(docsPartialRoot, name)
+	return data, source, nil
+}
+
+func openContentPartial(root *os.Root, dir, name string) (*os.File, error) {
+	partials, err := root.OpenRoot(dir)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	docsData, docsResult, docsErr := ctx.loader.Read(docsPath, contentPartialReadLimit)
-	if docsErr != nil {
-		return nil, docsPath, docsErr
+	defer partials.Close()
+	// OpenRoot follows links. The directory itself must be the one named
+	// here, not a link to another directory under the project root.
+	entry, err := root.Lstat(dir)
+	if err != nil {
+		return nil, err
 	}
-	return docsData, docsResult.Path, nil
+	opened, err := partials.Stat(".")
+	if err != nil {
+		return nil, err
+	}
+	if !entry.IsDir() || !os.SameFile(entry, opened) {
+		return nil, errContentOutsideRoot
+	}
+	info, err := partials.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, os.ErrNotExist
+	}
+	if info.Size() > contentPartialReadLimit {
+		return nil, errContentSizeLimit
+	}
+	return partials.Open(name)
 }
 
 func (pp *PrintingPress) rewriteContentPageLink(ctx *contentPageContext, page *ppmodel.ContentPage, raw string) (string, bool) {
@@ -1127,7 +1169,7 @@ func sanitizeContentSegment(value string) string {
 		}
 		prev = r
 	}
-	return strings.ToValidUTF8(slugpkg.Bound(out.String()), "")
+	return slugpkg.Bound(out.String())
 }
 
 func sanitizeContentSlugPath(raw string) (string, bool) {
@@ -1235,7 +1277,7 @@ func safeContentAssetName(raw string) string {
 	if stem == "" {
 		stem = "asset"
 	}
-	return strings.ToValidUTF8(slugpkg.Bound(stem), "") + strings.ToLower(ext)
+	return slugpkg.Bound(stem) + strings.ToLower(ext)
 }
 
 func disambiguateContentAssetName(name string, index int) string {

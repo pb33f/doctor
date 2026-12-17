@@ -1,3 +1,3 @@
-![{{.Get "alt"}}]({{.Get "src"}}){{with .Get "caption"}}
+![{{.MarkdownLabel (.Get "alt")}}]({{.MarkdownDestination (.Get "src")}}){{with .Get "caption"}}
 
 *{{.}}*{{end}}

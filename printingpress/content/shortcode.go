@@ -125,7 +125,7 @@ func tokenize(body string, isShortcode func(string) bool) []token {
 		}
 		line += strings.Count(body[counted:t.start], "\n")
 		counted, t.line = t.start, line
-		if !t.self {
+		if !t.self && t.name != "partial" {
 			opens = append(opens, len(tokens))
 		}
 		tokens = append(tokens, t)
@@ -157,7 +157,11 @@ func tokenize(body string, isShortcode func(string) bool) []token {
 			break
 		}
 		offset = next + 3
-		if next > 0 && body[next-1] == '\\' {
+		slashes := 0
+		for i := next - 1; i >= 0 && body[i] == '\\'; i-- {
+			slashes++
+		}
+		if slashes%2 != 0 {
 			continue
 		}
 		t, ok := readTag(body, next)
@@ -186,6 +190,19 @@ func nameLen(s string) int {
 	return len(s)
 }
 
+func selfClosingSlash(rest string) bool {
+	return strings.HasPrefix(rest, "/") && strings.HasPrefix(strings.TrimLeft(rest[1:], whitespace), ">}}")
+}
+
+func namedParam(rest string) (key, value string, ok bool) {
+	n := nameLen(rest)
+	if n == 0 {
+		return "", rest, false
+	}
+	value, ok = strings.CutPrefix(strings.TrimLeft(rest[n:], whitespace), "=")
+	return rest[:n], value, ok
+}
+
 // readTag consumes one parameter at a time. A delimiter inside a quoted
 // value is text, and a trailing slash on a bare URL belongs to the URL.
 func readTag(body string, start int) (token, bool) {
@@ -200,7 +217,7 @@ func readTag(body string, start int) (token, bool) {
 	t.name, rest = rest[:n], rest[n:]
 	for {
 		rest = strings.TrimLeft(rest, whitespace)
-		if strings.HasPrefix(rest, "/") && strings.HasPrefix(strings.TrimLeft(rest[1:], whitespace), ">}}") {
+		if selfClosingSlash(rest) {
 			t.self = true
 			rest = strings.TrimLeft(rest[1:], whitespace)
 		}
@@ -212,9 +229,18 @@ func readTag(body string, start int) (token, bool) {
 			return t, false
 		}
 		var param Param
-		if n := nameLen(rest); n > 0 {
-			if value, ok := strings.CutPrefix(strings.TrimLeft(rest[n:], whitespace), "="); ok {
-				param.Key, rest = rest[:n], strings.TrimLeft(value, whitespace)
+		if key, value, ok := namedParam(rest); ok {
+			param.Key, rest = key, strings.TrimLeft(value, whitespace)
+			// A slash attached to "=" is a root URL. With a space it
+			// closes the tag, leaving the preceding parameter empty.
+			empty := strings.HasPrefix(rest, ">}}")
+			if len(rest) < len(value) && !empty {
+				_, _, nextKey := namedParam(rest)
+				empty = nextKey || selfClosingSlash(rest)
+			}
+			if empty {
+				t.params = append(t.params, param)
+				continue
 			}
 		}
 		var ok bool
@@ -243,9 +269,14 @@ func readValue(rest string) (string, string, bool) {
 		return rest[:i], rest[i:], i > 0
 	}
 	var out strings.Builder
+	sawDelimiter := false
 	start := 1
 	for i := 1; i < len(rest); i++ {
 		switch {
+		case strings.HasPrefix(rest[i:], "{{<"), sawDelimiter && (rest[i] == '\n' || rest[i] == '\r'):
+			return "", rest, false
+		case strings.HasPrefix(rest[i:], ">}}"):
+			sawDelimiter = true
 		case rest[i] == quote:
 			value := rest[start:i]
 			if out.Len() != 0 {

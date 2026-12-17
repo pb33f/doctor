@@ -352,7 +352,7 @@ func siteNavReadingOrder(nav *ppmodel.SiteNav) []siteNavTrailStep {
 		}
 	}
 	for _, tab := range nav.Tabs {
-		if tab.MarkdownHref != "" && tab.Href != "" && contentMarkdownHref(tab.Href) == tab.MarkdownHref {
+		if tab.HasLandingPage {
 			add(tab.Title, tab.Href)
 		}
 		for _, section := range tab.Sections {

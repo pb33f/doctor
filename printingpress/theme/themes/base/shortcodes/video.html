@@ -1,10 +1,10 @@
 {{/* video: youtube="id", vimeo="id", or src="local file" (video="…" in the fenced form) with an optional poster. title names it; seconds gives its length. */}}
 {{$src := or (.Get "src") (.Get "video")}}
 {{$caption := .Get "title"}}
-{{if .Has "youtube"}}
-	<figure class="pp-video"><iframe src="https://www.youtube-nocookie.com/embed/{{.Get "youtube"}}" title="{{$caption}}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>{{with $caption}}<figcaption>{{.}}</figcaption>{{end}}</figure>
-{{else if .Has "vimeo"}}
-	<figure class="pp-video"><iframe src="https://player.vimeo.com/video/{{.Get "vimeo"}}" title="{{$caption}}" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>{{with $caption}}<figcaption>{{.}}</figcaption>{{end}}</figure>
-{{else}}
-	<figure class="pp-video"><video controls preload="metadata" src="{{.Asset (print $src)}}"{{if .Has "poster"}} poster="{{.Asset (print (.Get "poster"))}}"{{end}}{{with .Get "width"}} width="{{.}}"{{end}}{{with .Get "height"}} height="{{.}}"{{end}}></video>{{if $caption}}<figcaption>{{$caption}}{{with .Get "seconds"}} ({{.}} seconds){{end}}</figcaption>{{end}}</figure>
+{{with .VideoID "youtube"}}
+	<figure class="pp-video"><iframe src="https://www.youtube-nocookie.com/embed/{{.}}" title="{{$caption}}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>{{with $caption}}<figcaption>{{.}}</figcaption>{{end}}</figure>
+{{else with .VideoID "vimeo"}}
+	<figure class="pp-video"><iframe src="https://player.vimeo.com/video/{{.}}" title="{{$caption}}" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>{{with $caption}}<figcaption>{{.}}</figcaption>{{end}}</figure>
+{{else with $src}}
+	<figure class="pp-video"><video controls preload="metadata" src="{{$.Asset (print $src)}}"{{if $.Has "poster"}} poster="{{$.Asset (print ($.Get "poster"))}}"{{end}}{{with $.Get "width"}} width="{{.}}"{{end}}{{with $.Get "height"}} height="{{.}}"{{end}}></video>{{if $caption}}<figcaption>{{$caption}}{{with $.Get "seconds"}} ({{.}} seconds){{end}}</figcaption>{{end}}</figure>
 {{end}}

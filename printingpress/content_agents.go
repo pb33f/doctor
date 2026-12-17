@@ -11,6 +11,7 @@ import (
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/doctor/printingpress/render"
 )
 
 // parseContentAudience reads the audience front matter value.
@@ -44,7 +45,7 @@ func (pp *PrintingPress) renderContentPageMarkdown(ctx *contentPageContext, page
 	})
 	body = strings.Trim(body, "\r\n")
 	var out strings.Builder
-	title := "# " + page.Title
+	title := "# " + singleLine(page.Title)
 	if body == title || strings.HasPrefix(body, title+"\n") {
 		// The page opens with its own title heading: keep it first.
 		body = strings.Trim(strings.TrimPrefix(body, title), "\r\n")
@@ -52,8 +53,7 @@ func (pp *PrintingPress) renderContentPageMarkdown(ctx *contentPageContext, page
 	out.WriteString(title)
 	out.WriteString("\n\n")
 	if page.Description != "" {
-		out.WriteString("> ")
-		out.WriteString(page.Description)
+		out.WriteString(render.QuoteMarkdown(page.Description))
 		out.WriteString("\n\n")
 	}
 	out.WriteString(body)

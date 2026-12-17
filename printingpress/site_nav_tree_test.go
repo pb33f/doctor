@@ -231,3 +231,36 @@ func TestDocsNavFileFromConfiguredPath(t *testing.T) {
 	require.Len(t, catalog.Nav.Tabs[0].Sections[0].Items, 1)
 	assert.Equal(t, "welcome.html", catalog.Nav.Tabs[0].Sections[0].Items[0].Href)
 }
+
+func TestDocsNavHumanTabLanding(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/before.md", "---\ntitle: Before\n---\nBefore.")
+	writeGoldenFile(t, root, "docs/start.md", "---\ntitle: Welcome\naudience: humans\n---\nWelcome.")
+	writeGoldenFile(t, root, "docs/after.md", "---\ntitle: After\n---\nAfter.")
+	writeGoldenFile(t, root, "docs/nav.yaml", "tabs:\n"+
+		"  - title: Intro\n    sections:\n      - title: Begin\n        items:\n          - page: before.md\n"+
+		"  - title: Learn\n    page: start.md\n    sections:\n      - title: Next\n        items:\n          - page: after.md\n")
+	catalog, out := buildDocsSiteFixture(t, root, nil)
+	assert.Equal(t, []siteNavTrailStep{{"Before", "before.html"}, {"Learn", "start.html"}, {"After", "after.html"}}, siteNavReadingOrder(catalog.Nav))
+	prev, next := siteNavNeighbours(catalog.Nav, "start.html")
+	require.NotNil(t, prev)
+	require.NotNil(t, next)
+	assert.Equal(t, "before.html", prev.Href)
+	assert.Equal(t, "after.html", next.Href)
+	assert.NotContains(t, readOutput(t, out, "llms.txt"), "start.md")
+}
+
+func TestDocsNavRejectsUnsafeLinks(t *testing.T) {
+	var warnings []string
+	r := &siteNavFileResolver{warn: func(message, context string) { warnings = append(warnings, message) }}
+	for _, href := range []string{"https://example.org", "http://example.org", "../help.html", "/support", "mailto:help@example.org", "#"} {
+		got := r.items([]siteNavFileItem{{Link: href}})
+		require.Len(t, got, 1, href)
+		assert.Equal(t, href, got[0].Href)
+	}
+	require.Empty(t, warnings)
+	for _, href := range []string{"javascript:ignored", "data:text/plain,ignored", "\x01http://example.org"} {
+		assert.Empty(t, r.items([]siteNavFileItem{{Link: href}}))
+	}
+	assert.Len(t, warnings, 3)
+}

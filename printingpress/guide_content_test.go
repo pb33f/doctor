@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/testify/assert"
@@ -442,4 +443,226 @@ func TestGuideInvalidPartialAudience(t *testing.T) {
 		assert.NotContains(t, body, "Skipped text.")
 		assert.Contains(t, body, "could not be loaded")
 	}
+}
+
+func TestGuidePartialLocalPath(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/_partials/nested/piece.md", "Included.")
+	writeGoldenFile(t, root, "_partials/shared.md", "First.")
+	writeGoldenFile(t, root, "docs/_partials/shared.md", "Second.")
+	writeGoldenFile(t, root, "notes.txt", "Other file.")
+	writeGoldenFile(t, root, "docs/start.md", "{{< partial nested/piece.md >}}\n\n{{< partial shared.md >}}\n\n{{< partial ../../notes.txt >}}")
+	pages, logs := guideModel(t, root)
+	page := requireContentPage(t, pages, "start")
+	for _, output := range []string{page.Markdown, page.BodyHTML} {
+		assert.Contains(t, output, "Included.")
+		assert.Contains(t, output, "First.")
+		assert.NotContains(t, output, "Second.")
+		assert.NotContains(t, output, "Other file.")
+		assert.Contains(t, output, "could not be loaded")
+	}
+	assert.Contains(t, logs, "root partial takes precedence")
+}
+
+func TestGuidePartialSymlinkBoundaries(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/_partials/inner.md", "Included.")
+	writeGoldenFile(t, root, "other/notes.txt", "Other file.")
+	if err := os.Symlink("inner.md", filepath.Join(root, "docs/_partials/local.md")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	require.NoError(t, os.Symlink(filepath.FromSlash("../../other"), filepath.Join(root, "docs/_partials/out")))
+	writeGoldenFile(t, root, "docs/start.md", "{{< partial local.md >}}\n\n{{< partial out/notes.txt >}}")
+	pages, _ := guideModel(t, root)
+	page := requireContentPage(t, pages, "start")
+	assert.Contains(t, page.BodyHTML, "Included.")
+	assert.NotContains(t, page.BodyHTML, "Other file.")
+	assert.Contains(t, page.Markdown, "could not be loaded")
+
+	require.NoError(t, os.Symlink("other", filepath.Join(root, "_partials")))
+	writeGoldenFile(t, root, "docs/start.md", "{{< partial notes.txt >}}")
+	pages, _ = guideModel(t, root)
+	page = requireContentPage(t, pages, "start")
+	assert.NotContains(t, page.BodyHTML, "Other file.")
+	assert.Contains(t, page.Markdown, "could not be loaded")
+}
+
+func TestGuidePartialUTF8Limit(t *testing.T) {
+	state := &contentPartialExpansionState{size: contentPartialExpandLimit - 4}
+	state.append("piece.md", 1, "日本")
+	require.True(t, state.truncated)
+	require.Len(t, state.pieces, 1)
+	assert.Equal(t, "日", state.pieces[0].value)
+}
+
+func TestGuideUnicodeSlugCollisions(t *testing.T) {
+	root := t.TempDir()
+	full := strings.Repeat("日", 60)
+	short := strings.Repeat("日", 59)
+	for i, slug := range []string{full, full, short + "-2"} {
+		name := string(rune('a' + i))
+		writeGoldenFile(t, root, "docs/"+name+".md", "---\ntitle: "+name+"\nslug: "+slug+"\n---\nPage "+name)
+	}
+	pages, _ := guideModel(t, root)
+	require.Len(t, pages, 3)
+	seen := make(map[string]bool)
+	for _, page := range pages {
+		assert.True(t, utf8.ValidString(page.Slug))
+		assert.False(t, seen[page.Href], page.Href)
+		seen[page.Href] = true
+	}
+}
+
+func TestGuideNoFrontMatterCRLF(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/start.md", "# Start\r\n\r\nHello.\r\n\r\n\r\n\r\nThere.\r\n")
+	pages, _ := guideModel(t, root)
+	assert.Equal(t, "# Start\n\nHello.\n\nThere.\n", requireContentPage(t, pages, "start").Markdown)
+}
+
+func TestGuidePartialReferencesStayLocal(t *testing.T) {
+	root := t.TempDir()
+	ctx := &contentPageContext{root: root, docsRoot: filepath.Join(root, "docs")}
+	pp := &PrintingPress{}
+	for _, ref := range []string{"https://example.invalid/example.md", "http://example.invalid/a", "//example.invalid/doc.md", "/doc.md", "C:/test/doc.md", "..\\doc.md", "nested/../doc.md", ".", "file:page.md"} {
+		_, _, err := pp.readContentPartial(ctx, ref)
+		assert.ErrorIs(t, err, errContentOutsideRoot, ref)
+	}
+}
+
+func TestGuideLiteralCodeAfterShortcode(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/_partials/note.md", "Expanded.")
+	writeGoldenFile(t, root, "docs/guide.md", "---\ntitle: Guide\n---\n{{< callout >}}\n    {{< icon rocket >}}\n    {{< partial note.md >}}\n{{< /callout >}}\n")
+	pages, logs := guideModel(t, root)
+	require.Empty(t, logs)
+	page := requireContentPage(t, pages, "guide")
+	assert.NotContains(t, page.BodyHTML, "pp-sc-")
+	assert.Contains(t, page.BodyHTML, "<pre><code>{{&lt; icon rocket &gt;}}")
+	assert.Contains(t, renderMarkdown(page.Markdown, true), "<pre><code>{{&lt; icon rocket &gt;}}")
+	for _, output := range []string{page.Markdown, page.BodyHTML} {
+		assert.NotContains(t, output, "Expanded.")
+		assert.Contains(t, output, "partial note.md")
+	}
+}
+
+func TestGuidePartialIsStandalone(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/_partials/note.md", "Included.")
+	writeGoldenFile(t, root, "docs/start.md", "---\ntitle: Start\n---\n{{< partial note.md >}}\nKeep this paragraph.\n{{< /partial >}}")
+	pages, _ := guideModel(t, root)
+	page := requireContentPage(t, pages, "start")
+	for _, output := range []string{page.Markdown, page.BodyHTML} {
+		assert.Contains(t, output, "Included.")
+		assert.Contains(t, output, "Keep this paragraph.")
+	}
+}
+
+func TestGuideAudienceKeepsSingleQuote(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/start.md", "---\ntitle: Start\n---\n> Before.\n> {{< agents >}}\n> CLI.\n> {{< /agents >}}\n> After.\n")
+	pages, _ := guideModel(t, root)
+	page := requireContentPage(t, pages, "start")
+	assert.Equal(t, 1, strings.Count(page.BodyHTML, "<blockquote>"), page.BodyHTML)
+	assert.NotContains(t, page.BodyHTML, "CLI.")
+	assert.Contains(t, page.Markdown, "> Before.\n> CLI.\n> After.")
+}
+
+func TestGuideRewriteDestinationOffsets(t *testing.T) {
+	rewrite := func(path string) (string, bool) { return "changed.md", path == "other.md" }
+	for _, tc := range []struct{ source, want string }{
+		{">\t[Guide](other.md)", ">\t[Guide](changed.md)"},
+		{">\t[other.md](other.md \"other.md\")", ">\t[other.md](changed.md \"other.md\")"},
+		{"- First\n\n\t[other.md](other.md)", "- First\n\n\t[other.md](changed.md)"},
+		{">\t[other.md](<other.md> \"other.md\")", ">\t[other.md](<changed.md> \"other.md\")"},
+		{"<img src=\"sample.png\">\n\n[Guide](other.md)", "<img src=\"sample.png\">\n\n[Guide](changed.md)"},
+	} {
+		assert.Equal(t, tc.want, rewriteMarkdownSource(tc.source, rewrite, nil))
+	}
+}
+
+func TestGuideShortcodeMarkdownLinks(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/start.md", "---\ntitle: Start\naudience: agents\n---\n"+
+		"{{< figure src=\"my pic.png\" alt=\"Photo [A]\" >}}\n\n"+
+		"{{< card title=\"Read ] this\" href=\"second page.md#read\" >}}\n\n"+
+		"{{< card-plain title=\"Write\" href=\"form (1).pdf\" >}}\n\n"+
+		"{{< video src=\"short clip.mp4\" title=\"Watch [A]\" >}}\n\n"+
+		"{{< card title=\"External\" href=\"https://example.org/a%20b?q=two words\" >}}")
+	writeGoldenFile(t, root, "docs/second page.md", "---\ntitle: Next\nslug: next\n---\nRead.")
+	for _, name := range []string{"my pic.png", "form (1).pdf", "short clip.mp4"} {
+		writeGoldenFile(t, root, "docs/"+name, name)
+	}
+	out := t.TempDir()
+	ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: out, StateStore: NewMemorySpecStateStore()})
+	require.NoError(t, err)
+	_, err = ap.PrintLLM()
+	require.NoError(t, err)
+	md := readOutput(t, out, "start.md")
+	for _, fragment := range []string{
+		"![Photo \\[A\\]](assets/docs/start/my-pic.png)",
+		"[Read \\] this](next.md#read)",
+		"[Write](assets/docs/start/form--1.pdf)",
+		"[Video: Watch \\[A\\]](assets/docs/start/short-clip.mp4)",
+		"[External](https://example.org/a%20b?q=two%20words)",
+	} {
+		assert.Contains(t, md, fragment)
+	}
+	assert.Equal(t, "my pic.png", readOutput(t, out, "assets/docs/start/my-pic.png"))
+	assert.Equal(t, "form (1).pdf", readOutput(t, out, "assets/docs/start/form--1.pdf"))
+	assert.Equal(t, "short clip.mp4", readOutput(t, out, "assets/docs/start/short-clip.mp4"))
+}
+
+func TestGuideShortcodePresentationValues(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/start.md", "---\ntitle: Start\n---\n"+
+		"{{< cards columns=\"3\" >}}{{< /cards >}}\n\n"+
+		"{{< cards columns=\"2; color: red\" >}}{{< /cards >}}\n\n"+
+		"{{< cards columns=\"-1\" >}}{{< /cards >}}\n\n"+
+		"{{< cards columns=\"0\" >}}{{< /cards >}}\n\n"+
+		"{{< video youtube=\"A_b-C1\" >}}\n\n{{< video vimeo=\"123\" >}}\n\n"+
+		"{{< video youtube=\"invalid/id\" >}}\n\n{{< video youtube=\"..\" >}}\n\n"+
+		"{{< video vimeo=\"456?query\" >}}\n\n{{< video vimeo=\"123#fragment\" >}}")
+	pages, logs := guideModel(t, root)
+	require.Empty(t, logs)
+	page := requireContentPage(t, pages, "start")
+	assert.Contains(t, page.BodyHTML, "--pp-cards-columns:3")
+	assert.Equal(t, 1, strings.Count(page.BodyHTML, "--pp-cards-columns:"), page.BodyHTML)
+	assert.NotContains(t, page.BodyHTML, "color:")
+	assert.Equal(t, 2, strings.Count(page.BodyHTML, "<iframe"), page.BodyHTML)
+	assert.Contains(t, page.BodyHTML, "https://www.youtube-nocookie.com/embed/A_b-C1")
+	assert.Contains(t, page.BodyHTML, "https://player.vimeo.com/video/123")
+	assert.Contains(t, page.Markdown, "https://www.youtube.com/watch?v=A_b-C1")
+	assert.Contains(t, page.Markdown, "https://vimeo.com/123")
+	assert.Equal(t, 2, strings.Count(page.Markdown, "[Video]"), page.Markdown)
+}
+
+func TestGuideAgentIndexesUseOneLine(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "docs/start.md", "---\ntitle: 'Start [A]'\ndescription: |\n  Line one\n  ---\n  Line two\n---\nContent.")
+	pages, logs := guideModel(t, root)
+	require.Empty(t, logs)
+	page := requireContentPage(t, pages, "start")
+	assert.Contains(t, page.Markdown, "> Line one\n> ---\n> Line two\n\nContent.")
+	site := &ppmodel.Site{ContentPages: pages}
+	assert.Equal(t, "## Guides\n\n- [Start \\[A\\]](start.md) — Line one --- Line two\n\n", renderLLMGuidesIndex(site))
+	catalog := &ppmodel.CatalogSite{ContentPages: pages}
+	var index strings.Builder
+	writeSiteAgentPagesMarkdown(&index, catalog, newSiteAgentPages(catalog))
+	assert.Equal(t, renderLLMGuidesIndex(site), index.String())
+	page.Hidden = true
+	assert.Empty(t, renderLLMGuidesIndex(site))
+	assert.Contains(t, renderLLMGuidesFull(site), "Content.")
+}
+
+func TestGuideCustomTemplateReadsBlocks(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "shortcodes/samples.html", "{{range .Blocks}}<h3>{{.Title}}</h3>{{.HTML}}{{end}}")
+	writeGoldenFile(t, root, "docs/start.md", "---\ntitle: Start\n---\n{{< samples >}}\n~~~sh title=Command\necho ok\n~~~\n{{< /samples >}}")
+	pages, logs := guideModel(t, root)
+	require.Empty(t, logs)
+	page := requireContentPage(t, pages, "start")
+	assert.Contains(t, page.BodyHTML, "<h3>Command</h3>")
+	assert.Contains(t, page.BodyHTML, "echo")
+	assert.Contains(t, page.Markdown, "~~~sh title=Command")
 }
