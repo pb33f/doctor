@@ -10,8 +10,10 @@ import (
 
 	"github.com/pb33f/doctor/changerator/renderer"
 	v3 "github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/go-yaml"
 	asyncModel "github.com/pb33f/libasyncapi/what-changed/model"
 	"github.com/pb33f/libopenapi/datamodel"
+	"github.com/pb33f/libopenapi/datamodel/low/base"
 	lowV3 "github.com/pb33f/libopenapi/datamodel/low/v3"
 	"github.com/pb33f/libopenapi/utils"
 	whatChanged "github.com/pb33f/libopenapi/what-changed"
@@ -207,9 +209,8 @@ func (t *Changerator) Changerate() *whatChangedModel.DocumentChanges {
 
 }
 
-// placeUnattachedChanges puts any change the walk could not place on the document
-// root, so the graph can never report fewer changes than the comparison found. Repeats
-// of a placed change are skipped, and each change keeps its path and type for the reports.
+// placeUnattachedChanges preserves the source paths of edits outside the
+// walked tree. The document root holds edits without a unique graph owner.
 func (t *Changerator) placeUnattachedChanges(docChanges *whatChangedModel.DocumentChanges) {
 	if t.Config.Doctor == nil || t.Config.RightDrDoc == nil || t.Config.RightDrDoc.Node == nil {
 		return
@@ -224,9 +225,28 @@ func (t *Changerator) placeUnattachedChanges(docChanges *whatChangedModel.Docume
 	}
 	root := t.Config.RightDrDoc.Node
 	var unattached []*whatChangedModel.Change
+	var owners map[*yaml.Node]*v3.Node
 	for _, change := range docChanges.GetAllChanges() {
 		if hash := generateChangeHash(change); !placed[hash] {
 			placed[hash] = true
+			// External schema comparisons can arrive outside the path tree.
+			// Keep the external source path on the edit. Only a unique owner
+			// of the exact revised mapping can stand in for it on the graph.
+			if schema, ok := change.NewObject.(*base.Schema); ok && schema != nil && schema.RootNode != nil &&
+				change.Context != nil && change.Context.DocumentLocation != "" {
+				if owners == nil {
+					owners = schemaOwners(t.Config.Doctor.Nodes)
+				}
+				if node := owners[schema.RootNode]; node != nil {
+					if len(node.GetChanges()) == 0 {
+						t.mutex.Lock()
+						t.ChangedNodes = append(t.ChangedNodes, node)
+						t.mutex.Unlock()
+					}
+					node.AppendChange(&nodePropertyChanges{changes: []*whatChangedModel.Change{change}})
+					continue
+				}
+			}
 			unattached = append(unattached, change)
 		}
 	}
@@ -236,6 +256,21 @@ func (t *Changerator) placeUnattachedChanges(docChanges *whatChangedModel.Docume
 		t.ChangedNodes = append(t.ChangedNodes, root)
 		t.mutex.Unlock()
 	}
+}
+
+func schemaOwners(nodes []*v3.Node) map[*yaml.Node]*v3.Node {
+	owners := make(map[*yaml.Node]*v3.Node)
+	for _, node := range nodes {
+		if _, ok := node.DrInstance.(*v3.Schema); !ok || node.Value == nil {
+			continue
+		}
+		if previous, exists := owners[node.Value]; exists && previous != node {
+			owners[node.Value] = nil
+		} else {
+			owners[node.Value] = node
+		}
+	}
+	return owners
 }
 
 func compareOpenAPIDocuments(leftDoc, rightDoc *v3.Document) *whatChangedModel.DocumentChanges {
