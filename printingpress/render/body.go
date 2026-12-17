@@ -68,7 +68,7 @@ type breadcrumbPrefixer interface {
 
 func (d PageData[T]) prefixBreadcrumb(prefix []BreadcrumbItem, apiLabel string) any {
 	items := append([]BreadcrumbItem{}, prefix...)
-	if len(d.Breadcrumb) == 0 {
+	if len(d.Breadcrumb) == 0 && apiLabel != "" {
 		d.Breadcrumb = append(items, BreadcrumbItem{Label: apiLabel, Caps: true})
 		return d
 	}
