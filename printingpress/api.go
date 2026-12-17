@@ -92,9 +92,8 @@ type PrintingPressConfig struct {
 	//      into OutputDir
 	//   2. emit references to those assets at this URL prefix in generated HTML
 	//
-	// Per-artifact files (HTML, page-data JSON, page-viz JSON, the nav cache
-	// JSON under data/) continue to be written into OutputDir and referenced
-	// via BaseURL.
+	// Each output still contains its theme, icon and site stylesheets, HTML
+	// and data files. Pages resolve these files against BaseURL.
 	//
 	// Use case: a host application mounts the renderer's SharedAssets FS at a
 	// known URL (e.g. /ppress/static/{contentVersion}) and wants every artifact

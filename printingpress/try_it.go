@@ -5,12 +5,14 @@
 package printingpress
 
 import (
+	"encoding/json"
 	"net/url"
 	"strings"
 
 	"github.com/pb33f/doctor/printingpress/curl"
 	"github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
+	"github.com/pb33f/ordered-map/v2"
 )
 
 // Keep the request and its documented example usable without JSON artifacts
@@ -80,7 +82,50 @@ type tryBody struct {
 	FormSchema string            `json:"formSchema,omitempty"`
 }
 
-func tryItJSON(op *model.OperationPage, root *model.RootPage) string {
+// Only resolve the controls on the form. Nested object fields are edited as
+// JSON. Retain the reference, field order, and any constraints on the use site.
+func tryFormSchema(source string, refs map[string]*model.ModelPage) string {
+	if !strings.Contains(source, "\"$ref\"") {
+		return source
+	}
+	var schema orderedmap.OrderedMap[string, json.RawMessage]
+	if json.Unmarshal([]byte(source), &schema) != nil {
+		return source
+	}
+	raw, _ := schema.Get("properties")
+	var fields orderedmap.OrderedMap[string, json.RawMessage]
+	if json.Unmarshal(raw, &fields) != nil {
+		return source
+	}
+	changed := false
+	for name, field := range fields.FromOldest() {
+		var link struct {
+			Ref string `json:"$ref"`
+		}
+		if json.Unmarshal(field, &link) != nil || refs[link.Ref] == nil {
+			continue
+		}
+		//untyped:boundary OpenAPI property schemas can contain arbitrary keywords.
+		var property, definition map[string]json.RawMessage
+		if json.Unmarshal(field, &property) != nil || json.Unmarshal([]byte(refs[link.Ref].SchemaJSON), &definition) != nil {
+			continue
+		}
+		for _, key := range []string{"type", "format", "enum", "description", "default", "example"} {
+			if property[key] == nil && definition[key] != nil {
+				property[key] = definition[key]
+			}
+		}
+		fields.Set(name, json.RawMessage(render.MustJSON(property)))
+		changed = true
+	}
+	if !changed {
+		return source
+	}
+	schema.Set("properties", json.RawMessage(render.MustJSON(&fields)))
+	return render.MustJSON(&schema)
+}
+
+func tryItJSON(op *model.OperationPage, root *model.RootPage, refs map[string]*model.ModelPage) string {
 	req := tryOperation{ID: op.OperationID, Summary: op.Summary, Method: strings.ToUpper(op.Method), Path: op.Path}
 	servers := op.Servers
 	if len(servers) == 0 && root != nil {
@@ -97,6 +142,13 @@ func tryItJSON(op *model.OperationPage, root *model.RootPage) string {
 		if p == nil || p.In == "cookie" {
 			continue
 		}
+		if p.In == "header" {
+			// OpenAPI reserves these for security and media type selection.
+			switch strings.ToLower(p.Name) {
+			case "authorization", "accept", "content-type":
+				continue
+			}
+		}
 		field := tryParameter{Name: p.Name, In: p.In, Required: p.Required || p.In == "path", Description: p.Description, Schema: p.SchemaJSON, Style: p.Style, Explode: p.Explode, Ref: p.Ref}
 		if examples := sortedExamples(p.Examples); len(examples) > 0 {
 			field.Example = examples[0].JSON
@@ -111,17 +163,21 @@ func tryItJSON(op *model.OperationPage, root *model.RootPage) string {
 			}
 			b := tryBody{tryMedia: tryMediaFor(m), Examples: m.Examples}
 			if len(m.Examples) == 0 {
-				b.Mock = m.MockJSON
-				if strings.Contains(m.MediaType, "xml") {
-					b.Mock = m.MockXML
-				}
-				if strings.Contains(m.MediaType, "yaml") {
-					b.Mock = m.MockYAML
-				}
+				b.Mock, _ = mediaTypeMock(m)
 			}
-			if m.MediaType == "multipart/form-data" || m.MediaType == "application/x-www-form-urlencoded" {
-				b.FormSchema = m.SchemaJSON
+			switch mediaTypeName(m.MediaType) {
+			case "multipart/form-data", "application/x-www-form-urlencoded":
+				b.FormSchema = tryFormSchema(m.SchemaJSON, refs)
 				b.SchemaJSON = "" // The form already carries the resolved schema.
+			default:
+				if b.SchemaRef != nil && strings.Contains(m.SchemaJSON, "\"binary\"") {
+					var schema struct {
+						Format string `json:"format"`
+					}
+					if json.Unmarshal([]byte(m.SchemaJSON), &schema) == nil && schema.Format == "binary" {
+						b.SchemaJSON = m.SchemaJSON
+					}
+				}
 			}
 			req.Bodies = append(req.Bodies, b)
 		}
@@ -136,18 +192,36 @@ func tryItJSON(op *model.OperationPage, root *model.RootPage) string {
 				continue
 			}
 			res.Content = append(res.Content, tryMediaFor(m))
-			// Keep the first JSON success example, but keep collecting error schemas.
-			if !strings.HasPrefix(res.Status, "2") || req.Accept == "application/json" ||
-				(req.Accept != "" && m.MediaType != "application/json") {
-				continue
-			}
-			req.Accept = m.MediaType
-			req.Example = nil
-			if m.MockJSON != "" && (m.MediaType == "application/json" || strings.HasSuffix(m.MediaType, "+json")) {
-				req.Example = &tryExample{Status: res.Status, JSON: m.MockJSON}
+			if statusClass(res.Status) == "2xx" {
+				req.considerExample(res.Status, m)
 			}
 		}
 		req.Responses = append(req.Responses, res)
 	}
 	return render.MustJSON(req)
+}
+
+// considerExample keeps the first JSON success example in document order.
+// Prefer the declared examples to the mock, retaining the full Accept value.
+func (req *tryOperation) considerExample(status string, media *model.MediaTypeInfo) {
+	if req.Example != nil {
+		return
+	}
+	kind := mediaTypeName(media.MediaType)
+	if kind != "application/json" && !strings.HasSuffix(kind, "+json") {
+		if req.Accept == "" {
+			req.Accept = media.MediaType
+		}
+		return
+	}
+	example := media.MockJSON
+	if declared := sortedExamples(media.Examples); len(declared) > 0 {
+		example = declared[0].JSON
+	}
+	if example != "" {
+		req.Example = &tryExample{Status: status, JSON: example}
+		req.Accept = media.MediaType
+	} else if req.Accept == "" || kind == "application/json" {
+		req.Accept = media.MediaType
+	}
 }

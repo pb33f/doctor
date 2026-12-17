@@ -568,26 +568,11 @@ func TestCreatePrintingPress_PrintHTMLAndJSONFromAsyncAPIStreetlights(t *testing
 	assert.Equal(t, "lightMeasuredCloudEventPayload", receiveCloudEventsContent.SchemaRef.Name)
 	receiveHydration := buildOperationHydrationPayload(receive, nil)
 	require.NotNil(t, receiveHydration)
-	require.NotNil(t, receiveHydration.Attributes)
-	require.Contains(t, receiveHydration.Attributes, "pp-request-body-content")
-	receiveContentJSON := receiveHydration.Attributes["pp-request-body-content"]["content-json"]
-	assert.Contains(t, receiveContentJSON, "application/json")
-	assert.Contains(t, receiveContentJSON, "application/cloudevents+json")
-	assert.Contains(t, receiveContentJSON, "lightMeasuredPayload")
-	assert.Contains(t, receiveContentJSON, "lightMeasuredCloudEventPayload")
-	assert.Contains(t, receiveContentJSON, "lumens")
-	assert.Contains(t, receiveContentJSON, "Nominal twilight reading")
-	assert.Contains(t, receiveContentJSON, "mockJson")
+	assert.NotContains(t, receiveHydration.Attributes, "pp-request-body-content")
 	messageHydration := buildModelHydrationPayload(lightMeasuredMessage, nil)
 	require.NotNil(t, messageHydration)
-	require.NotNil(t, messageHydration.Attributes)
-	require.Contains(t, messageHydration.Attributes, "pp-message-content")
+	assert.NotContains(t, messageHydration.Attributes, "pp-message-content")
 	assert.Nil(t, messageHydration.Model)
-	messageContentJSON := messageHydration.Attributes["pp-message-content"]["content-json"]
-	assert.Contains(t, messageContentJSON, "application/json")
-	assert.Contains(t, messageContentJSON, "lightMeasuredPayload")
-	assert.Contains(t, messageContentJSON, "Nominal twilight reading")
-	assert.Contains(t, messageContentJSON, "mockJson")
 
 	stats, err := pp.PrintHTML()
 	require.NoError(t, err)
@@ -644,6 +629,9 @@ func TestCreatePrintingPress_PrintHTMLAndJSONFromAsyncAPIStreetlights(t *testing
 	receiveHTML, err := os.ReadFile(filepath.Join(outputDir, "operations", receive.Slug+".html"))
 	require.NoError(t, err)
 	receiveRendered := string(receiveHTML)
+	for _, text := range []string{"application/json", "application/cloudevents+json", "lightMeasuredPayload", "lightMeasuredCloudEventPayload", "lumens", "Nominal twilight reading"} {
+		assert.Contains(t, receiveRendered, text)
+	}
 	assert.Contains(t, receiveRendered, `heading="Receive information about environmental lighting conditions of a streetlight."`)
 	assert.NotContains(t, receiveRendered, `<div class="pp-operation-path pp-operation-path-asyncapi">`)
 	assert.Contains(t, receiveRendered, `<div class="pp-asyncapi-channel-main">`)
@@ -670,6 +658,10 @@ func TestCreatePrintingPress_PrintHTMLAndJSONFromAsyncAPIStreetlights(t *testing
 	messageHTML, err := os.ReadFile(filepath.Join(outputDir, "models", "messages", lightMeasuredMessage.Slug+".html"))
 	require.NoError(t, err)
 	messageRendered := string(messageHTML)
+	assert.Contains(t, messageRendered, "application/json")
+	assert.Contains(t, messageRendered, "lightMeasuredPayload")
+	assert.Contains(t, messageRendered, "Nominal twilight reading")
+	assert.Empty(t, lightMeasuredMessage.AsyncAPI.ContentHTML)
 	assert.Contains(t, messageRendered, `id="section-message-content" data-nav-label="Content"`)
 	assert.Contains(t, messageRendered, `<pp-media-type-selector id="pp-message-content" data-pp-owner="page" data-pp-ssr>`)
 	assert.NotContains(t, messageRendered, `id="section-message" data-nav-label="Message"`)
@@ -829,7 +821,10 @@ components:
 
 	hydration := buildModelHydrationPayload(message, nil)
 	require.NotNil(t, hydration)
-	assert.Contains(t, hydration.Attributes["pp-message-content"]["content-json"], "mermaidDiagram")
+	assert.NotContains(t, hydration.Attributes, "pp-message-content")
+	_, err = pp.PrintHTML()
+	require.NoError(t, err)
+	assert.Contains(t, readOutput(t, pp.config.OutputDir, "models/messages/"+message.Slug+".html"), "inlineEventPayload")
 	assert.Equal(t, 1, countClassDiagrams(site))
 
 }
