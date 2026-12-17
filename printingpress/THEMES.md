@@ -166,7 +166,17 @@ The API bodies are large. Most themes keep them and restyle them with CSS.
 
 ### Partials
 
-Each partial is a file a theme can replace.
+Templates are parsed exactly as written. Use Go template trim markers only
+where surrounding whitespace is optional. A site can replace any file the
+selected shell calls. All built-in shells call `head-extra.html`,
+`html-attrs.html` and `theme-assets.html` on every page.
+
+The base and pb33f shells use `engine-layout.html` and the general shell
+partials below. Simple and corporate supply their own shells. In those
+themes, replace `simple-head.html` or `simple-api-head.html` and
+`simple-footer.html`. Simple uses `simple-header.html`. Corporate uses
+`corporate-brand.html`. Neither uses the base `head.html`, `html-class.html`,
+`doc-header.html`, `site-header.html`, `footer.html` or `palette-switch.html`.
 
 | Partial | Purpose |
 | --- | --- |

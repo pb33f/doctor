@@ -1,5 +1,5 @@
 {{if .IsAPI}}<!doctype html>
-<html lang="en"{{.Engine.HTMLAttrs}}>
+<html lang="en"{{.Engine.HTMLAttrs}}{{template "partials/html-attrs.html" .}}>
 {{template "partials/simple-api-head.html" .}}
 <body class="simple simple-api"{{.Engine.BodyAttrs}}>
 <input type="checkbox" id="simple-nav-toggle" class="simple-nav-toggle" aria-label="Show pages">
@@ -20,7 +20,7 @@
 {{.Engine.AfterBody}}
 </body>
 </html>{{else}}<!doctype html>
-<html lang="en">
+<html lang="en"{{template "partials/html-attrs.html" .}}>
 {{template "partials/simple-head.html" .}}
 <body class="simple{{with .Page.Kind}} pp-kind-{{.}}{{end}}">
 <input type="checkbox" id="simple-nav-toggle" class="simple-nav-toggle" aria-label="Show pages">
