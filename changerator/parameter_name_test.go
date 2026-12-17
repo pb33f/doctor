@@ -134,3 +134,34 @@ paths:
 	require.Equal(t, "$.paths['/ledger'].parameters[0]", rows[0].Path)
 	require.False(t, rows[0].Breaking)
 }
+
+func TestSameNameParameterOwnership(t *testing.T) {
+	const before = `openapi: 3.1.0
+info: {title: ledger, version: '1'}
+paths:
+  /ledger:
+    get:
+      parameters:
+        - {in: query, name: amount, schema: {type: integer, maximum: 10}}
+        - {in: header, name: amount, description: original, schema: {type: integer, maximum: 11}}
+      responses:
+        '200': {description: OK}`
+	const path = "$.paths['/ledger'].get.parameters"
+	for _, tc := range []struct{ old, new, owner string }{
+		{"maximum: 10", "maximum: 8", "[0].schema"},
+		{"maximum: 11", "maximum: 9", "[1].schema"},
+		{", maximum: 11", "", "[1].schema"},
+		{"original", "revised", "[1]"},
+	} {
+		_, changes := buildComparisonGraph(t, before, strings.Replace(before, tc.old, tc.new, 1))
+		rows := changes.GetAllChanges()
+		require.Len(t, rows, 1)
+		require.Equal(t, path+tc.owner, rows[0].Path)
+	}
+	_, changes := buildComparisonGraph(t, before, strings.NewReplacer("maximum: 10", "maximum: 8", "maximum: 11", "maximum: 9").Replace(before))
+	rows := changes.GetAllChanges()
+	require.Len(t, rows, 2)
+	for _, row := range rows {
+		require.Equal(t, map[string]string{"8": path + "[0].schema", "9": path + "[1].schema"}[row.New], row.Path)
+	}
+}
