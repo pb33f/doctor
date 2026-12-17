@@ -26,7 +26,7 @@ func writeThemeAssets(outputDir string, stack *theme.Stack) ([]string, error) {
 }
 
 // updateAssetState limits cleanup to files written by the preceding build.
-// Theme, site and runtime assets have separate owners and lifetimes.
+// Theme and site assets have separate owners and lifetimes.
 func updateAssetState(dir, state string, files []string) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {

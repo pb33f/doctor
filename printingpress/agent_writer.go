@@ -253,7 +253,7 @@ func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html
 	for _, page := range agentContentPages(site.ContentPages) {
 		paths = append(paths, page.MarkdownHref)
 		for _, asset := range page.Assets {
-			if asset != nil {
+			if asset != nil && asset.Audience.ForAgents() {
 				paths = append(paths, asset.Href)
 			}
 		}

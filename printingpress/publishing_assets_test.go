@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
 	"github.com/pb33f/testify/assert"
@@ -59,6 +60,11 @@ func TestRebuildPrunesOnlyGeneratedAssets(t *testing.T) {
 	writeGoldenFile(t, out, "static/site-css/user.css", "keep")
 	require.NoError(t, os.Remove(filepath.Join(root, "assets/css/one.css")))
 	require.NoError(t, os.Remove(filepath.Join(root, "assets/icons/one.svg")))
+	ap.config.Brand.Logo = "missing.svg"
+	_, err = ap.PrintHTML()
+	require.ErrorContains(t, err, "missing.svg")
+	dir := ap.plan.discovered[0].OutputSubdir
+	assert.NotContains(t, readOutput(t, out, path.Join(dir, "index.html")), "missing.svg")
 	ap.config.Brand.Logo = "https://example.org/brand.svg"
 	_, err = ap.PrintHTML()
 	require.NoError(t, err)
@@ -135,4 +141,59 @@ func TestAgentGuideMediaFollowsMarkdown(t *testing.T) {
 func TestCatalogPageLinkUsesURLPolicy(t *testing.T) {
 	assert.Contains(t, catalogNavPageLinkHTML("News", "https://example.org/news?a=1&b=2", false), `href="https://example.org/news?a=1&amp;b=2"`)
 	assert.Contains(t, catalogNavPageLinkHTML("News", "invalid\nlink", false), `href="#"`)
+}
+
+func TestGuideMediaTracksUseInEachAudienceBlock(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "services/notes/openapi.yaml", minimalContentPageSpec())
+	const intro = "---\ntitle: Start\n---\n![shared](shared.svg)\n\n"
+	const agents = "{{< agents >}}\n![reference](lookup.svg)\n{{< /agents >}}\n\n"
+	const human = "{{< humans >}}\n![steps](steps.svg)\n{{< /humans >}}\n"
+	write := func(body string) {
+		for _, dir := range []string{"docs", "services/notes/docs"} {
+			writeGoldenFile(t, root, dir+"/start.md", body)
+			for _, image := range []string{"lookup.svg", "steps.svg", "shared.svg"} {
+				writeGoldenFile(t, root, dir+"/"+image, "<svg/>")
+			}
+		}
+	}
+	write(intro + agents + human)
+	cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
+	cfg.SiteKind = ppmodel.SiteKindDocs
+	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
+	require.NoError(t, err)
+	_, err = ap.PrintSelectedOutputs(AggregateRenderOptions{HTML: true, LLM: true})
+	require.NoError(t, err)
+	dirs := []string{"", ap.plan.discovered[0].OutputSubdir}
+	check := func(lookup, steps bool) {
+		t.Helper()
+		for _, dir := range dirs {
+			for name, want := range map[string]bool{"shared.svg": true, "lookup.svg": lookup, "steps.svg": steps} {
+				files, err := filepath.Glob(filepath.Join(cfg.OutputDir, dir, "assets", "docs", "*", name))
+				require.NoError(t, err)
+				assert.Equal(t, want, len(files) > 0, "%s %s", dir, name)
+			}
+		}
+	}
+	check(true, true)
+	write(intro)
+	_, err = ap.PrintLLM()
+	require.NoError(t, err)
+	check(false, true)
+	_, err = ap.PrintHTML()
+	require.NoError(t, err)
+	check(false, false)
+}
+
+func TestHTMLRebuildAdoptsMediaFromBeforeEntryManifests(t *testing.T) {
+	entry, stage := t.TempDir(), t.TempDir()
+	writeGoldenFile(t, entry, "manual/start.md", "![Map](../assets/docs/manual/start/map.svg)")
+	writeGoldenFile(t, entry, "assets/docs/manual/start/map.svg", "<svg/>")
+	writeGoldenFile(t, entry, "assets/docs/removed/map.svg", "old")
+	require.NoError(t, copyAggregateEntryOutput(entry, stage, aggregateOutputSelection{html: true, json: true}))
+	assert.Equal(t, "<svg/>", readOutput(t, stage, "assets/docs/manual/start/map.svg"))
+	assert.NoFileExists(t, filepath.Join(stage, "assets/docs/removed/map.svg"))
+	require.NoError(t, updateContentState(stage, pppaths.FileCatalogAgentContentStateJSON, nil))
+	assert.NoFileExists(t, filepath.Join(stage, "assets/docs/manual/start/map.svg"))
+	assert.FileExists(t, filepath.Join(entry, "assets/docs/manual/start/map.svg"))
 }

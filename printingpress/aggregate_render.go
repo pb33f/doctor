@@ -155,43 +155,6 @@ func (ap *AggregatePrintingPress) PrintSelectedOutputs(options AggregateRenderOp
 	written := specFiles
 	ap.finalizeCatalog(plan.catalog)
 	if selection.html {
-		for _, dir := range pppaths.StaticDirs() {
-			if err := os.MkdirAll(filepath.Join(ap.config.OutputDir, dir), 0o755); err != nil {
-				return nil, err
-			}
-		}
-		staticFiles, err := copyEmbeddedStatic(ap.config.OutputDir)
-		if err != nil {
-			return nil, err
-		}
-		written = append(written, staticFiles...)
-		stack, err := ap.themeStack()
-		if err != nil {
-			return nil, err
-		}
-		themeFiles, err := writeThemeAssets(ap.config.OutputDir, stack)
-		if err != nil {
-			return nil, err
-		}
-		written = append(written, themeFiles...)
-		iconFiles, err := writeIconSheet(ap.config.OutputDir, stack, siteIconsDir(ap.siteRoot))
-		if err != nil {
-			return nil, err
-		}
-		styleFiles, err := writeSiteStyles(ap.config.OutputDir, siteStylesDir(ap.siteRoot))
-		if err != nil {
-			return nil, err
-		}
-		images, err := ap.copyBrandAssets(plan.catalog.Brand)
-		if err != nil {
-			return nil, err
-		}
-		siteFiles := append(iconFiles, styleFiles...)
-		siteFiles = append(siteFiles, images...)
-		written = append(written, siteFiles...)
-		if err := updateAssetState(ap.config.OutputDir, ".printingpress-site-assets.json", siteFiles); err != nil {
-			return nil, err
-		}
 		aggregatePages, err := ap.writeCatalogHTML(plan.catalog, selection.llm)
 		if err != nil {
 			return nil, err
@@ -233,6 +196,50 @@ func (ap *AggregatePrintingPress) PrintSelectedOutputs(options AggregateRenderOp
 	stats.WorkersPerPool = ap.config.WorkersPerPool
 	stats.AvailableCores = max(1, runtime.GOMAXPROCS(0))
 	return stats, nil
+}
+
+// Publish shared assets once the final site kind is known, before any
+// staged API page can point to a missing stylesheet or brand image.
+func (ap *AggregatePrintingPress) writeSiteAssets(catalog *ppmodel.CatalogSite) ([]string, error) {
+	images, err := ap.copyBrandAssets(catalog.Brand)
+	if err != nil {
+		return nil, err
+	}
+	var written []string
+	for _, dir := range pppaths.StaticDirs() {
+		if err := os.MkdirAll(filepath.Join(ap.config.OutputDir, dir), 0o755); err != nil {
+			return nil, err
+		}
+	}
+	staticFiles, err := copyEmbeddedStatic(ap.config.OutputDir)
+	if err != nil {
+		return nil, err
+	}
+	written = append(written, staticFiles...)
+	stack, err := ap.themeStack()
+	if err != nil {
+		return nil, err
+	}
+	themeFiles, err := writeThemeAssets(ap.config.OutputDir, stack)
+	if err != nil {
+		return nil, err
+	}
+	written = append(written, themeFiles...)
+	iconFiles, err := writeIconSheet(ap.config.OutputDir, stack, siteIconsDir(ap.siteRoot))
+	if err != nil {
+		return nil, err
+	}
+	styleFiles, err := writeSiteStyles(ap.config.OutputDir, siteStylesDir(ap.siteRoot))
+	if err != nil {
+		return nil, err
+	}
+	siteFiles := append(iconFiles, styleFiles...)
+	siteFiles = append(siteFiles, images...)
+	written = append(written, siteFiles...)
+	if err := updateAssetState(ap.config.OutputDir, ".printingpress-site-assets.json", siteFiles); err != nil {
+		return nil, err
+	}
+	return written, nil
 }
 
 func (ap *AggregatePrintingPress) renderSelectedOutputsUntilStable(plan *aggregateBuildPlan, selection aggregateOutputSelection, reporter AggregateProgressReporter) ([]string, int, error) {
@@ -283,11 +290,19 @@ func (ap *AggregatePrintingPress) renderSelectedOutputsUntilStable(plan *aggrega
 			pending = ap.reconcileAggregateStagedOutputs(plan, selection, stagedByPath, cleanup)
 		}
 
+		var assets []string
+		if selection.html {
+			var err error
+			assets, err = ap.writeSiteAssets(plan.catalog)
+			if err != nil {
+				return nil, 0, err
+			}
+		}
 		ordered := aggregateOrderedStagedSpecs(plan, stagedByPath)
 		if len(ordered) == 0 {
 			plan.changed = plan.changed[:0]
 			plan.completed = make(map[string]struct{})
-			return nil, totalPoolsUsed, nil
+			return assets, totalPoolsUsed, nil
 		}
 		written, failedSpec, promotionErr, fatalErr := ap.promoteAggregateStableBatch(plan, ordered, stagedByPath)
 		if fatalErr != nil {
@@ -300,7 +315,7 @@ func (ap *AggregatePrintingPress) renderSelectedOutputsUntilStable(plan *aggrega
 				plan.completed[spec.RelativePath] = struct{}{}
 			}
 			sort.Strings(written)
-			return written, totalPoolsUsed, nil
+			return append(assets, written...), totalPoolsUsed, nil
 		}
 
 		ap.markRenderFailed(plan, failedSpec, catalogEntryIndex(plan.catalog)[failedSpec.RelativePath], "skipped output promotion for discovered spec", promotionErr)

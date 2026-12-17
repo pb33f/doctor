@@ -85,7 +85,7 @@ func writeLLMContentPages(site *ppmodel.Site, outputDir string, html bool) ([]st
 func writeGuideMarkdown(outputDir string, page *ppmodel.ContentPage, html bool) ([]string, error) {
 	var written []string
 	if !html || !page.Audience.ForHumans() {
-		assets, err := writeContentPageAssets(outputDir, page)
+		assets, err := writeContentPageAssets(outputDir, page, aggregateOutputSelection{llm: true})
 		if err != nil {
 			return nil, err
 		}

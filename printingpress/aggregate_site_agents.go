@@ -269,7 +269,7 @@ func (ap *AggregatePrintingPress) writeSiteAgentPages(catalog *ppmodel.CatalogSi
 		written = append(written, paths...)
 		statePaths = append(statePaths, page.MarkdownHref)
 		for _, asset := range page.Assets {
-			if asset != nil {
+			if asset != nil && asset.Audience.ForAgents() {
 				statePaths = append(statePaths, asset.Href)
 			}
 		}
