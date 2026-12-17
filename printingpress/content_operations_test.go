@@ -334,3 +334,34 @@ paths:
 	require.NoError(t, err)
 	assert.Equal(t, "/notes", op.op.Path)
 }
+
+func TestFastNestedGuideTracksExternalOperationDetails(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "services/notes/openapi.yaml", `openapi: 3.1.0
+info: {title: Notes, version: '1'}
+paths:
+  /notes:
+    $ref: './paths/notes.yaml'
+`)
+	writeGoldenFile(t, root, "services/notes/docs/guide.md", "---\ntitle: Notes\n---\n{{< operation \"listNotes\" >}}\n")
+	cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
+	cfg.SiteKind = ppmodel.SiteKindDocs
+	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
+	require.NoError(t, err)
+	for _, detail := range []string{"Initial detail", "Revised detail"} {
+		writeGoldenFile(t, root, "services/notes/paths/notes.yaml", `get:
+  operationId: listNotes
+  summary: List notes
+  description: `+detail+`
+  responses:
+    '200': {description: Listed}
+`)
+		_, err = ap.PrintHTML()
+		require.NoError(t, err)
+		dir := ap.plan.discovered[0].OutputSubdir
+		guide := readOutput(t, cfg.OutputDir, filepath.Join(dir, "guide.html"))
+		href := hrefOf(t, guide, `<a class="pp-operation-embed-path" href="([^"]+)"`)
+		assert.NotContains(t, guide, detail)
+		assert.Contains(t, readOutput(t, cfg.OutputDir, filepath.Join(dir, href)), detail)
+	}
+}
