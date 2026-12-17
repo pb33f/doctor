@@ -68,9 +68,7 @@ func (ea *EnumAnalyzer) AnalyzeEnum(schema *base.Schema, propertyName string) *E
 		}
 	}
 
-	if schema.Nullable != nil {
-		info.Nullable = *schema.Nullable
-	}
+	info.Nullable = schemaNullable(schema)
 
 	if schema.Default != nil {
 		info.Default = schema.Default.Value
