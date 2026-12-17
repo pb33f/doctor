@@ -5,11 +5,8 @@ package changerator
 
 import (
 	"context"
-	"reflect"
 
 	"github.com/pb33f/doctor/model/high/v3"
-	"github.com/pb33f/go-yaml"
-	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/what-changed/model"
 )
 
@@ -22,61 +19,6 @@ func (t *Changerator) VisitSchema(ctx context.Context, schema *v3.Schema) {
 			return
 		}
 
-		traveller := func(rootNode *yaml.Node, ch *model.SchemaChanges) {
-			located, err := t.Config.Doctor.LocateModel(rootNode)
-			if located != nil && err == nil {
-				for _, z := range located {
-					nCtx = context.WithValue(ctx, v3.Context, ch)
-					if tr, yy := z.(v3.Companion); yy {
-						if !reflect.ValueOf(tr).IsNil() {
-							if !reflect.ValueOf(tr).IsNil() {
-								tr.Travel(nCtx, t)
-							}
-						}
-					}
-				}
-			}
-		}
-		processObj := func(x *model.Change, ch *model.SchemaChanges) {
-			if x.NewObject != nil {
-				if hrn, kk := x.NewObject.(low.HasRootNode); kk {
-					traveller(hrn.GetRootNode(), ch)
-				} else {
-					// check if this is a reference
-					if ir, kl := x.NewObject.(low.IsReferenced); kl {
-						if ir.IsReference() {
-							//println("is a reference")
-						}
-					}
-				}
-			} else {
-				if x.OriginalObject != nil {
-					if hrn, kk := x.OriginalObject.(low.HasRootNode); kk {
-						traveller(hrn.GetRootNode(), ch)
-					}
-				}
-			}
-		}
-		processSlice := func(ch *model.SchemaChanges) {
-			// Early return if ch is nil to prevent nil pointer dereference
-			if ch == nil {
-				return
-			}
-
-			// for each change, locate the object
-			for _, x := range ch.Changes {
-				processObj(x, ch)
-			}
-
-			for _, x := range ch.SchemaPropertyChanges {
-				if x != nil {
-					for _, y := range x.GetPropertyChanges() {
-						processObj(y, x)
-					}
-				}
-			}
-		}
-
 		processSchema := func(ch *model.SchemaChanges, sch *v3.Schema) {
 			nCtx = context.WithValue(ctx, v3.Context, ch)
 			if sch != nil && sch.Value != nil && sch.Value.GoLow() != nil && !sch.Value.GoLow().IsReference() {
@@ -85,33 +27,31 @@ func (t *Changerator) VisitSchema(ctx context.Context, schema *v3.Schema) {
 			}
 		}
 
-		// anyof
-		if changes.AnyOfChanges != nil && len(changes.AnyOfChanges) > 0 {
-			for _, ch := range changes.AnyOfChanges {
-				processSlice(ch)
+		// Unchanged branches are omitted and comparison may pair reordered
+		// alternatives. Only the matched slot identifies the revised owner.
+		processBranches := func(changes []*model.SchemaChanges, read func() []*v3.SchemaProxy) {
+			if len(changes) == 0 {
+				return
+			}
+			branches := read()
+			for _, ch := range changes {
+				if ch == nil {
+					continue
+				}
+				if indexed, ok := any(ch).(interface{ CompositionIndex() (int, bool) }); ok {
+					if i, found := indexed.CompositionIndex(); found && i >= 0 && i < len(branches) && branches[i] != nil {
+						processSchema(ch, branches[i].SchemaForRead())
+						continue
+					}
+				}
+				// Older libopenapi releases only expose the changed objects.
+				ProcessSlice(ctx, ch, t)
 			}
 		}
-
-		// oneof
-		if changes.OneOfChanges != nil && len(changes.OneOfChanges) > 0 {
-			for _, ch := range changes.OneOfChanges {
-				processSlice(ch)
-			}
-		}
-
-		// allof
-		if changes.AllOfChanges != nil && len(changes.AllOfChanges) > 0 {
-			for _, ch := range changes.AllOfChanges {
-				processSlice(ch)
-			}
-		}
-
-		// prefixItems
-		if changes.PrefixItemsChanges != nil && len(changes.PrefixItemsChanges) > 0 {
-			for _, ch := range changes.PrefixItemsChanges {
-				processSlice(ch)
-			}
-		}
+		processBranches(changes.AnyOfChanges, schema.AnyOfForRead)
+		processBranches(changes.OneOfChanges, schema.OneOfForRead)
+		processBranches(changes.AllOfChanges, schema.AllOfForRead)
+		processBranches(changes.PrefixItemsChanges, schema.PrefixItemsForRead)
 
 		// discriminator
 		if changes.DiscriminatorChanges != nil {

@@ -50,6 +50,8 @@ type DrDocument struct {
 	index          *index.SpecIndex
 	lineObjects    map[int][]any
 	lineObjectPtrs map[int]map[uintptr]struct{}
+	linePaths      map[int]map[string]struct{}
+	denseOwners    map[int]func() nodeOwners
 }
 
 // Release nils all fields that can pin YAML node trees, SpecIndex maps, or
@@ -63,6 +65,8 @@ func (d *DrDocument) Release() {
 	d.index = nil
 	d.lineObjects = nil
 	d.lineObjectPtrs = nil
+	d.linePaths = nil
+	d.denseOwners = nil
 	d.BuildErrors = nil
 	d.Schemas = nil
 	d.SkippedSchemas = nil
@@ -579,6 +583,62 @@ func mappingHasPair(mapping, key, value *yaml.Node) bool {
 	return false
 }
 
+// Most lines have one or two models. Avoid allocating a path set for them.
+const denseLineSize = 32
+
+type nodeOwners map[*yaml.Node][]drV3.Foundational
+
+// Discard the write-side path sets once the walk ends. A large line only
+// needs an ownership index if a caller looks up a model by its source node.
+func (w *DrDocument) finishLineIndex() {
+	if len(w.linePaths) == 0 {
+		return
+	}
+	w.denseOwners = make(map[int]func() nodeOwners, len(w.linePaths))
+	for line := range w.linePaths {
+		objects := w.lineObjects[line]
+		w.denseOwners[line] = sync.OnceValue(func() nodeOwners {
+			owners := make(nodeOwners, len(objects))
+			for _, obj := range objects {
+				model, ok := obj.(drV3.Foundational)
+				if !ok {
+					continue
+				}
+				nodes := [3]*yaml.Node{model.GetKeyNode(), model.GetValueNode(), lowRootNode(model)}
+				for i, n := range nodes {
+					if n != nil && n.Line == line && !slices.Contains(nodes[:i], n) {
+						owners[n] = append(owners[n], model)
+					}
+				}
+			}
+			return owners
+		})
+	}
+	w.linePaths = nil
+}
+
+// ModelsForNode returns only the models that own this exact key, value or
+// root. Unlike LocateModelByLine, it cannot cross files or sibling fields.
+func (w *DrDocument) ModelsForNode(node *yaml.Node) []drV3.Foundational {
+	if w == nil || node == nil || node.Line == 0 {
+		return nil
+	}
+	if owners := w.denseOwners[node.Line]; owners != nil {
+		return stableLocatedModels(slices.Clone(owners()[node]))
+	}
+	var matches []drV3.Foundational
+	for _, object := range w.lineObjects[node.Line] {
+		m, ok := object.(drV3.Foundational)
+		if !ok {
+			continue
+		}
+		if m.GetKeyNode() == node || m.GetValueNode() == node || lowRootNode(m) == node {
+			matches = append(matches, m)
+		}
+	}
+	return stableLocatedModels(matches)
+}
+
 // LocateModel finds the model represented by the line number of the supplied node.
 func (w *DrDocument) LocateModel(node *yaml.Node) ([]drV3.Foundational, error) {
 	if node == nil {
@@ -858,6 +918,8 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 
 	const estimatedSchemas = 5000
 	w.lineObjects = make(map[int][]any)
+	w.linePaths = nil
+	w.denseOwners = nil
 	w.lineObjectPtrs = make(map[int]map[uintptr]struct{})
 
 	done := make(chan bool)
@@ -1124,6 +1186,7 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	}
 	// the dedupe sets only guard writes during the walk; addLineObject rebuilds them if a later write arrives.
 	w.lineObjectPtrs = nil
+	w.finishLineIndex()
 
 	// safe line comparator that handles nil references
 	safeCmp := func(left, right *yaml.Node) bool {
@@ -1698,20 +1761,36 @@ func (w *DrDocument) addLineObject(line int, obj any, ln []any) {
 	}
 
 	path := obj.(drV3.Foundational).GenerateJSONPath()
-	for _, existing := range objects {
-		foundational, ok := existing.(drV3.Foundational)
-		if ok && foundational.GenerateJSONPath() == path {
-			if ptr != 0 {
-				w.lineObjectPtrs[line][ptr] = struct{}{}
-			}
-			return
-		}
-	}
-
-	w.lineObjects[line] = append(objects, obj)
 	if ptr != 0 {
 		w.lineObjectPtrs[line][ptr] = struct{}{}
 	}
+	if len(objects) < denseLineSize {
+		for _, existing := range objects {
+			if f, ok := existing.(drV3.Foundational); ok && f.GenerateJSONPath() == path {
+				return
+			}
+		}
+	} else {
+		// A single JSON line can contain every model in the document.
+		paths := w.linePaths[line]
+		if paths == nil {
+			if w.linePaths == nil {
+				w.linePaths = make(map[int]map[string]struct{})
+			}
+			paths = make(map[string]struct{}, len(objects)+1)
+			for _, existing := range objects {
+				if f, ok := existing.(drV3.Foundational); ok {
+					paths[f.GenerateJSONPath()] = struct{}{}
+				}
+			}
+			w.linePaths[line] = paths
+		}
+		if _, ok := paths[path]; ok {
+			return
+		}
+		paths[path] = struct{}{}
+	}
+	w.lineObjects[line] = append(objects, obj)
 }
 
 func objectIdentity(obj any) uintptr {
