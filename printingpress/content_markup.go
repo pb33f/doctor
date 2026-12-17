@@ -488,14 +488,14 @@ func (c *contentRenderer) variants(entries []*contentSchema, propName, propDesc 
 	}
 	id := c.nextID("pp-variants")
 	w.WriteString(`<div class="oneof-desc-container"><div class="pp-variants" data-pp-variants>`)
-	w.WriteString(`<div class="pp-variant-tabs" role="tablist">`)
+	w.WriteString(`<div class="pp-variant-tabs" role="tablist" aria-orientation="vertical">`)
 	for i, entry := range entries {
-		selected := "false"
+		selected, tabIndex := "false", -1
 		if i == 0 {
-			selected = "true"
+			selected, tabIndex = "true", 0
 		}
-		fmt.Fprintf(&w, `<button type="button" role="tab" class="pp-variant-tab" id="%s-tab-%d" aria-controls="%s-panel-%d" aria-selected="%s" data-index="%d">› %s</button>`,
-			id, i, id, i, selected, i, html.EscapeString(variantLabel(entry, i)))
+		fmt.Fprintf(&w, `<button type="button" role="tab" class="pp-variant-tab" id="%s-tab-%d" aria-controls="%s-panel-%d" aria-selected="%s" tabindex="%d" data-index="%d">› %s</button>`,
+			id, i, id, i, selected, tabIndex, i, html.EscapeString(variantLabel(entry, i)))
 	}
 	w.WriteString(`</div><select class="pp-variant-select" aria-label="Variant">`)
 	for i, entry := range entries {

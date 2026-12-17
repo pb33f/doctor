@@ -5,6 +5,7 @@
 package render
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -32,15 +33,15 @@ func TestNavMarkupOpensTheGroupHoldingTheActivePage(t *testing.T) {
 		ModelGroups: []*ppmodel.NavModelGroup{{Name: "Schemas", TypeSlug: "schemas", Models: []*ppmodel.NavModel{{Name: "Burger", Slug: "burger", TypeSlug: "schemas"}}}},
 	})
 	for _, expected := range []string{
-		`<pp-nav-tag data-pp-owner="pp-nav" data-pp-ssr><div class="tag-header active open developer"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-icon"><pp-model-icon icon="operations" size="small" color="secondary" data-pp-owner="pp-nav-tag" data-pp-ssr><wa-icon name="gear-wide-connected" data-fresh="operations" class="pp-model-icon__icon small secondary"></wa-icon></pp-model-icon></span><span class="tag-name"><span>Burgers</span></span>`,
+		`<pp-nav-tag data-pp-owner="pp-nav" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open developer"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-icon"><pp-model-icon icon="operations"></pp-model-icon></span><span class="tag-name"><span>Burgers</span></span>`,
 		`<wa-badge class="violation-badge warn">1<span class="sr-only"> 1 warning</span></wa-badge>`,
 		`<a href="operations/create-burger.html" class="active developer" title="Create a new burger` + "\n" + `POST /burgers"><span class="op-title">Create a new burger</span>`,
 		`<pp-http-method mode="nav-naked" method="POST" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="pp-http-method__naked post">POST</span></pp-http-method>`,
 		`<a href="operations/delete-burger.html" class="deprecated developer" title="DELETE /burgers/{id}"><span class="op-title">/burgers/{id}</span>`,
 		`<span class="pp-http-method__naked delete">DEL</span>`,
 		// A closed group is its header only, as the component draws it.
-		`<div class="tag-header developer"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="tag-icon"><pp-model-icon icon="operations" size="small" color="secondary" data-pp-owner="pp-nav-tag" data-pp-ssr><wa-icon name="gear-wide-connected" data-fresh="operations" class="pp-model-icon__icon small secondary"></wa-icon></pp-model-icon></span><span class="tag-name"><span>dressing</span></span></div></pp-nav-tag>`,
-		`<pp-nav-model-group data-pp-owner="pp-nav" data-pp-ssr><div class="group-header developer"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="group-icon"><pp-model-icon icon="schemas" size="small" color="secondary" data-pp-owner="pp-nav-model-group" data-pp-ssr><wa-icon name="box" data-fresh="schemas" class="pp-model-icon__icon small secondary"></wa-icon></pp-model-icon></span><span>Schemas</span></div></pp-nav-model-group>`,
+		`<button type="button" aria-expanded="false" class="tag-header developer"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="tag-icon"><pp-model-icon icon="operations"></pp-model-icon></span><span class="tag-name"><span>dressing</span></span></button></pp-nav-tag>`,
+		`<pp-nav-model-group data-pp-owner="pp-nav" data-pp-ssr><button type="button" aria-expanded="false" class="group-header developer"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="group-icon"><pp-model-icon icon="schemas"></pp-model-icon></span><span>Schemas</span></button></pp-nav-model-group>`,
 	} {
 		if !strings.Contains(html, expected) {
 			t.Fatalf("expected nav markup to contain %q\n%s", expected, html)
@@ -51,7 +52,7 @@ func TestNavMarkupOpensTheGroupHoldingTheActivePage(t *testing.T) {
 	}
 }
 
-func TestNavMarkupWritesEveryRowOfAnOpenModelGroup(t *testing.T) {
+func TestNavMarkupKeepsActiveModelBeyondInitialRows(t *testing.T) {
 	models := make([]*ppmodel.NavModel, 0, 300)
 	for i := 0; i < 300; i++ {
 		slug := "model-" + string(rune('a'+i%26)) + strings.Repeat("x", i/26)
@@ -62,8 +63,8 @@ func TestNavMarkupWritesEveryRowOfAnOpenModelGroup(t *testing.T) {
 		ActiveSlug:  "schemas/" + active.Slug,
 		ModelGroups: []*ppmodel.NavModelGroup{{Name: "Schemas", TypeSlug: "schemas", Models: models}},
 	})
-	if got := strings.Count(html, `<li><a href="models/schemas/`); got != len(models) {
-		t.Fatalf("expected every row of the open group, got %d of %d", got, len(models))
+	if got := strings.Count(html, `<li><a href="models/schemas/`); got != initialNavRows+1 {
+		t.Fatalf("expected first viewport and active row, got %d of %d", got, len(models))
 	}
 	if !strings.Contains(html, `<a href="models/schemas/`+active.Slug+`.html" class="active" title="`+active.Name+`">`) {
 		t.Fatalf("expected the active model marked")
@@ -166,11 +167,11 @@ func TestNavMarkupWritesAModelGroupAsItsTagTree(t *testing.T) {
 		}},
 	})
 	for _, expected := range []string{
-		`<div class="group-body group-tags"><pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><div class="tag-header active open"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Work</span></span></div><div class="tag-body"><ul><li><a href="models/schemas/finding.html"`,
-		`<div class="children"><pp-nav-model-tag data-pp-owner="pp-nav-model-tag" data-pp-ssr><div class="tag-header active open">`,
+		`<div class="group-body group-tags"><pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Work</span></span></button><div class="tag-body"><ul><li><a href="models/schemas/finding.html"`,
+		`<div class="children"><pp-nav-model-tag data-pp-owner="pp-nav-model-tag" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open">`,
 		`<a href="models/schemas/claim.html" class="active" title="claim">`,
 		// A tag that does not hold the page is its header only.
-		`<pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><div class="tag-header"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="tag-name"><span>Administration</span></span></div></pp-nav-model-tag>`,
+		`<pp-nav-model-tag data-pp-owner="pp-nav-model-group" data-pp-ssr><button type="button" aria-expanded="false" class="tag-header"><wa-icon name="chevron-right" class="chevron"></wa-icon><span class="tag-name"><span>Administration</span></span></button></pp-nav-model-tag>`,
 	} {
 		if !strings.Contains(html, expected) {
 			t.Fatalf("expected nav markup to contain %q\n%s", expected, html)
@@ -189,5 +190,36 @@ func TestNavGroupIconNamesTheKindInCamelCase(t *testing.T) {
 	}
 	if iconForNodeType(navGroupIcon("request-bodies")) != "box-arrow-in-right" {
 		t.Fatalf("request bodies should draw the request body icon")
+	}
+}
+
+func TestFirstPaintNavigationIsBounded(t *testing.T) {
+	var ops []*ppmodel.NavOperation
+	var models []*ppmodel.NavModel
+	var tags []*ppmodel.NavTag
+	for i := range 1000 {
+		slug := fmt.Sprintf("item-%d", i)
+		op := &ppmodel.NavOperation{Method: "GET", Slug: slug, Path: "/" + slug}
+		ops = append(ops, op)
+		tags = append(tags, &ppmodel.NavTag{Name: slug, Operations: []*ppmodel.NavOperation{op}})
+		models = append(models, &ppmodel.NavModel{Slug: slug, TypeSlug: "schemas", Name: slug})
+	}
+	for _, params := range []NavMarkupParams{
+		{ActiveSlug: "item-999", Tags: tags},
+		{ActiveSlug: "item-999", Tags: []*ppmodel.NavTag{{Name: "Items", Operations: ops}}},
+		{ActiveSlug: "schemas/item-999", ModelGroups: []*ppmodel.NavModelGroup{{Name: "Schemas", TypeSlug: "schemas", Models: models}}},
+	} {
+		markup := navMarkupForTest(params)
+		if !strings.Contains(markup, "item-999.html") || !strings.Contains(markup, "item-0") || strings.Contains(markup, "item-500") || len(markup) > 32<<10 {
+			t.Fatalf("expected first viewport and active branch only, got %d bytes", len(markup))
+		}
+	}
+}
+
+func TestBreadcrumbPrefixOmitsMissingLabel(t *testing.T) {
+	crumbs := RootBody(&ppmodel.RootPage{}, "").WithBreadcrumbPrefix([]BreadcrumbItem{{Label: "Docs", Href: "../index.html"}}, "")
+	items, ok := crumbs.Breadcrumb()
+	if !ok || len(items.Items) != 1 || items.Items[0].Label != "Docs" {
+		t.Fatalf("unexpected prefix: %#v", items)
 	}
 }

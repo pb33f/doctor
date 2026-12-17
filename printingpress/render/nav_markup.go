@@ -41,9 +41,7 @@ func ssrAttrs(owner string) string {
 // writeNavMarkup writes the children pp-nav, pp-nav-tag and pp-nav-model-group
 // render for this page: the same elements, classes and open groups. The page
 // then looks the same before and after the components take over, so nothing
-// moves. Every row of an open group is written; closed groups are headers
-// only, as the components draw them, and fill in from the shared nav data
-// when opened. Keep this in step with the components' templates.
+// moves. The shared nav data fills in offscreen rows on hydration.
 func writeNavMarkup(w *strings.Builder, p NavMarkupParams) {
 	local := func(w *strings.Builder) { writeLocalNav(w, p) }
 	writeHostedArchiveControls(w, p.ArchiveExportURL)
@@ -116,7 +114,7 @@ func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
 	}
 	if len(p.Tags) > 0 {
 		w.WriteString(`<div class="nav-section nav-operations-section"><h4>Operations</h4>`)
-		for _, tag := range p.Tags {
+		for _, tag := range initialRows(p.Tags, p.ActiveSlug, navTagContainsSlug) {
 			writeNavTag(w, p, tag, "pp-nav")
 		}
 		w.WriteString(`</div>`)
@@ -135,8 +133,38 @@ func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
 	}
 }
 
+// The first 48 rows cover a tall desktop viewport. Keep the active branch
+// even on very large APIs, without repeating the full index on every page.
+const initialNavRows = 48
+
+func initialRows[T any](rows []*T, slug string, active func(*T, string) bool) []*T {
+	if len(rows) <= initialNavRows {
+		return rows
+	}
+	first := rows[:initialNavRows:initialNavRows]
+	if slug != "" {
+		for _, row := range rows {
+			if active(row, slug) {
+				for _, shown := range first {
+					if shown == row {
+						return first
+					}
+				}
+				return append(first, row)
+			}
+		}
+	}
+	return first
+}
+
+func activeOperation(op *ppmodel.NavOperation, slug string) bool { return op != nil && op.Slug == slug }
+func activeModel(m *ppmodel.NavModel, slug string) bool {
+	kind, name, ok := strings.Cut(slug, "/")
+	return ok && m != nil && kind == m.TypeSlug && name == m.Slug
+}
+
 func navTagContainsSlug(tag *ppmodel.NavTag, slug string) bool {
-	if tag == nil || slug == "" {
+	if tag == nil || slug == "" || strings.Contains(slug, "/") {
 		return false
 	}
 	for _, op := range tag.Operations {
@@ -159,10 +187,10 @@ func writeNavTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavTag, own
 	open := navTagContainsSlug(tag, p.ActiveSlug)
 	dev := flag(p.DeveloperMode, "developer")
 	w.WriteString(`<pp-nav-tag` + ssrAttrs(owner) + `>`)
-	fmt.Fprintf(w, `<div class="%s">`, navClass("tag-header", flag(open, "active"), flag(open, "open"), dev))
+	fmt.Fprintf(w, `<button type="button" aria-expanded="%t" class="%s">`, open, navClass("tag-header", flag(open, "active"), flag(open, "open"), dev))
 	writeChevron(w, open)
 	// The operations icon. Hidden unless a theme shows it.
-	w.WriteString(`<span class="tag-icon">` + modelIconMarkup("operations", "small", "secondary", "pp-nav-tag") + `</span>`)
+	w.WriteString(`<span class="tag-icon"><pp-model-icon icon="operations"></pp-model-icon></span>`)
 	w.WriteString(`<span class="tag-name">`)
 	if tag.Protocol != "" {
 		writeAsyncAPIProtocol(w, tag.Protocol, "pp-nav-tag")
@@ -180,12 +208,12 @@ func writeNavTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavTag, own
 	if p.DeveloperMode {
 		writeViolationBadges(w, tag.Counts)
 	}
-	w.WriteString(`</div>`)
+	w.WriteString(`</button>`)
 	if open {
 		w.WriteString(`<div class="tag-body">`)
 		if len(tag.Operations) > 0 {
 			w.WriteString(`<ul>`)
-			for _, op := range tag.Operations {
+			for _, op := range initialRows(tag.Operations, p.ActiveSlug, activeOperation) {
 				if op == nil {
 					continue
 				}
@@ -212,7 +240,7 @@ func writeNavTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavTag, own
 		}
 		if len(tag.Children) > 0 {
 			w.WriteString(`<div class="children">`)
-			for _, child := range tag.Children {
+			for _, child := range initialRows(tag.Children, p.ActiveSlug, navTagContainsSlug) {
 				writeNavTag(w, p, child, "pp-nav-tag")
 			}
 			w.WriteString(`</div>`)
@@ -223,11 +251,12 @@ func writeNavTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavTag, own
 }
 
 func navGroupContainsSlug(group *ppmodel.NavModelGroup, slug string) bool {
-	if group == nil || slug == "" {
+	kind, name, ok := strings.Cut(slug, "/")
+	if group == nil || !ok || kind != group.TypeSlug {
 		return false
 	}
 	for _, model := range group.Models {
-		if model != nil && model.TypeSlug+"/"+model.Slug == slug {
+		if model != nil && model.Slug == name {
 			return true
 		}
 	}
@@ -241,24 +270,24 @@ func writeNavModelGroup(w *strings.Builder, p NavMarkupParams, group *ppmodel.Na
 	open := navGroupContainsSlug(group, p.ActiveSlug)
 	dev := flag(p.DeveloperMode, "developer")
 	w.WriteString(`<pp-nav-model-group` + ssrAttrs("pp-nav") + `>`)
-	fmt.Fprintf(w, `<div class="%s">`, navClass("group-header", flag(open, "active"), flag(open, "open"), dev))
+	fmt.Fprintf(w, `<button type="button" aria-expanded="%t" class="%s">`, open, navClass("group-header", flag(open, "active"), flag(open, "open"), dev))
 	writeChevron(w, open)
 	// The group's kind icon. Hidden unless a theme shows it.
-	w.WriteString(`<span class="group-icon">` + modelIconMarkup(navGroupIcon(group.TypeSlug), "small", "secondary", "pp-nav-model-group") + `</span>`)
+	w.WriteString(`<span class="group-icon"><pp-model-icon icon="` + html.EscapeString(navGroupIcon(group.TypeSlug)) + `"></pp-model-icon></span>`)
 	w.WriteString(`<span>` + html.EscapeString(group.Name) + `</span>`)
 	if p.DeveloperMode {
 		writeViolationBadges(w, group.Counts)
 	}
-	w.WriteString(`</div>`)
+	w.WriteString(`</button>`)
 	if open && len(group.Tags) > 0 {
 		w.WriteString(`<div class="group-body group-tags">`)
-		for _, tag := range group.Tags {
+		for _, tag := range initialRows(group.Tags, p.ActiveSlug, navModelTagContainsSlug) {
 			writeNavModelTag(w, p, tag, "pp-nav-model-group")
 		}
 		w.WriteString(`</div>`)
 	} else if open && len(group.Models) > 0 {
 		w.WriteString(`<div class="group-body"><ul>`)
-		for _, model := range group.Models {
+		for _, model := range initialRows(group.Models, p.ActiveSlug, activeModel) {
 			writeNavModelRow(w, p, model, "pp-nav-model-group")
 		}
 		w.WriteString(`</ul></div>`)
@@ -273,7 +302,7 @@ func navModelTagContainsSlug(tag *ppmodel.NavModelTag, slug string) bool {
 		return false
 	}
 	for _, model := range tag.Models {
-		if model != nil && model.TypeSlug+"/"+model.Slug == slug {
+		if activeModel(model, slug) {
 			return true
 		}
 	}
@@ -294,21 +323,21 @@ func writeNavModelTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavMod
 	}
 	open := navModelTagContainsSlug(tag, p.ActiveSlug)
 	w.WriteString(`<pp-nav-model-tag` + ssrAttrs(owner) + `>`)
-	fmt.Fprintf(w, `<div class="%s">`, navClass("tag-header", flag(open, "active"), flag(open, "open"), flag(p.DeveloperMode, "developer")))
+	fmt.Fprintf(w, `<button type="button" aria-expanded="%t" class="%s">`, open, navClass("tag-header", flag(open, "active"), flag(open, "open"), flag(p.DeveloperMode, "developer")))
 	writeChevron(w, open)
-	w.WriteString(`<span class="tag-name"><span>` + html.EscapeString(tag.DisplayName()) + `</span></span></div>`)
+	w.WriteString(`<span class="tag-name"><span>` + html.EscapeString(tag.DisplayName()) + `</span></span></button>`)
 	if open {
 		w.WriteString(`<div class="tag-body">`)
 		if len(tag.Models) > 0 {
 			w.WriteString(`<ul>`)
-			for _, model := range tag.Models {
+			for _, model := range initialRows(tag.Models, p.ActiveSlug, activeModel) {
 				writeNavModelRow(w, p, model, "pp-nav-model-tag")
 			}
 			w.WriteString(`</ul>`)
 		}
 		if len(tag.Children) > 0 {
 			w.WriteString(`<div class="children">`)
-			for _, child := range tag.Children {
+			for _, child := range initialRows(tag.Children, p.ActiveSlug, navModelTagContainsSlug) {
 				writeNavModelTag(w, p, child, "pp-nav-model-tag")
 			}
 			w.WriteString(`</div>`)
