@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/textlimit"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 )
 
@@ -511,14 +512,7 @@ func codeSampleHighlightedHTML(sample *ppmodel.CodeSample) string {
 }
 
 func truncateDesc(desc string, maxLen int) string {
-	desc = strings.TrimSpace(singleLine(desc))
-	if len(desc) <= maxLen {
-		return desc
-	}
-	if maxLen <= 3 {
-		return desc[:maxLen]
-	}
-	return desc[:maxLen-3] + "..."
+	return textlimit.WithEllipsis(singleLine(desc), maxLen)
 }
 
 func singleLine(s string) string {

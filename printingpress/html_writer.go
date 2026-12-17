@@ -363,7 +363,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 	// Write convention-discovered content pages.
 	var guidePaths []string
 	for _, page := range site.ContentPages {
-		if page == nil || (!page.Audience.ForHumans() && !markdown) {
+		if page == nil || !page.Audience.ForHumans() {
 			continue
 		}
 		assetPaths, err := writeContentPageAssets(resolvedOutputDir, page)
@@ -371,15 +371,10 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			return nil, err
 		}
 		staticPaths = append(staticPaths, assetPaths...)
-		if !page.Audience.ForHumans() {
-			continue
-		}
-		if catalogTheme == nil {
-			guidePaths = append(guidePaths, page.Href)
-			for _, asset := range page.Assets {
-				if asset != nil {
-					guidePaths = append(guidePaths, asset.Href)
-				}
+		guidePaths = append(guidePaths, page.Href)
+		for _, asset := range page.Assets {
+			if asset != nil {
+				guidePaths = append(guidePaths, asset.Href)
 			}
 		}
 		p := *params
@@ -660,10 +655,8 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		progressTracker.advance("writing html pages")
 	}
 
-	if catalogTheme == nil {
-		if err := updateContentState(resolvedOutputDir, pppaths.FileCatalogContentStateJSON, guidePaths); err != nil {
-			return nil, err
-		}
+	if err := updateContentState(resolvedOutputDir, pppaths.FileCatalogContentStateJSON, guidePaths); err != nil {
+		return nil, err
 	}
 	written := make([]string, 0, len(staticPaths)+len(jobs))
 	written = append(written, staticPaths...)
@@ -681,7 +674,9 @@ func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) er
 		filepath.Join(outputDir, filepath.FromSlash(pppaths.StaticAsset("page-viz"))),
 	}
 	if removeSharedStatic {
-		cleanupDirs = append(cleanupDirs, filepath.Join(outputDir, filepath.FromSlash(pppaths.DirStatic)))
+		if err := updateAssetState(filepath.Join(outputDir, pppaths.DirStatic), runtimeAssetState, nil); err != nil {
+			return err
+		}
 	}
 	for _, target := range cleanupDirs {
 		if err := os.RemoveAll(target); err != nil {
@@ -1037,8 +1032,15 @@ func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage) ([]stri
 	return written, nil
 }
 
+const runtimeAssetState = ".printingpress-runtime.json"
+
 func copyEmbeddedStatic(outputDir string) ([]string, error) {
-	return copyEmbeddedDir(pppaths.DirStatic, filepath.Join(outputDir, pppaths.DirStatic))
+	dir := filepath.Join(outputDir, pppaths.DirStatic)
+	files, err := copyEmbeddedDir(pppaths.DirStatic, dir)
+	if err != nil {
+		return nil, err
+	}
+	return files, updateAssetState(dir, runtimeAssetState, files)
 }
 
 func copyEmbeddedDir(embedPath, destDir string) ([]string, error) {

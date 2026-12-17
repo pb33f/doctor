@@ -575,6 +575,8 @@ func TestTruncateDesc(t *testing.T) {
 	assert.Equal(t, "hello world", truncateDesc("hello\nworld", 100))
 	assert.Equal(t, "hel", truncateDesc("hello", 3))
 	assert.Equal(t, "hello", truncateDesc("hello", 0))
+	assert.Equal(t, "東京...", truncateDesc("東京の駅と空港", 5))
+	assert.Equal(t, "東京", truncateDesc("東京駅", 2))
 }
 
 func TestDeterministicOutput(t *testing.T) {

@@ -51,6 +51,8 @@ func iconForNodeType(nodeType string) string {
 
 // modelIconMarkup is pp-model-icon as it renders.
 func modelIconMarkup(icon, size, color, owner string) string {
+	size = html.EscapeString(size)
+	color = html.EscapeString(color)
 	return fmt.Sprintf(`<pp-model-icon icon="%s" size="%s" color="%s"%s><wa-icon name="%s" data-fresh="%s" class="pp-model-icon__icon %s %s"></wa-icon></pp-model-icon>`,
 		html.EscapeString(icon), size, color, ssrAttrs(owner), iconForNodeType(icon), html.EscapeString(icon), size, color)
 }

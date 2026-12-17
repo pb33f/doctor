@@ -247,6 +247,9 @@ func (ap *AggregatePrintingPress) copyBrandAssets(brand *ppmodel.SiteBrand) ([]s
 			return nil, fmt.Errorf("reading brand image %q: %w", src, err)
 		}
 		if u.IsAbs() {
+			if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				return nil, fmt.Errorf("unsupported brand image URL %q", src)
+			}
 			continue
 		}
 		name := path.Clean(u.Path)
