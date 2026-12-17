@@ -36,6 +36,14 @@ components:
         website:
           type: [string, "null"]
           format: uri
+        homepage:
+          type: ["null", string]
+          format: uri
+        tags:
+          type: ["null", array]
+          items: {type: ["null", string]}
+        empty:
+          type: "null"
         secret:
           type: string
           writeOnly: true
@@ -112,6 +120,16 @@ func TestMemberFacts_BothEngines(t *testing.T) {
 			assert.Equal(t, "string", website.BaseType)
 			assert.Equal(t, "string?", website.Type)
 
+			homepage := memberByBaseName(t, account, "homepage")
+			assert.True(t, homepage.Nullable)
+			assert.Equal(t, website.Type, homepage.Type)
+			assert.Equal(t, website.BaseType, homepage.BaseType)
+			tags := memberByBaseName(t, account, "tags")
+			assert.True(t, tags.Nullable)
+			assert.True(t, tags.Array)
+			assert.Equal(t, "string[]", tags.BaseType)
+			assert.Equal(t, "null", memberByBaseName(t, account, "empty").BaseType)
+
 			assert.True(t, memberByBaseName(t, account, "secret").WriteOnly)
 			assert.True(t, memberByBaseName(t, account, "legacy").Deprecated)
 
@@ -136,6 +154,8 @@ func TestMemberFacts_BothEngines(t *testing.T) {
 			out := d.Render()
 			assert.Contains(t, out, "#string id")
 			assert.Contains(t, out, "+string? website")
+			assert.Contains(t, out, "+string? homepage")
+			assert.Contains(t, out, "+string[]")
 		})
 	}
 }

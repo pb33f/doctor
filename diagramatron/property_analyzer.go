@@ -111,18 +111,32 @@ func (pa *PropertyAnalyzer) GenerateTypeString(schema *base.Schema, propertyName
 	return baseType
 }
 
+// primaryType selects the first non-null type in an OpenAPI 3.1 type list.
+// A null-only schema still describes null. Nullability is recorded separately.
+func primaryType(types []string) string {
+	for _, typ := range types {
+		if typ != "null" {
+			return typ
+		}
+	}
+	if len(types) > 0 {
+		return "null"
+	}
+	return ""
+}
+
 // BaseTypeString is the type GenerateTypeString writes, with no "?" mark.
 func (pa *PropertyAnalyzer) BaseTypeString(schema *base.Schema) string {
 	if schema == nil {
 		return "any"
 	}
-	if len(schema.Type) > 0 && schema.Type[0] == "array" {
+	if primaryType(schema.Type) == "array" {
 		itemType := pa.extractItemType(schema)
 		cardinality := pa.extractArrayCardinality(schema)
 		return fmt.Sprintf("%s%s[]", itemType, cardinality)
 	}
 	if len(schema.Type) > 0 {
-		return schema.Type[0]
+		return primaryType(schema.Type)
 	}
 	return "any"
 }
@@ -134,7 +148,7 @@ func (pa *PropertyAnalyzer) marksOptional(schema *base.Schema, required bool) bo
 	if schema == nil || required {
 		return false
 	}
-	if len(schema.Type) > 0 && schema.Type[0] == "array" {
+	if primaryType(schema.Type) == "array" {
 		return false
 	}
 	return schema.Nullable == nil || !*schema.Nullable
@@ -167,7 +181,7 @@ func (pa *PropertyAnalyzer) extractItemType(schema *base.Schema) string {
 		if itemSchema != nil && itemSchema.Schema() != nil {
 			itemSchemaObj := itemSchema.Schema()
 			if len(itemSchemaObj.Type) > 0 {
-				return itemSchemaObj.Type[0]
+				return primaryType(itemSchemaObj.Type)
 			}
 			if itemSchema.IsReference() {
 				ref := itemSchema.GetReference()

@@ -81,7 +81,7 @@ func (mt *MermaidTardis) visitSchemaInternal(ctx context.Context, drSchema any, 
 		name := mt.extractSchemaName(drSchema, schema)
 		class := NewMermaidClass(id, name)
 		if len(schema.Type) > 0 {
-			class.Annotations = append(class.Annotations, schema.Type[0])
+			class.Annotations = append(class.Annotations, primaryType(schema.Type))
 		}
 		mt.diagram.AddClass(class)
 		return
@@ -137,7 +137,7 @@ func (mt *MermaidTardis) visitSchemaInternal(ctx context.Context, drSchema any, 
 
 	// set type annotations
 	if len(schema.Type) > 0 {
-		class.Annotations = append(class.Annotations, schema.Type[0])
+		class.Annotations = append(class.Annotations, primaryType(schema.Type))
 	}
 
 	// add properties with enhanced analysis
@@ -272,7 +272,7 @@ func (mt *MermaidTardis) createCircularRefClass(schemaName string, schema *v3.Sc
 
 	// set type annotation
 	if len(schema.Value.Type) > 0 {
-		class.Annotations = append(class.Annotations, schema.Value.Type[0])
+		class.Annotations = append(class.Annotations, primaryType(schema.Value.Type))
 	}
 
 	// add circular annotation to make it very clear this is a circular reference
@@ -364,7 +364,7 @@ func (mt *MermaidTardis) isSimplePrimitive(schema *base.Schema) bool {
 	// scalar types get a minimal class with just a type annotation (e.g. <<string>>),
 	// no properties or enum values rendered — keeps the diagram clean
 	if len(schema.Type) > 0 {
-		t := schema.Type[0]
+		t := primaryType(schema.Type)
 		switch t {
 		case "string", "number", "integer", "boolean", "null":
 			return true

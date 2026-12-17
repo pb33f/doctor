@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
@@ -38,12 +37,8 @@ var renderGoldenSpecs = []string{
 // in the fixture specs fixed. Both engines run: Mermaidify, as OpenAPI pages
 // use it, and MermaidifySchema, as AsyncAPI pages use it. The golden holds a
 // hash per schema, so a diff names the schema that moved.
-//
-// The hash is of the sorted lines. Mermaidify writes the properties of a
-// flattened composition in map order, so line order is not stable today.
-// Sorted lines still prove every line is byte-identical. The property limit
-// is off for Mermaidify: with it on, map order also picks which properties
-// make the cut.
+// Hash the full rendering under each engine's default property limit to
+// catch reordering and changes to which properties make the cut.
 func TestRender_GoldenUnchanged(t *testing.T) {
 	var sb strings.Builder
 	for _, spec := range renderGoldenSpecs {
@@ -60,9 +55,7 @@ func TestRender_GoldenUnchanged(t *testing.T) {
 		}
 		for pair := comps.Schemas.First(); pair != nil; pair = pair.Next() {
 			name, sp := pair.Key(), pair.Value()
-			unlimited := DefaultMermaidConfig()
-			unlimited.MaxProperties = 0
-			tardis := Mermaidify(context.Background(), sp, unlimited).Render()
+			tardis := Mermaidify(context.Background(), sp, DefaultMermaidConfig()).Render()
 			walker := MermaidifySchema(context.Background(), SchemaDiagramInput{
 				Root: sp.Value,
 				Identity: SchemaIdentity{
@@ -85,8 +78,6 @@ func TestRender_GoldenUnchanged(t *testing.T) {
 }
 
 func renderHash(s string) string {
-	lines := strings.Split(s, "\n")
-	sort.Strings(lines)
-	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:8])
 }

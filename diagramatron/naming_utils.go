@@ -485,7 +485,7 @@ func (mt *MermaidTardis) extractPropertyType(schema *base.SchemaProxy) string {
 
 	s := schema.Schema()
 	if len(s.Type) > 0 {
-		t := s.Type[0]
+		t := primaryType(s.Type)
 		if t == "array" && s.Items != nil {
 			itemType := "any"
 			if dv := s.Items; dv != nil && dv.IsA() {
