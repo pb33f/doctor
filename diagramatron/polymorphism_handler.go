@@ -79,7 +79,7 @@ func (mt *MermaidTardis) createPolymorphicPlaceholder(ctx context.Context, schem
 		} else {
 			// inline variant schema - handle based on title and config
 			variantSchema := variantProxy.Schema
-			if variantSchema == nil || variantSchema.Value == nil {
+			if variantSchema == nil || variantSchema.Value == nil || primaryType(variantSchema.Value.Type) == "null" {
 				continue
 			}
 

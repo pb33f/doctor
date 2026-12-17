@@ -56,6 +56,14 @@ components:
             $ref: '#/components/schemas/Identity'
         owner:
           $ref: '#/components/schemas/Identity'
+        reviewer:
+          anyOf:
+            - $ref: '#/components/schemas/Identity'
+            - type: "null"
+        approver:
+          oneOf:
+            - type: "null"
+            - $ref: '#/components/schemas/Identity'
         source:
           oneOf:
             - $ref: '#/components/schemas/Identity'
@@ -144,7 +152,10 @@ func TestMemberFacts_BothEngines(t *testing.T) {
 			assert.Equal(t, "Identity?", owner.Type)
 			assert.Equal(t, "Identity", owner.BaseType)
 
+			assert.True(t, memberByBaseName(t, account, "reviewer").Nullable)
+			assert.True(t, memberByBaseName(t, account, "approver").Nullable)
 			source := memberByBaseName(t, account, "source")
+			assert.False(t, source.Nullable)
 			require.Len(t, source.Variants, 2)
 			assert.Equal(t, MemberVariant{Type: "Identity", RefClass: "Identity"}, source.Variants[0])
 			assert.Equal(t, MemberVariant{Type: "string"}, source.Variants[1])
@@ -191,5 +202,42 @@ components:
 		assert.Equal(t, c.base, pa.BaseTypeString(s), c.name)
 		assert.Equal(t, c.optional, pa.GenerateTypeString(s, c.name, map[string]bool{}), c.name)
 		assert.Equal(t, c.base, pa.GenerateTypeString(s, c.name, map[string]bool{c.name: true}), c.name)
+	}
+}
+
+func TestNullUnionBranchHasNoClass(t *testing.T) {
+	for _, kind := range []string{"anyOf", "oneOf"} {
+		t.Run(kind, func(t *testing.T) {
+			spec := `openapi: 3.1.0
+info: {title: Test, version: 1.0.0}
+paths: {}
+components:
+  schemas:
+    Result:
+      ` + kind + `:
+        - $ref: '#/components/schemas/Record'
+        - type: "null"
+    Record:
+      type: object
+      properties:
+        name: {type: string}
+`
+			doc, err := libopenapi.NewDocument([]byte(spec))
+			require.NoError(t, err)
+			vm, errs := doc.BuildV3Model()
+			require.Empty(t, errs)
+			dr := model.NewDrDocument(vm)
+			result := dr.V3Document.Components.Schemas.GetOrZero("Result")
+			require.NotNil(t, result)
+			for _, diagram := range []*MermaidDiagram{
+				Mermaidify(context.Background(), result, DefaultMermaidConfig()),
+				MermaidifySchema(context.Background(), SchemaDiagramInput{Root: result.Value, Identity: SchemaIdentity{CanonicalPath: "#/components/schemas/Result", Name: "Result"}}, DefaultMermaidConfig()),
+			} {
+				assert.NotNil(t, diagram.Classes["Record"])
+				assert.Len(t, diagram.Classes, 2)
+				assert.Len(t, diagram.Relationships, 1)
+				assert.NotContains(t, diagram.Render(), "<<null>>")
+			}
+		})
 	}
 }

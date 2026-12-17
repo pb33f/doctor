@@ -5,6 +5,7 @@ package diagramatron
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/pb33f/libopenapi/datamodel/high/base"
 )
@@ -154,8 +155,8 @@ func (pa *PropertyAnalyzer) marksOptional(schema *base.Schema, required bool) bo
 	return schema.Nullable == nil || !*schema.Nullable
 }
 
-// schemaNullable says if a schema allows null: nullable: true (OpenAPI 3.0),
-// or a type list that holds "null" (OpenAPI 3.1).
+// schemaNullable recognizes nullable: true (OpenAPI 3.0) and explicit
+// null types in a type list or an inline union branch (OpenAPI 3.1).
 func schemaNullable(schema *base.Schema) bool {
 	if schema == nil {
 		return false
@@ -163,9 +164,17 @@ func schemaNullable(schema *base.Schema) bool {
 	if schema.Nullable != nil && *schema.Nullable {
 		return true
 	}
-	for _, t := range schema.Type {
-		if t == "null" {
-			return true
+	if len(schema.Type) > 0 {
+		return slices.Contains(schema.Type, "null")
+	}
+	for _, variants := range [][]*base.SchemaProxy{schema.AnyOf, schema.OneOf} {
+		for _, variant := range variants {
+			if variant == nil || variant.IsReference() {
+				continue
+			}
+			if branch := variant.Schema(); branch != nil && slices.Contains(branch.Type, "null") {
+				return true
+			}
 		}
 	}
 	return false
