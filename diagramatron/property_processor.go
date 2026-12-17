@@ -149,7 +149,7 @@ func (mt *MermaidTardis) classifyPropertyType(
 	}
 
 	// check for array type
-	if propSchema != nil && len(propSchema.Type) > 0 && propSchema.Type[0] == "array" {
+	if propSchema != nil && primaryType(propSchema.Type) == "array" {
 		result.IsArray = true
 		if propSchema.Items != nil && propSchema.Items.IsA() {
 			if itemProxy := propSchema.Items.A; itemProxy != nil && itemProxy.IsReference() {
@@ -351,7 +351,7 @@ func (mt *MermaidTardis) getVariantTypeName(variant *base.SchemaProxy) string {
 
 	// use the type
 	if len(schema.Type) > 0 {
-		return schema.Type[0]
+		return primaryType(schema.Type)
 	}
 
 	return "object"
@@ -387,7 +387,7 @@ func (mt *MermaidTardis) isSimpleScalarVariant(variant *base.SchemaProxy) bool {
 
 	// check for scalar types
 	if len(schema.Type) > 0 {
-		t := schema.Type[0]
+		t := primaryType(schema.Type)
 		switch t {
 		case "string", "number", "integer", "boolean", "null":
 			return true

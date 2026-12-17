@@ -251,7 +251,7 @@ func (mt *MermaidTardis) createInlineVariantClass(ctx context.Context, variantID
 
 	// set type annotation
 	if len(schema.Type) > 0 {
-		class.Annotations = append(class.Annotations, schema.Type[0])
+		class.Annotations = append(class.Annotations, primaryType(schema.Type))
 	}
 
 	// add properties
@@ -300,7 +300,7 @@ func (mt *MermaidTardis) flattenAllOfComposition(ctx context.Context, schema *v3
 
 	// set type annotations from the base schema if available
 	if len(baseSchema.Type) > 0 {
-		class.Annotations = append(class.Annotations, baseSchema.Type[0])
+		class.Annotations = append(class.Annotations, primaryType(baseSchema.Type))
 	}
 
 	// Collect the properties of every inline allOf member in the order the

@@ -238,7 +238,7 @@ func (w *schemaMermaidWalker) propertyComposition(ctx context.Context, parent Sc
 		if isSimplePrimitiveSchema(proxy.Schema()) {
 			typeName := "any"
 			if variant := proxy.Schema(); variant != nil && len(variant.Type) > 0 {
-				typeName = variant.Type[0]
+				typeName = primaryType(variant.Type)
 			}
 			members = append(members, MemberVariant{Type: typeName})
 			continue
@@ -294,7 +294,7 @@ func (w *schemaMermaidWalker) classifyPropertyType(ctx context.Context, parent S
 	return walkerPropertyType{
 		base:  w.properties.BaseTypeString(schema),
 		mark:  w.properties.marksOptional(schema, required),
-		array: len(schema.Type) > 0 && schema.Type[0] == "array",
+		array: primaryType(schema.Type) == "array",
 	}
 }
 
@@ -620,7 +620,7 @@ func isSimplePrimitiveSchema(schema *base.Schema) bool {
 	if len(schema.Type) == 0 {
 		return false
 	}
-	switch schema.Type[0] {
+	switch primaryType(schema.Type) {
 	case "string", "number", "integer", "boolean", "null":
 		return true
 	default:

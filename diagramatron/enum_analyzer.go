@@ -56,7 +56,7 @@ func (ea *EnumAnalyzer) AnalyzeEnum(schema *base.Schema, propertyName string) *E
 	}
 
 	if len(schema.Type) > 0 {
-		info.Type = schema.Type[0]
+		info.Type = primaryType(schema.Type)
 	} else {
 		// default to string when type not specified
 		info.Type = "string"
