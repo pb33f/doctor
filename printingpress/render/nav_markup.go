@@ -75,6 +75,10 @@ func flag(on bool, name string) string {
 	return ""
 }
 
+func currentPage(active bool) string {
+	return flag(active, ` aria-current="page"`)
+}
+
 func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
 	overviewLabel := "API overview"
 	overviewHref := DocHref(p.BaseURL, "index.html")
@@ -86,11 +90,11 @@ func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
 			overviewHref = DocHref(p.BaseURL, p.Header.OverviewHref)
 		}
 	}
-	fmt.Fprintf(w, `<a class="%s" href="%s"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>%s</a>`,
-		navClass("nav-home", flag(p.ActiveSlug == "", "active")), html.EscapeString(overviewHref), html.EscapeString(overviewLabel))
+	fmt.Fprintf(w, `<a class="%s" href="%s"%s><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>%s</a>`,
+		navClass("nav-home", flag(p.ActiveSlug == "", "active")), html.EscapeString(overviewHref), currentPage(p.ActiveSlug == ""), html.EscapeString(overviewLabel))
 	if p.DeveloperMode {
-		fmt.Fprintf(w, `<a class="%s" href="%s"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>Diagnostics</a>`,
-			navClass("nav-home diagnostics", flag(p.ActiveSlug == "diagnostics", "active")), html.EscapeString(DocHref(p.BaseURL, "diagnostics.html")))
+		fmt.Fprintf(w, `<a class="%s" href="%s"%s><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>Diagnostics</a>`,
+			navClass("nav-home diagnostics", flag(p.ActiveSlug == "diagnostics", "active")), html.EscapeString(DocHref(p.BaseURL, "diagnostics.html")), currentPage(p.ActiveSlug == "diagnostics"))
 	}
 	if len(p.Pages) > 0 {
 		w.WriteString(`<div class="nav-section nav-pages-section"><h4>Guides</h4><ul class="nav-pages-list">`)
@@ -102,8 +106,8 @@ func writeLocalNav(w *strings.Builder, p NavMarkupParams) {
 			if label == "" {
 				label = page.Slug
 			}
-			fmt.Fprintf(w, `<li><a class="%s" href="%s"><wa-icon name="chevron-right" class="nav-page-chevron"></wa-icon><span>%s</span></a></li>`,
-				navClass("nav-page-link", flag(p.ActiveSlug == "content/"+page.Slug, "active")), html.EscapeString(DocHref(p.BaseURL, page.Href)), html.EscapeString(label))
+			fmt.Fprintf(w, `<li><a class="%s" href="%s"%s><wa-icon name="chevron-right" class="nav-page-chevron"></wa-icon><span>%s</span></a></li>`,
+				navClass("nav-page-link", flag(p.ActiveSlug == "content/"+page.Slug, "active")), html.EscapeString(DocHref(p.BaseURL, page.Href)), currentPage(p.ActiveSlug == "content/"+page.Slug), html.EscapeString(label))
 		}
 		w.WriteString(`</ul></div>`)
 	}
@@ -221,10 +225,10 @@ func writeNavTag(w *strings.Builder, p NavMarkupParams, tag *ppmodel.NavTag, own
 				if title == "" {
 					title = op.Path
 				}
-				fmt.Fprintf(w, `<li><a href="%s" class="%s" title="%s"><span class="op-title">%s</span>`,
+				fmt.Fprintf(w, `<li><a href="%s" class="%s" title="%s"%s><span class="op-title">%s</span>`,
 					html.EscapeString(DocHref(p.BaseURL, "operations/"+op.Slug+".html")),
 					classList(flag(op.Deprecated, "deprecated"), flag(op.Slug == p.ActiveSlug, "active"), dev),
-					html.EscapeString(navOperationTooltip(op.Summary, op.Method, op.Path)),
+					html.EscapeString(navOperationTooltip(op.Summary, op.Method, op.Path)), currentPage(op.Slug == p.ActiveSlug),
 					html.EscapeString(title))
 				if op.SpecKind == ppmodel.SpecKindValueAsyncAPI {
 					writeAsyncAPIAction(w, op.Method, "small", "pp-nav-tag")
@@ -354,10 +358,10 @@ func writeNavModelRow(w *strings.Builder, p NavMarkupParams, model *ppmodel.NavM
 	}
 	dev := flag(p.DeveloperMode, "developer")
 	slug := model.TypeSlug + "/" + model.Slug
-	fmt.Fprintf(w, `<li><a href="%s" class="%s" title="%s"><span class="model-name">`,
+	fmt.Fprintf(w, `<li><a href="%s" class="%s" title="%s"%s><span class="model-name">`,
 		html.EscapeString(DocHref(p.BaseURL, "models/"+model.TypeSlug+"/"+model.Slug+".html")),
 		classList(flag(slug == p.ActiveSlug, "active"), dev),
-		html.EscapeString(model.Name))
+		html.EscapeString(model.Name), currentPage(slug == p.ActiveSlug))
 	if model.Protocol != "" {
 		writeAsyncAPIProtocol(w, model.Protocol, owner)
 	} else {

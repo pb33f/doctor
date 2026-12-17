@@ -97,10 +97,10 @@ type SiteBrand struct {
 	HeaderLinks []*SiteHeaderLink `json:"headerLinks,omitempty"`
 }
 
-// SiteDocsContext is the docs site an API reference is part of. Every page of
-// the reference carries the site's title, brand and navigation, so the
-// reference reads as part of the docs, not as a separate site.
+// SiteDocsContext carries the host site's branding and, for docs sites,
+// its title and navigation to each API reference page.
 type SiteDocsContext struct {
+	Kind      SiteKind
 	Title     string
 	HomeLabel string
 	Brand     *SiteBrand

@@ -193,6 +193,9 @@ themes, replace `simple-head.html` or `simple-api-head.html` and
 | `partials/palette-switch.html` | Palette buttons drawn from the theme's palettes. |
 | `partials/author-assets.html` | The icon sheet and the copy buttons. |
 | `partials/site-assets.html` | The site stylesheet, `pp-site.css`. |
+| `partials/favicon.html` | The site icon in the document head. |
+| `partials/header-links.html` | The links configured for the site header. |
+| `partials/site-title.html` | The site logo and title inside the home link. |
 | `partials/doc-header.html` | The header of a page with a navigation column. |
 | `partials/site-header.html` | The header of a page with no navigation column. |
 | `partials/hero.html` | The title block of a site page. |

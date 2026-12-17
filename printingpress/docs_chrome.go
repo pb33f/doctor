@@ -63,6 +63,7 @@ func docsChromeForAPIPage(docs *ppmodel.SiteDocsContext, sitePath, linkDir strin
 		return nil
 	}
 	return &render.DocsChrome{
+		Kind:     docs.Kind,
 		Title:    docs.Title,
 		HomeHref: relativeCatalogHref(linkDir, pppaths.FileIndexHTML),
 		Brand:    docs.Brand,
