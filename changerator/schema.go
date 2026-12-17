@@ -11,6 +11,10 @@ import (
 )
 
 func (t *Changerator) VisitSchema(ctx context.Context, schema *v3.Schema) {
+	t.visitSchema(ctx, schema, false)
+}
+
+func (t *Changerator) visitSchema(ctx context.Context, schema *v3.Schema, insideSibling bool) {
 	v3.EnsureSchemaChildrenForRead(schema)
 	var nCtx = ctx
 	if changes, ok := ctx.Value(v3.Context).(*model.SchemaChanges); ok {
@@ -29,7 +33,7 @@ func (t *Changerator) VisitSchema(ctx context.Context, schema *v3.Schema) {
 
 		// Unchanged branches are omitted and comparison may pair reordered
 		// alternatives. Only the matched slot identifies the revised owner.
-		processBranches := func(changes []*model.SchemaChanges, read func() []*v3.SchemaProxy) {
+		processBranches := func(changes []*model.SchemaChanges, read func() []*v3.SchemaProxy, allOf bool) {
 			if len(changes) == 0 {
 				return
 			}
@@ -39,7 +43,15 @@ func (t *Changerator) VisitSchema(ctx context.Context, schema *v3.Schema) {
 					continue
 				}
 				if indexed, ok := any(ch).(interface{ CompositionIndex() (int, bool) }); ok {
-					if i, found := indexed.CompositionIndex(); found && i >= 0 && i < len(branches) && branches[i] != nil {
+					i, found := indexed.CompositionIndex()
+					if allOf && !insideSibling && found && i == 0 && hasNormalizedSiblings(schema) {
+						// Doctor reads the authored schema. The first synthetic
+						// branch has no separate path or graph node.
+						ensureSchemaChangeNode(schema)
+						t.visitSchema(context.WithValue(ctx, v3.Context, ch), schema, true)
+						continue
+					}
+					if found && i >= 0 && i < len(branches) && branches[i] != nil {
 						processSchema(ch, branches[i].SchemaForRead())
 						continue
 					}
@@ -48,10 +60,10 @@ func (t *Changerator) VisitSchema(ctx context.Context, schema *v3.Schema) {
 				ProcessSlice(ctx, ch, t)
 			}
 		}
-		processBranches(changes.AnyOfChanges, schema.AnyOfForRead)
-		processBranches(changes.OneOfChanges, schema.OneOfForRead)
-		processBranches(changes.AllOfChanges, schema.AllOfForRead)
-		processBranches(changes.PrefixItemsChanges, schema.PrefixItemsForRead)
+		processBranches(changes.AnyOfChanges, schema.AnyOfForRead, false)
+		processBranches(changes.OneOfChanges, schema.OneOfForRead, false)
+		processBranches(changes.AllOfChanges, schema.AllOfForRead, true)
+		processBranches(changes.PrefixItemsChanges, schema.PrefixItemsForRead, false)
 
 		// discriminator
 		if changes.DiscriminatorChanges != nil {
@@ -182,6 +194,19 @@ func (t *Changerator) VisitSchema(ctx context.Context, schema *v3.Schema) {
 			HandleExtensions(ctx, schema, changes.ExtensionChanges)
 		}
 	}
+}
+
+func hasNormalizedSiblings(s *v3.Schema) bool {
+	if s.Value == nil || s.Value.GoLow() == nil {
+		return false
+	}
+	proxy := s.Value.GoLow().ParentProxy
+	if !proxy.IsTransformedRefWithSiblings() {
+		return false
+	}
+	// An allOf with only the reference has no sibling member.
+	wrapper := proxy.GetTransformedRefAllOfSchema()
+	return wrapper != nil && len(wrapper.Content) >= 2 && len(wrapper.Content[1].Content) == 2
 }
 
 func ensureSchemaChangeNode(schema *v3.Schema) {

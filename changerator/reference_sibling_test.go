@@ -1,0 +1,120 @@
+// Copyright 2026 Princess B33f Heavy Industries / Dave Shanley
+// SPDX-License-Identifier: Apache-2.0
+
+package changerator
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/pb33f/doctor/model"
+	"github.com/pb33f/libopenapi"
+	"github.com/pb33f/libopenapi/datamodel"
+	"github.com/pb33f/testify/require"
+)
+
+func TestPlaceExternalReferenceSiblings(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: Checkout, version: '1'}
+paths:
+  /orders:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: %s
+      responses: {'204': {description: saved}}
+components:
+  schemas:
+    Amount: %s
+`
+	for _, component := range []bool{false, true} {
+		build := func(target, limit int, note string) *model.DrDocument {
+			cfg := datamodel.NewDocumentConfiguration()
+			cfg.BasePath = t.TempDir()
+			cfg.SpecFilePath = filepath.Join(cfg.BasePath, "api.yaml")
+			cfg.AllowFileReferences = true
+			require.NoError(t, os.WriteFile(filepath.Join(cfg.BasePath, "amount.yaml"), []byte(fmt.Sprintf("type: integer\nmaximum: %d\n", target)), 0600))
+			ref := fmt.Sprintf("{$ref: amount.yaml, maximum: %d, description: %s}", limit, note)
+			place, decl := ref, "{type: string}"
+			if component {
+				place, decl = "{$ref: '#/components/schemas/Amount'}", ref
+			}
+			d, err := libopenapi.NewDocumentWithConfiguration([]byte(fmt.Sprintf(spec, place, decl)), cfg)
+			require.NoError(t, err)
+			t.Cleanup(d.Release)
+			m, err := d.BuildV3Model()
+			require.NoError(t, err)
+			doc := model.NewDrDocumentAndGraph(m)
+			t.Cleanup(doc.Release)
+			return doc
+		}
+		l, r := build(10, 8, "previous"), build(9, 9, "updated")
+		engine := NewChangerator(&ChangeratorConfig{LeftDrDoc: l.V3Document, RightDrDoc: r.V3Document, Doctor: r})
+		report := engine.Changerate()
+		require.NotNil(t, report)
+		edits := report.GetAllChanges()
+		require.Len(t, edits, 3)
+		want := "$.paths['/orders'].post.requestBody.content['application/json'].schema"
+		if component {
+			want = "$.components.schemas['Amount']"
+		}
+		for _, ch := range edits {
+			require.False(t, ch.Breaking)
+			require.Equal(t, "schema", ch.Type, ch.Property)
+			if ch.SchemaResource != "" {
+				require.Equal(t, "amount.yaml", ch.SchemaResource)
+				require.Equal(t, "$", ch.Path)
+			} else {
+				require.Equal(t, want, ch.Path, ch.Property)
+			}
+		}
+		require.Equal(t, 3, engine.Calculatoratron().Modifications)
+	}
+}
+
+func TestAuthorAllOfBesideReference(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: Stock, version: '1'}
+paths:
+  /orders:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Order'
+              %s
+      responses: {'204': {description: saved}}
+components:
+  schemas:
+    Order: {}
+`
+	for _, tc := range []struct{ body, path string }{
+		{"allOf: [{maximum: %d}]", ".allOf[0]"},
+		{"properties: {balance: {maximum: %d}}", ".properties['balance']"},
+	} {
+		build := func(n int) *model.DrDocument {
+			source := fmt.Sprintf(spec, fmt.Sprintf(tc.body, n))
+			doc, err := libopenapi.NewDocument([]byte(source))
+			require.NoError(t, err)
+			t.Cleanup(doc.Release)
+			m, err := doc.BuildV3Model()
+			require.NoError(t, err)
+			dr := model.NewDrDocumentAndGraph(m)
+			t.Cleanup(dr.Release)
+			return dr
+		}
+		l, r := build(8), build(9)
+		engine := NewChangerator(&ChangeratorConfig{LeftDrDoc: l.V3Document, RightDrDoc: r.V3Document, Doctor: r})
+		edits := engine.Changerate().GetAllChanges()
+		require.Len(t, edits, 1)
+		require.Equal(t, "$.paths['/orders'].post.requestBody.content['application/json'].schema"+tc.path, edits[0].Path)
+		require.Equal(t, "schema", edits[0].Type)
+		require.False(t, edits[0].Breaking)
+		require.Len(t, edits[0].GetUses(), 1)
+		require.Equal(t, "widened", edits[0].GetUses()[0].Effect)
+	}
+}
