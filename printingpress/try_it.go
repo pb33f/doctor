@@ -162,6 +162,9 @@ func tryFormSchema(source string, refs map[string]*model.ModelPage) string {
 		var properties orderedmap.OrderedMap[string, json.RawMessage]
 		if raw := node["properties"]; raw != nil && json.Unmarshal(raw, &properties) == nil {
 			for name, field := range properties.FromOldest() {
+				// Two branches may each supply a reference. Resolve both before
+				// merging so one reference cannot hide the other field's type.
+				field = tryFormField(field, refs, true)
 				if prior, exists := fields.Get(name); exists {
 					// A second branch can describe or constrain a field from
 					// the first. Keep earlier (use-site) keywords on conflict.
@@ -177,9 +180,6 @@ func tryFormSchema(source string, refs map[string]*model.ModelPage) string {
 	})
 	if fields.Len() == 0 {
 		return source
-	}
-	for name, field := range fields.FromOldest() {
-		fields.Set(name, tryFormField(field, refs, true))
 	}
 	root["properties"] = json.RawMessage(render.MustJSON(fields))
 	if len(required) > 0 {

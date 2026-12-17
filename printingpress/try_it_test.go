@@ -468,3 +468,18 @@ func TestTryItFormReferenceChainsEscapesAndCycles(t *testing.T) {
 	require.Equal(t, "binary", form.Properties[0].Schema.Format)
 	require.Equal(t, "#/components/schemas/Cycle", form.Properties[1].Schema.Ref)
 }
+
+func TestTryFormFieldWithTwoComponentReferences(t *testing.T) {
+	const source = `{"allOf":[{"properties":{"files":{"$ref":"#/components/schemas/Hint"}}},{"properties":{"files":{"$ref":"#/components/schemas/Files"}}}]}`
+	form := tryFormSchema(source, map[string]*model.ModelPage{
+		"#/components/schemas/Hint":  {SchemaJSON: `{"description":"Attach documents."}`},
+		"#/components/schemas/Files": {SchemaJSON: `{"type":"array","items":{"type":"string","format":"binary"}}`},
+	})
+	props := parseContentSchema([]byte(form)).Properties
+	require.Len(t, props, 1)
+	files := props[0].Schema
+	require.Equal(t, "Attach documents.", files.Description)
+	require.True(t, files.Type.Is("array"))
+	require.NotNil(t, files.Items())
+	require.Equal(t, "binary", files.Items().Format)
+}
