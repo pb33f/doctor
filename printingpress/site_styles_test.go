@@ -111,3 +111,22 @@ func TestSiteStylesAndIconsStayWithinSite(t *testing.T) {
 	_, err = writeIconSheet(t.TempDir(), nil, siteIconsDir(root))
 	assert.ErrorContains(t, err, "home.svg")
 }
+
+func TestIconSheetSwitchesColorToMaskAndEscapesFileNames(t *testing.T) {
+	assert.Equal(t, `"a\a b\"c\\d"`, cssString("a\nb\"c\\d"))
+	root, out := t.TempDir(), t.TempDir()
+	for _, name := range []string{"brand.light.color.svg", "brand.dark.svg", "c#.svg", "a b%.svg"} {
+		writeGoldenFile(t, root, "assets/icons/"+name, "<svg/>")
+	}
+	_, err := writeIconSheet(out, nil, siteIconsDir(root))
+	require.NoError(t, err)
+	sheet := readOutput(t, out, "static/pp-icons.css")
+	assert.Contains(t, sheet, `[data-icon="c#"] { --pp-icon: url("site-icons/c%23.svg")`)
+	assert.Contains(t, sheet, `url("site-icons/a%20b%25.svg")`)
+	_, dark, found := strings.Cut(sheet, `:root[data-pp-scheme="dark"] .pp-icon[data-icon="brand"] {`)
+	require.True(t, found)
+	rule, _, _ := strings.Cut(dark, "}")
+	for _, want := range []string{`url("site-icons/brand.dark.svg")`, "background: currentColor", "-webkit-mask: var(--pp-icon)", " mask: var(--pp-icon)"} {
+		assert.Contains(t, rule, want)
+	}
+}

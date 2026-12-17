@@ -1,0 +1,27 @@
+/* Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+ * https://pb33f.io
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+@font-face {
+    font-family: 'BerkeleyMono-Regular';
+    src: url('BerkeleyMono-Regular.woff2') format('woff2'),
+         url('BerkeleyMono-Regular.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'BerkeleyMono-Italic';
+    src: url('BerkeleyMono-Italic.woff2') format('woff2'),
+         url('BerkeleyMono-Italic.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'BerkeleyMono-Bold';
+    src: url('BerkeleyMono-Bold.woff2') format('woff2'),
+         url('BerkeleyMono-Bold.woff') format('woff');
+}
+
+@font-face {
+    font-family: 'BerkeleyMono-BoldItalic';
+    src: url('BerkeleyMono-BoldItalic.woff2') format('woff2');
+}

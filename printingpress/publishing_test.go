@@ -211,3 +211,29 @@ func TestFastDocsRepublishAndRepair(t *testing.T) {
 	_, err = ap.PrintSelectedOutputs(opts)
 	require.ErrorContains(t, err, "missing.svg")
 }
+
+func TestSharedFontRulesResolveRelativeToSharedStylesheet(t *testing.T) {
+	out := t.TempDir()
+	pp, err := CreatePrintingPressFromBytes([]byte(minimalContentPageSpec()), &PrintingPressConfig{
+		OutputDir: out, Theme: "pb33f", SharedAssetBaseURL: "/shared/pp",
+	})
+	require.NoError(t, err)
+	_, err = pp.PrintHTML()
+	require.NoError(t, err)
+	page := readOutput(t, out, "index.html")
+	const fonts = "fonts/berkeley-mono.css"
+	require.Contains(t, page, "/shared/pp/"+fonts)
+	assert.NotContains(t, readOutput(t, out, "static/themes/pb33f/pb33f.css"), "../../fonts/")
+	rules, err := fs.ReadFile(SharedAssets, fonts)
+	require.NoError(t, err)
+	files := regexp.MustCompile(`url\('([^']+)'\)`).FindAllSubmatch(rules, -1)
+	require.Len(t, files, 7)
+	for _, file := range files {
+		name := path.Join(path.Dir(fonts), string(file[1]))
+		_, err := fs.Stat(SharedAssets, name)
+		require.NoError(t, err)
+		if string(file[1]) == "BerkeleyMono-Regular.woff2" || string(file[1]) == "BerkeleyMono-Bold.woff2" {
+			assert.Contains(t, page, `rel="preload" href="/shared/pp/`+name+`"`)
+		}
+	}
+}

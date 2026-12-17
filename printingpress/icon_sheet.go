@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -101,8 +102,9 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 	})
 	var sheet strings.Builder
 	sheet.WriteString(iconSheetBase)
-	for _, source := range sources {
-		selector := fmt.Sprintf(".pp-icon[data-icon=%q]", source.icon.Name)
+	for i, source := range sources {
+		selector := ".pp-icon[data-icon=" + cssString(source.icon.Name) + "]"
+		href := (&url.URL{Path: source.href}).EscapedPath()
 		if source.icon.Mode == theme.IconModeDark {
 			// pp-palette.js puts the active palette's scheme on the root, in
 			// every theme, so every dark palette takes the dark file.
@@ -110,10 +112,15 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 		}
 		if source.icon.Color {
 			// An icon that keeps its own colours is a picture, not a shape.
-			fmt.Fprintf(&sheet, "%s { background: url(%q) center / contain no-repeat; -webkit-mask: none; mask: none; }\n", selector, source.href)
+			fmt.Fprintf(&sheet, "%s { background: url(\"%s\") center / contain no-repeat; -webkit-mask: none; mask: none; }\n", selector, href)
 			continue
 		}
-		fmt.Fprintf(&sheet, "%s { --pp-icon: url(%q); }\n", selector, source.href)
+		fmt.Fprintf(&sheet, `%s { --pp-icon: url("%s");`, selector, href)
+		// A coloured variant disabled the base mask and painted a background.
+		if i > 0 && sources[i-1].icon.Name == source.icon.Name && sources[i-1].icon.Color {
+			sheet.WriteString(" background: currentColor; -webkit-mask: var(--pp-icon) center / contain no-repeat; mask: var(--pp-icon) center / contain no-repeat;")
+		}
+		sheet.WriteString(" }\n")
 	}
 	sheet.WriteString("}\n")
 	// Outside the layer, and marked important: a frame with no icon never draws.
@@ -126,6 +133,25 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 		return nil, err
 	}
 	return append(written, out), nil
+}
+
+// CSS strings use a hexadecimal escape followed by a space for control characters.
+func cssString(name string) string {
+	var s strings.Builder
+	s.WriteByte('"')
+	for _, r := range name {
+		switch {
+		case r == '"' || r == '\\':
+			s.WriteByte('\\')
+			s.WriteRune(r)
+		case r < 0x20 || r == 0x7f:
+			fmt.Fprintf(&s, `\%x `, r)
+		default:
+			s.WriteRune(r)
+		}
+	}
+	s.WriteByte('"')
+	return s.String()
 }
 
 // iconFrameSelector names the frames a theme draws round an icon: a card's
@@ -141,7 +167,7 @@ func unknownIconRule(sources []iconSource) string {
 	for _, source := range sources {
 		if !seen[source.icon.Name] {
 			seen[source.icon.Name] = true
-			known = append(known, fmt.Sprintf("[data-icon=%q]", source.icon.Name))
+			known = append(known, "[data-icon="+cssString(source.icon.Name)+"]")
 		}
 	}
 	if len(known) == 0 {

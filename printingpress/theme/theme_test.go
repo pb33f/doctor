@@ -240,3 +240,46 @@ func TestThemeAndSiteFilesStayWithinRoot(t *testing.T) {
 		})
 	}
 }
+
+func TestAssetNamesMatchEmittedLinks(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "theme.yaml", "name: studio\nassets: '  '\n")
+	_, err := render.LoadTheme(root, "")
+	require.NoError(t, err)
+	writeFile(t, root, "theme.yaml", "name: studio\ncss: ['./site.css', ' /site.css ']\njs: [' ./app.js ']\n")
+	writeFile(t, root, "assets/site.css", "body {}")
+	writeFile(t, root, "assets/app.js", "export {}")
+	stack, err := render.LoadTheme(root, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"site.css"}, stack.Stylesheets())
+	assert.Equal(t, []string{"app.js"}, stack.Scripts())
+}
+
+func TestThemeAssetDirectoryLinks(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	writeFile(t, root, "theme.yaml", "name: studio\n")
+	writeFile(t, root, "assets/marks/star.svg", "<svg/>")
+	if err := os.Symlink("marks", filepath.Join(root, "assets", "images")); err != nil {
+		t.Skip(err)
+	}
+	stack, err := render.LoadTheme(root, "")
+	require.NoError(t, err)
+	_, err = stack.CopyAssets(out)
+	require.NoError(t, err)
+	assert.FileExists(t, filepath.Join(out, "static", "themes", "studio", "images", "star.svg"))
+	require.NoError(t, os.Symlink("..", filepath.Join(root, "assets", "marks", "again")))
+	_, err = stack.CopyAssets(out)
+	assert.ErrorContains(t, err, "cycle")
+}
+
+func TestExternalLayoutFilesStayInTheirSelectedFolder(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "shared.html", "Shared content")
+	dir := filepath.Join(root, "layouts")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "partials"), 0o755))
+	if err := os.Symlink(filepath.Join(root, "shared.html"), filepath.Join(dir, "partials", "footer.html")); err != nil {
+		t.Skip(err)
+	}
+	_, err := render.LoadTheme("simple", dir)
+	assert.ErrorContains(t, err, "footer.html")
+}

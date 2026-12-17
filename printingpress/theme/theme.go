@@ -155,7 +155,7 @@ func (s *Stack) chainFiles(files func(Config) []string) []string {
 	seen := map[string]bool{}
 	for _, layer := range s.chain {
 		for _, name := range files(layer.config) {
-			name = strings.TrimPrefix(path.Clean(strings.TrimSpace(name)), "/")
+			name = assetName(name)
 			if name == "." || seen[name] {
 				continue
 			}
@@ -215,7 +215,7 @@ func Load(selection, siteLayouts string, funcs template.FuncMap) (*Stack, error)
 		if err != nil {
 			return nil, fmt.Errorf("theme %q: assets %q: %w", layer.config.Name, dir, err)
 		}
-		if layer.config.Assets != "" {
+		if strings.TrimSpace(layer.config.Assets) != "" {
 			info, err := fs.Stat(sub, ".")
 			if err != nil {
 				return nil, fmt.Errorf("theme %q: assets %q: %w", layer.config.Name, dir, err)
@@ -226,7 +226,7 @@ func Load(selection, siteLayouts string, funcs template.FuncMap) (*Stack, error)
 		}
 		assets = append(assets, sub)
 		for _, file := range slices.Concat(layer.config.CSS, layer.config.JS) {
-			if err := checkAsset(assets, file); err != nil {
+			if err := checkAsset(assets, assetName(file)); err != nil {
 				return nil, fmt.Errorf("theme %q: asset %q: %w", layer.config.Name, file, err)
 			}
 		}
@@ -234,13 +234,30 @@ func Load(selection, siteLayouts string, funcs template.FuncMap) (*Stack, error)
 	shortcodeLayers := append([]fs.FS(nil), layers...)
 	if siteLayouts = strings.TrimSpace(siteLayouts); siteLayouts != "" {
 		siteLayouts = filepath.Clean(siteLayouts)
-		root := sitefs.Dir(filepath.Dir(siteLayouts))
-		dir, err := fs.Sub(root, filepath.Base(siteLayouts))
-		if err != nil {
-			return nil, err
+		// A configured layouts folder and its sibling shortcodes folder
+		// are separate inputs. Neither grants access to the rest of their parent.
+		for _, name := range []string{layoutsDir, shortcodesDir} {
+			dir := siteLayouts
+			if name == shortcodesDir {
+				dir = filepath.Join(filepath.Dir(siteLayouts), name)
+			}
+			info, err := os.Lstat(dir)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !info.IsDir() {
+				return nil, fmt.Errorf("%s must be a directory", dir)
+			}
+			layer := prefixFS{prefix: name, FS: sitefs.Dir(dir)}
+			if name == layoutsDir {
+				layers = append(layers, layer)
+			} else {
+				shortcodeLayers = append(shortcodeLayers, layer)
+			}
 		}
-		layers = append(layers, prefixFS{prefix: layoutsDir, FS: dir})
-		shortcodeLayers = append(shortcodeLayers, root)
 	}
 	digest := sha256.New()
 	for _, layer := range chain {
@@ -359,6 +376,10 @@ func readConfig(themeFS fs.FS, selection string) (Config, error) {
 	return config, nil
 }
 
+func assetName(name string) string {
+	return strings.TrimPrefix(path.Clean(strings.TrimSpace(name)), "/")
+}
+
 // A child may list an inherited stylesheet or module without copying it.
 func checkAsset(assets []fs.FS, file string) error {
 	for i := len(assets) - 1; i >= 0; i-- {
@@ -473,31 +494,59 @@ func (s *Stack) CopyAssets(outputDir string) ([]string, error) {
 
 func copyAssetLayer(assets fs.FS, target string) ([]string, error) {
 	var written []string
-	err := fs.WalkDir(assets, ".", func(filePath string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			if filePath == "." && errors.Is(walkErr, fs.ErrNotExist) {
-				return fs.SkipDir
-			}
-			return walkErr
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		data, err := fs.ReadFile(assets, filePath)
+	// ReadDir reports a directory symlink as a file. Follow it through the
+	// confined filesystem and compare ancestors, so aliases work without loops.
+	var copyDir func(string, []fs.FileInfo) error
+	copyDir = func(dir string, parents []fs.FileInfo) error {
+		info, err := fs.Stat(assets, dir)
 		if err != nil {
-			return fmt.Errorf("reading asset %q: %w", filePath, err)
-		}
-		out := filepath.Join(target, filepath.FromSlash(filePath))
-		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			if dir == "." && errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			return err
 		}
-		if err := os.WriteFile(out, data, 0o644); err != nil {
+		for _, parent := range parents {
+			if os.SameFile(parent, info) {
+				return fmt.Errorf("asset directory cycle at %q", dir)
+			}
+		}
+		entries, err := fs.ReadDir(assets, dir)
+		if err != nil {
 			return err
 		}
-		written = append(written, out)
+		parents = append(parents, info)
+		for _, entry := range entries {
+			name := path.Join(dir, entry.Name())
+			isDir := entry.IsDir()
+			if entry.Type()&fs.ModeSymlink != 0 {
+				target, err := fs.Stat(assets, name)
+				if err != nil {
+					return fmt.Errorf("reading asset %q: %w", name, err)
+				}
+				isDir = target.IsDir()
+			}
+			if isDir {
+				if err := copyDir(name, parents); err != nil {
+					return err
+				}
+				continue
+			}
+			data, err := fs.ReadFile(assets, name)
+			if err != nil {
+				return fmt.Errorf("reading asset %q: %w", name, err)
+			}
+			out := filepath.Join(target, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(out, data, 0o644); err != nil {
+				return err
+			}
+			written = append(written, out)
+		}
 		return nil
-	})
-	if err != nil {
+	}
+	if err := copyDir(".", nil); err != nil {
 		return nil, err
 	}
 	return written, nil
