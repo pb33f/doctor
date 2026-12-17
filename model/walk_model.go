@@ -916,7 +916,6 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	var nodeYamlMap = make(map[*yaml.Node]*drV3.Node)
 	var nodeIdMap = make(map[string]*drV3.Node)
 
-	const estimatedSchemas = 5000
 	w.lineObjects = make(map[int][]any)
 	w.linePaths = nil
 	w.denseOwners = nil
@@ -938,9 +937,12 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 		done chan bool,
 		rootSource *index.SpecIndex,
 	) {
-		// root objects keep the compact packed-position map used by the hot single-source path,
-		// pre-allocated for large specs. external source maps allocate only when one is encountered,
-		// so a single file document never pays for them.
+		// Scale the five position maps with the indexed document. The hint only
+		// affects initial capacity. External sources still allocate on first use.
+		estimatedSchemas := 0
+		if rootSource != nil {
+			estimatedSchemas = min(5000, len(rootSource.GetAllInlineSchemas())+len(rootSource.GetAllReferenceSchemas()))
+		}
 		states := foundationalCollectionStates{
 			skippedSchemas: newFoundationalCollectionState(rootSource, estimatedSchemas),
 			schemas:        newFoundationalCollectionState(rootSource, estimatedSchemas),
