@@ -79,6 +79,7 @@ export class PpNav extends LightElement {
     @state() private expiryTick = 0;
     /** The filter box's text. Rows match when every word is in them. */
     @state() private filter = '';
+    private filterSelection?: [number, number, 'forward' | 'backward' | 'none'];
     @state() private hostedArchiveControls = false;
     @state() private archiveFormat: 'zip' | 'tar.gz' = 'zip';
     @state() private includeDiagnostics = false;
@@ -577,8 +578,13 @@ export class PpNav extends LightElement {
     willUpdate(changed: Map<string, unknown>) {
         if (!this.hasUpdated) {
             // Text typed into the server-written box before the script ran.
-            const typed = this.querySelector<HTMLInputElement>('.nav-filter-input')?.value;
-            if (typed) this.filter = typed;
+            const input = this.querySelector<HTMLInputElement>('.nav-filter-input');
+            if (input) {
+                this.filter = input.value;
+                if (input === document.activeElement) {
+                    this.filterSelection = [input.selectionStart ?? 0, input.selectionEnd ?? 0, input.selectionDirection ?? 'none'];
+                }
+            }
         }
         if (changed.has('navJson')) {
             try {
@@ -613,6 +619,14 @@ export class PpNav extends LightElement {
         }
     }
 
+    protected firstUpdated() {
+        if (!this.filterSelection) return;
+        const input = this.querySelector<HTMLInputElement>('.nav-filter-input');
+        input?.focus({preventScroll: true});
+        input?.setSelectionRange(...this.filterSelection);
+        this.filterSelection = undefined;
+    }
+
     updated() {
         const hasContent = this.tags.length > 0 || this.pages.length > 0 || this.modelGroups.length > 0 || this.webhooks.length > 0;
         if (!hasContent && !this.loggedEmptyState) {
@@ -640,6 +654,9 @@ export class PpNav extends LightElement {
     }
 
     private renderLocalNavigation() {
+        const terms = this.filterTerms();
+        const results = terms.length ? this.filterResults(terms) : undefined;
+        const count = results ? results.ops.length + results.models.length : 0;
         return html`
             <a class="nav-home ${!this.activeSlug ? 'active' : ''}" href=${overviewHref()}>
                 <wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>
@@ -675,7 +692,10 @@ export class PpNav extends LightElement {
                 `
                 : nothing}
             ${this.hasFilterableRows() ? this.renderFilter() : nothing}
-            ${this.filterTerms().length ? this.renderFilterResults() : this.renderSections()}
+            <div role="status">${!results ? nothing : count
+                ? html`<span class="nav-filter-count">${count} ${count === 1 ? 'result' : 'results'}</span>`
+                : html`<p class="nav-filter-empty">Nothing matches “${this.filter.trim()}”.</p>`}</div>
+            ${results ? this.renderFilterResults(results) : this.renderSections()}
         `;
     }
 
@@ -728,8 +748,7 @@ export class PpNav extends LightElement {
     }
 
     /** The rows that match the filter, in navigation order, as one flat list per kind. */
-    private renderFilterResults() {
-        const terms = this.filterTerms();
+    private filterResults(terms: string[]) {
         const matches = (text: string) => {
             const lower = text.toLowerCase();
             return terms.every((term) => lower.includes(term));
@@ -738,9 +757,10 @@ export class PpNav extends LightElement {
             matches([op.summary, op.path, op.method, op.operationId, tag].join(' ')));
         const models = this.modelGroups.flatMap((group) => (group.models ?? [])
             .filter((model) => matches(`${model.name} ${group.name}`)));
-        if (!ops.length && !models.length) {
-            return html`<p class="nav-filter-empty">Nothing matches “${this.filter.trim()}”.</p>`;
-        }
+        return {ops, models};
+    }
+
+    private renderFilterResults({ops, models}: ReturnType<PpNav['filterResults']>) {
         return html`
             ${ops.length
                 ? html`

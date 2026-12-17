@@ -78,12 +78,12 @@ export class PpNavModelGroup extends LightElement {
         const containsActive = groupContainsSlug(group, activeSlug);
         const dev = this.developerMode();
         return html`
-            <div class="group-header ${containsActive ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
+            <button type="button" aria-expanded=${open} class="group-header ${containsActive ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
                 <wa-icon name=${open ? 'chevron-down' : 'chevron-right'} class="chevron"></wa-icon>
                 <span class="group-icon"><pp-model-icon icon=${groupIcon(group.typeSlug)} size="small" color="secondary"></pp-model-icon></span>
                 <span>${group.name}</span>
                 ${dev ? renderViolationBadges(group.counts) : nothing}
-            </div>
+            </button>
             ${open && group.tags?.length
                 ? html`
                     <div class="group-body group-tags">

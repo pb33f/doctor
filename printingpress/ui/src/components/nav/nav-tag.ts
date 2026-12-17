@@ -79,7 +79,7 @@ export class PpNavTag extends LightElement {
         const containsActive = tagContainsSlug(tag, activeSlug);
         const dev = this.developerMode();
         return html`
-            <div class="tag-header ${containsActive ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
+            <button type="button" aria-expanded=${open} class="tag-header ${containsActive ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
                 <wa-icon name=${open ? 'chevron-down' : 'chevron-right'} class="chevron"></wa-icon>
                 <span class="tag-icon"><pp-model-icon icon="operations" size="small" color="secondary"></pp-model-icon></span>
                 <span class="tag-name">
@@ -96,7 +96,7 @@ export class PpNavTag extends LightElement {
                           `}
                 </span>
                 ${dev ? renderViolationBadges(tag.counts) : nothing}
-            </div>
+            </button>
             ${open
                     ? html`
                         <div class="tag-body">

@@ -28,6 +28,15 @@
     --ui: var(--corporate-font-ui, var(--font-stack, system-ui));
     --editor-mono: var(--corporate-font-mono, ui-monospace, monospace);
 }
+/* On desktop the fixed page navigator can cover the right end of the path. */
+@media (width > 900px) {
+    :where(:scope:not(pp-slot)) {
+        order: -1;
+        margin-inline-start: 0;
+    }
+}
+:where(:scope:not(pp-slot):is([hidden])) { display: none; }
+
 *, *::before, *::after { box-sizing: border-box; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button, .heading, .context, .stats, .actions, .group, .bar, .target, header, footer, .warning {

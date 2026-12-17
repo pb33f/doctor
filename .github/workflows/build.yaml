@@ -12,6 +12,27 @@ on:
       - main
 
 jobs:
+  printing-press-ui:
+    name: Printing Press UI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: printingpress/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: printingpress/ui/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:lite
+      - name: Verify embedded assets
+        run: git diff --exit-code -- ../static
+
   build-windows:
     name: Build Windows
     runs-on: blacksmith-4vcpu-windows-2025

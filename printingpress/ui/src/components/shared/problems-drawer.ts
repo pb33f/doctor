@@ -21,6 +21,12 @@ interface ShowProblemsDetail {
   metadata?: Record<string, ProblemMetadata>;
 }
 
+declare global {
+  interface WindowEventMap {
+    'pp-show-problems': CustomEvent<ShowProblemsDetail>;
+  }
+}
+
 @customElement('pp-problems-drawer')
 export class PpProblemsDrawer extends LightElement {
 
@@ -38,12 +44,12 @@ export class PpProblemsDrawer extends LightElement {
 
   connectedCallback() {
     super.connectedCallback();
-    window.addEventListener('pp-show-problems', this.handleShowProblems as EventListener);
+    window.addEventListener('pp-show-problems', this.handleShowProblems);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener('pp-show-problems', this.handleShowProblems as EventListener);
+    window.removeEventListener('pp-show-problems', this.handleShowProblems);
   }
 
   private handleShowProblems = async (event: CustomEvent<ShowProblemsDetail>) => {

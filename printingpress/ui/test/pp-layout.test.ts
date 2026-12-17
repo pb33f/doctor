@@ -107,12 +107,34 @@ describe('pp-layout', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('leaves Escape to the filter or an outside dialog before closing the drawer', () => {
+    const el = mountLayout();
+    const toggle = el.querySelector<HTMLButtonElement>('[data-pp-nav-toggle]')!;
+    const filter = el.querySelector('.nav-panel')!.appendChild(document.createElement('input'));
+    const dialog = el.querySelector('main')!.appendChild(document.createElement('dialog'));
+    const escape = () => new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true});
+
+    toggle.click();
+    dialog.dispatchEvent(escape());
+    expect(el.hasAttribute('nav-open')).toBe(true);
+
+    filter.focus();
+    filter.addEventListener('keydown', event => event.preventDefault(), {once: true});
+    filter.dispatchEvent(escape());
+    expect(document.activeElement).toBe(filter);
+    expect(el.hasAttribute('nav-open')).toBe(true);
+
+    filter.dispatchEvent(escape());
+    expect(el.hasAttribute('nav-open')).toBe(false);
+    expect(document.activeElement).toBe(toggle);
+  });
+
   it('closes the drawer on Escape, outside it, and on a link to this page', () => {
     const el = mountLayout();
     const toggle = el.querySelector('[data-pp-nav-toggle]') as HTMLButtonElement;
 
     toggle.click();
-    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    toggle.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
     expect(el.hasAttribute('nav-open')).toBe(false);
     expect(document.activeElement).toBe(toggle);
 

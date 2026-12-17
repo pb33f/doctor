@@ -7,9 +7,10 @@ import 'prismjs/components/prism-json.js';
 import 'prismjs/components/prism-yaml.js';
 import 'prismjs/components/prism-markup.js';
 import 'prismjs/components/prism-mermaid.js';
+import {displayJSON} from '../../utils/indent-json.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
-if (Prism.languages.mermaid && !Prism.languages.mermaid['class-declaration']) {
+if (Prism.languages.mermaid && !('class-declaration' in Prism.languages.mermaid)) {
     Prism.languages.insertBefore('mermaid', 'keyword', {
         'class-declaration': {
             pattern: /(^[ \t]*)class[ \t]+[\w$-]+/m,
@@ -88,8 +89,7 @@ export class PpCodeViewer extends LightElement {
     get displayCode(): string {
         if (!this.code) return '';
         if (this.pretty && this.language === 'json') {
-            try { return JSON.stringify(JSON.parse(this.code), null, 2); }
-            catch { return this.code; }
+            return displayJSON(this.code);
         }
         return this.code;
     }

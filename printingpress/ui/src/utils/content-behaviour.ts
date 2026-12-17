@@ -5,12 +5,17 @@
 // model split) as markup, and the components it sits in never draw it again.
 // These functions give that markup its behaviour.
 
+import {displayJSON} from './indent-json.js';
 import type {ShowExampleDetail} from '../components/shared/example-drawer.js';
+
+const variantTabs = ':scope > .pp-variant-tabs > .pp-variant-tab';
 
 /** selectVariant shows one variant of a variant group, and marks its tab and select. */
 export function selectVariant(group: Element, index: number) {
-  for (const tab of group.querySelectorAll<HTMLElement>(':scope > .pp-variant-tabs > .pp-variant-tab')) {
-    tab.setAttribute('aria-selected', String(Number(tab.dataset.index) === index));
+  for (const tab of group.querySelectorAll<HTMLElement>(variantTabs)) {
+    const selected = Number(tab.dataset.index) === index;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
   }
   for (const panel of group.querySelectorAll<HTMLElement>(':scope > .pp-variant-panel')) {
     panel.hidden = Number(panel.dataset.index) !== index;
@@ -23,6 +28,28 @@ export function selectVariant(group: Element, index: number) {
 
 /** bindVariantChoice makes the variant tabs and selects inside root choose a variant. */
 export function bindVariantChoice(root: HTMLElement) {
+  root.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const tab = event.target instanceof Element ? event.target.closest<HTMLElement>('.pp-variant-tab') : null;
+    const group = tab?.closest('[data-pp-variants]');
+    if (!tab || !group || !root.contains(group)) return;
+    const tabs = Array.from(group.querySelectorAll<HTMLElement>(variantTabs));
+    const current = tabs.indexOf(tab);
+    if (current < 0) return;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown': next = (current + 1) % tabs.length; break;
+      case 'ArrowLeft':
+      case 'ArrowUp': next = (current + tabs.length - 1) % tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    selectVariant(group, Number(tabs[next].dataset.index));
+    tabs[next].focus();
+  });
   root.addEventListener('click', (event) => {
     const tab = (event.target as Element | null)?.closest?.('.pp-variant-tab') as HTMLElement | null;
     const group = tab?.closest('[data-pp-variants]');
@@ -52,12 +79,8 @@ function showDrawerExample(root: HTMLElement, index: string, language: string) {
   if (!data) {
     return;
   }
-  let json = data.content.textContent ?? '';
-  if (language === 'json') {
-    try {
-      json = JSON.stringify(JSON.parse(json), null, 2);
-    } catch { /* show it as written */ }
-  }
+  const source = data.content.textContent ?? '';
+  const json = language === 'json' ? displayJSON(source) : source;
   root.dispatchEvent(new CustomEvent<ShowExampleDetail>('pp-show-example', {
     bubbles: true,
     composed: true,

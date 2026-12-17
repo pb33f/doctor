@@ -1947,9 +1947,15 @@ pp-curl-command {
     content: "\200B";
 }
 
+/* Start with the path visible. The page navigator still honors an explicit
+   preference and can be opened from the edge of the page. */
+.pp-operation:has(pp-try-it:not([hidden])) pp-page-nav {
+    --pp-page-nav-start: hidden;
+}
+
 /* On a narrow page keep the method and action together above the path. */
 @container (width < 32rem) {
-    .pp-operation-path:has(> pp-try-it) > pp-render-operation-path {
+    .pp-operation-path:has(> pp-try-it:not([hidden])) > pp-render-operation-path {
         order: 1;
         flex-basis: 100%;
     }

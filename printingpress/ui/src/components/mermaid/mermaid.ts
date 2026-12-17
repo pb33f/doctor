@@ -274,10 +274,10 @@ export class PpMermaid extends LightElement {
                 ${iconButton({id: `${ids}-expand`, icon: 'arrows-fullscreen', label: 'Expand', tip: 'Expand fullscreen', onClick: () => this.openExpanded()})}
                 ${iconButton({id: `${ids}-copy`, icon: 'copy', label: 'Copy Mermaid source to clipboard', tip: 'Copy Mermaid source to clipboard',
                     onClick: () => this.copySource()})}
-                <wa-button appearance="plain" class="pp-icon-button source-toggle" aria-expanded=${this.sourceOpen}
+                <button type="button" class="source-toggle" aria-expanded=${this.sourceOpen}
                     aria-label=${this.sourceOpen ? 'Hide Source' : 'Show Source'} @click=${this.toggleSource}>
-                    <wa-icon name="braces"></wa-icon>
-                </wa-button>
+                    <wa-icon name="braces" aria-hidden="true"></wa-icon>
+                </button>
             </div>
         `;
     }

@@ -12,6 +12,7 @@ import '@awesome.me/webawesome/dist/components/popup/popup.js';
 import './schema-properties.js';
 import './code-viewer.js';
 import './icon-title.js';
+import {displayJSON} from '../../utils/indent-json.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 @customElement('pp-ref-popover')
@@ -193,11 +194,6 @@ export class PpRefPopover extends LightElement {
         return this.model.schemaJson;
     }
 
-    private formatJson(json: string): string {
-        try { return JSON.stringify(JSON.parse(json), null, 2); }
-        catch { return json; }
-    }
-
     render() {
         // The trigger sits inside types such as Array<Parcel>. Template whitespace would change their line breaks.
         return html`<span class="trigger" @click=${() => { this.active = false; }}>${this.slotted()}</span>${this.renderPopup()}`;
@@ -233,7 +229,7 @@ export class PpRefPopover extends LightElement {
                     <div class="popover-example">
                         <div class="example-label">Example</div>
                         <pp-code-viewer
-                            .code=${this.formatJson(example)}
+                            .code=${displayJSON(example)}
                             language="json">
                         </pp-code-viewer>
                     </div>

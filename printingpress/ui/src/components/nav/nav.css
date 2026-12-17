@@ -542,6 +542,15 @@ h4 {
     font-family: var(--font-stack), monospace;
 }
 
+/* Announce the count without adding a row above the results. */
+.nav-filter-count {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
 .nav-filter-empty {
     margin: var(--global-padding) 0;
     padding: 0 var(--global-padding);

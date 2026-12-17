@@ -4,11 +4,13 @@
 
 import {html, nothing} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
+import {guard} from 'lit/directives/guard.js';
 import {keyed} from 'lit/directives/keyed.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 import '../shared/code-viewer.js';
-import {bodyExample, buildRequest, fieldKey, formFields, indentJSON, isJSON, requestURL,
-  type BodyChoice, type Choice, type Operation, type TryItOptions} from './request.js';
+import {bodyExample, buildRequest, editableParameter, fieldKey, formFields, isFileBody, isJSON, isMultipart,
+  multipartSchemaMessage, requestURL, type BodyChoice, type Choice, type Operation, type TryItOptions} from './request.js';
+import {displayJSON, indentJSON} from '../../utils/indent-json.js';
 import './schema.js';
 import {byteSize, readReply, responseMedia, type Reply} from './response.js';
 import {inputField, picker} from './fields.js';
@@ -30,6 +32,7 @@ export class PpTryIt extends LightElement {
   private pending?: AbortController;
   private choices = new Map<string, Choice[]>();
   private revision = 0;
+  private backdropPressed = false;
   @query('dialog') private dialog!: HTMLDialogElement;
   @query('form') private form!: HTMLFormElement;
   @state() private open = false;
@@ -50,6 +53,7 @@ export class PpTryIt extends LightElement {
     super.connectedCallback();
     try {
       this.op = JSON.parse(this.dataset.operation || 'null');
+      if (this.op?.parameters) this.op.parameters = this.op.parameters.filter(editableParameter);
     } catch {
       return;
     }
@@ -90,6 +94,7 @@ export class PpTryIt extends LightElement {
   }
 
   private close() {
+    this.backdropPressed = false;
     this.session?.abort();
     this.cancel();
     this.dialog?.close();
@@ -212,7 +217,6 @@ export class PpTryIt extends LightElement {
     const body = this.body;
     if (!body) return nothing;
     const types = this.op.bodies ?? [];
-    const names = Object.keys(body.examples ?? {});
     return html`<section>
       <div class="group"><h3>Body</h3>
         ${types.length > 1 ? picker(html`<select aria-label="Content type" @change=${(e: Event) => {
@@ -221,20 +225,31 @@ export class PpTryIt extends LightElement {
         }}>${types.map(b => html`<option>${b.mediaType}</option>`)}</select>`) : html`<code>${body.mediaType}</code>`}
       </div>
       ${this.schema(body, 'Request schema')}
-      ${keyed(body.mediaType, body.formSchema ? formFields(body).map(p => inputField({...p, required: this.op.bodyRequired && p.required})) :
-        body.mediaType === 'application/octet-stream' ? html`<input type="file" name="body"
-          aria-label="Request file" ?required=${this.op.bodyRequired}>` :
-        html`<div class="editor">
-          <div class="actions">
-            ${names.length > 1 ? picker(html`<select aria-label="Body example" @change=${(e: Event) =>
-              this.editExample((e.target as HTMLSelectElement).value)}>${names.map(name => html`<option>${name}</option>`)}</select>`) :
-              html`<span>${names[0] ?? (body.mock ? 'Generated example' : 'Request body')}</span>`}
-            ${isJSON(body.mediaType) ? html`<button type="button" @click=${this.formatBody}>${icon('braces')} Format</button>` : nothing}
-          </div>
-          <textarea name="body" aria-label="Request body" .value=${bodyExample(body)}
-            spellcheck="false" ?required=${this.op.bodyRequired} rows="12"></textarea>
-        </div>`)}
+      ${keyed(body.mediaType, this.renderBodyInput(body))}
     </section>`;
+  }
+
+  private renderBodyInput(body: BodyChoice) {
+    const fields = formFields(body);
+    const multipart = isMultipart(body.mediaType);
+    if (fields.length) {
+      return fields.map(p => inputField({...p, required: this.op.bodyRequired && p.required}, undefined, multipart));
+    }
+    if (multipart) return html`<p role="status">${multipartSchemaMessage}</p>`;
+    if (isFileBody(body)) {
+      return html`<input type="file" name="body" aria-label="Request file" ?required=${this.op.bodyRequired}>`;
+    }
+    const names = Object.keys(body.examples ?? {});
+    return html`<div class="editor">
+      <div class="actions">
+        ${names.length > 1 ? picker(html`<select aria-label="Body example" @change=${(e: Event) =>
+          this.editExample((e.target as HTMLSelectElement).value)}>${names.map(name => html`<option>${name}</option>`)}</select>`) :
+          html`<span>${names[0] ?? (body.mock ? 'Generated example' : 'Request body')}</span>`}
+        ${isJSON(body.mediaType) ? html`<button type="button" @click=${this.formatBody}>${icon('braces')} Format</button>` : nothing}
+      </div>
+      <textarea name="body" aria-label="Request body" .value=${bodyExample(body)}
+        spellcheck="false" ?required=${this.op.bodyRequired} rows="12"></textarea>
+    </div>`;
   }
 
   private renderFields() {
@@ -246,7 +261,7 @@ export class PpTryIt extends LightElement {
         return html`<section><h3>${{path: 'Path parameters', query: 'Query parameters', header: 'Headers'}[group]}</h3>
           ${fields.map(p => inputField(p, this.choices.get(fieldKey(p))))}</section>`;
       })}
-      ${this.renderBody()}
+      ${guard([this.body], () => this.renderBody())}
       ${!this.op.parameters?.length && !this.body ? html`<p>No parameters or request body required.</p>` : nothing}
     </fieldset>`);
   }
@@ -256,9 +271,7 @@ export class PpTryIt extends LightElement {
     if (reply.binary) return html`<div class="empty"><button @click=${this.download}>${icon('download')} Save file</button></div>`;
     if (!reply.size) return html`<div class="empty">${this.running ? 'Waiting for data…' : 'No response body.'}</div>`;
     if (isJSON(reply.mediaType) && reply.size < 100000 && !reply.truncated) {
-      let code = reply.text;
-      try { code = indentJSON(code); } catch { /* Display malformed responses verbatim. */ }
-      return html`<pp-code-viewer .code=${code}></pp-code-viewer>`;
+      return html`<pp-code-viewer .code=${displayJSON(reply.text)}></pp-code-viewer>`;
     }
     return html`<pre>${reply.text}</pre>`;
   }
@@ -299,15 +312,23 @@ export class PpTryIt extends LightElement {
     this.copied = undefined;
   }
 
+  protected override willUpdate() {
+    this.hidden = !this.op || !/^https?:$/.test(location.protocol) || this.options.canExecute?.(this.op) === false;
+  }
+
   override render() {
-    if (!this.op || !/^https?:$/.test(location.protocol) || this.options.canExecute?.(this.op) === false) return nothing;
+    if (this.hidden) return nothing;
     const op = this.op;
     const reset = html`<button class="reset" title="Reset request" aria-label="Reset" @click=${this.reset}
       ?disabled=${this.running || this.loading}>${icon('arrow-counterclockwise')}<span>Reset</span></button>`;
     return html`<button class="launch" type="button" @click=${this.launch} aria-haspopup="dialog">${play} Try It</button>
-      ${this.open ? html`<dialog aria-label="Try It" @cancel=${this.close} @click=${(event: Event) => {
-        if (event.target === this.dialog) this.close();
-      }}>
+      ${this.open ? html`<dialog aria-label="Try It" @cancel=${this.close}
+        @pointerdown=${(event: PointerEvent) => { this.backdropPressed = event.target === this.dialog; }}
+        @click=${(event: MouseEvent) => {
+          // A drag from the editor to the backdrop also clicks their common ancestor, the dialog.
+          if (this.backdropPressed && event.target === this.dialog) this.close();
+          this.backdropPressed = false;
+        }}>
         <div class="console" ?data-expanded=${this.expanded} ?data-show-response=${this.responseVisible}>
           <header>
             <div class="heading">${op.summary || op.id || 'Try It'}</div>

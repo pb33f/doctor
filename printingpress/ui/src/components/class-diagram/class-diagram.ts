@@ -3,16 +3,12 @@ import {customElement, property, state, query} from 'lit/decorators.js';
 import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import {CLASS_GRAPH_DRAWN, ClassGraph, type ClassGraphData} from '@pb33f/printing-press-components/class-graph/class-graph.js';
 import {classDiagramRenderer, type ClassDiagramRenderer} from '@pb33f/printing-press-components/class-graph/renderer.js';
-import {createElkLayoutWorker} from '../../elk-layout-worker-inline.js';
 import {diagramSplit, mermaidCode} from '../mermaid/diagram-split.js';
 import {elementID, iconButton} from '../../utils/icon-button.js';
 import {openExpandedDialog} from '../../utils/expanded-dialog.js';
 import type {MermaidRenderer} from '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
 import {ensureModelDiagramVisualization} from '../../utils/model-visualization.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
-
-// Class graphs lay out with the same ELK worker the dependency explorer uses.
-ClassGraph.elkWorkerFactory ??= createElkLayoutWorker;
 
 /** The data scripts: the Mermaid text, and the same diagram as data for the card renderer. */
 const DATA_SCRIPTS = 'script.pp-mermaid-data, script.pp-class-data';

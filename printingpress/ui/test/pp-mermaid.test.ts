@@ -43,8 +43,13 @@ describe('pp-mermaid', () => {
         }
         const root = first;
         const renderer = first.renderer;
-        root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();
+        const sourceButton = root.querySelector<HTMLButtonElement>('button.source-toggle[type="button"]')!;
+        expect(sourceButton.getAttribute('aria-label')).toBe('Show Source');
+        expect(sourceButton.getAttribute('aria-expanded')).toBe('false');
+        sourceButton.click();
         await first.updateComplete;
+        expect(sourceButton.getAttribute('aria-label')).toBe('Hide Source');
+        expect(sourceButton.getAttribute('aria-expanded')).toBe('true');
         expect(root.querySelector('pp-code-viewer')).toHaveProperty('code', source);
         expect(first.renderer).toBe(renderer);
         expect(second.querySelector('pp-code-viewer')).toBeNull();

@@ -4,15 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && cp dist/printing-press.js ../static/printing-press.js",
-    "build:lite": "VITE_BUNDLE_LITE=1 vite build && cp dist/printing-press-lite.js ../static/printing-press-lite.js",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "build:components": "tsc -b node_modules/@pb33f/printing-press-components",
+    "typecheck": "npm run build:components && tsc --noEmit",
+    "dev": "npm run build:components && vite",
+    "build": "npm run build:components && vite build && cp dist/printing-press.js ../static/printing-press.js",
+    "build:lite": "npm run build:components && VITE_BUNDLE_LITE=1 vite build && cp dist/printing-press-lite.js ../static/printing-press-lite.js",
+    "test": "npm run build:components && vitest run",
+    "test:watch": "npm run build:components && vitest"
   },
   "dependencies": {
     "@awesome.me/webawesome": "^3.14.0",
-    "@pb33f/printing-press-components": "git+https://github.com/pb33f/printing-press-components.git#68b4ded116b17232bad24c7dac9613ec4f956c65",
+    "@pb33f/printing-press-components": "https://codeload.github.com/pb33f/printing-press-components/tar.gz/68b4ded116b17232bad24c7dac9613ec4f956c65",
     "@pb33f/saddlebag": "^0.2.3",
     "@types/prismjs": "^1.26.6",
     "lit": "^3.2.0",

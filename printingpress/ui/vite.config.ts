@@ -1,4 +1,4 @@
-import { defineConfig, Plugin, searchForWorkspaceRoot } from 'vite';
+import { defineConfig, Plugin } from 'vite';
 import path from 'path';
 import { copyFileSync, readFileSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
@@ -11,13 +11,6 @@ const require = createRequire(import.meta.url);
 // whole page.
 const webAwesomeThemePath = require.resolve('@awesome.me/webawesome/dist/styles/themes/default.css');
 const ppComponentsCssPath = require.resolve('@pb33f/printing-press-components/styles/components.css');
-const ppComponentsRoot = path.resolve(path.dirname(ppComponentsCssPath), '..');
-
-// ELK comes from the component library, which the explorer belongs to, so the
-// inline layout worker and the explorer share one copy.
-const elkBundlePath = require.resolve('elkjs/lib/elk.bundled.js', {
-  paths: [ppComponentsRoot, __dirname],
-});
 
 // inlineCssImports replaces each @import url('...') with the file it names, so
 // the result needs no further requests.
@@ -182,7 +175,7 @@ function stubVisualizationsInLite(): Plugin | null {
     resolveId(source: string) {
       if (source.includes('class-diagram') || source.includes('components/mermaid/mermaid')
           || source.includes('mermaid-renderer')
-          || source.includes('focused-explorer') || source.includes('elk-layout-worker')
+          || source.includes('focused-explorer')
           || source.includes('graph-dependent-worker')
           || source.includes('printing-press-components/explorer/')
           || source.includes('printing-press-components/class-graph/')) {
@@ -199,17 +192,8 @@ function stubVisualizationsInLite(): Plugin | null {
 
 export default defineConfig({
   resolve: {
-    // The component library is linked from its own checkout; one copy of Lit
-    // and Web Awesome serves both.
+    // The UI and the pinned components must share the same custom elements.
     dedupe: ['lit', '@awesome.me/webawesome'],
-    alias: {
-      '@report-elkjs': elkBundlePath,
-    },
-  },
-  // The linked component library sits outside this folder; the dev server and
-  // the tests may read it.
-  server: {
-    fs: { allow: [searchForWorkspaceRoot(process.cwd()), ppComponentsRoot] },
   },
   plugins: [writeComponentStyles(), stubVisualizationsInLite()],
   build: {

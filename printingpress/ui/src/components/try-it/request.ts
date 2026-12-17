@@ -76,7 +76,7 @@ declare global {
 
 /** The schema facets used by native form controls. */
 export interface InputSchema {
-  type?: string;
+  type?: string | string[];
   format?: string;
   items?: InputSchema;
   enum?: unknown[];
@@ -89,6 +89,16 @@ export interface InputSchema {
   minLength?: string;
   properties?: Record<string, InputSchema>;
   required?: string[];
+}
+
+/** Use the same non-null OpenAPI 3.1 type for the control and its wire format. */
+export function inputType(schema: InputSchema): string | undefined {
+  return Array.isArray(schema.type) ? schema.type.find(type => type !== 'null') : schema.type;
+}
+
+/** The browser and the selected representations own these reserved OpenAPI headers. */
+export function editableParameter(p: Parameter): boolean {
+  return p.in !== 'header' || !/^(accept|authorization|content-type)$/i.test(p.name);
 }
 
 /** Stable field keys keep header, query, path and multipart names independent. */
@@ -104,11 +114,11 @@ export function parseInput<T = unknown>(source: string): T {
 }
 
 /** Preserve text examples while unwrapping JSON-encoded strings. */
-export function exampleText(value: string): string {
+export function exampleText(value: string, multiple = false): string {
   try {
     const parsed: unknown = parseInput(value);
     if (typeof parsed === 'string') return parsed;
-    if (Array.isArray(parsed)) return parsed.join('\n');
+    if (multiple && Array.isArray(parsed)) return parsed.join('\n');
   } catch { /* Plain text is already ready to edit. */ }
   return value;
 }
@@ -136,33 +146,38 @@ export function isJSON(type: string): boolean {
   return /[+/]json(?:\s*;|$)/i.test(type);
 }
 
-/** Indent validated JSON by changing only whitespace. Re-encoding numbers through
- * JavaScript would round int64 IDs and change the request or displayed response. */
-export function indentJSON(source: string): string {
-  JSON.parse(source);
-  let indent = '';
-  return source.replace(/"(?:[^"\\]|\\.)*"|\[\s*\]|\{\s*\}|\s+|[{}[\],:]/g, token => {
-    if (token.startsWith('"')) return token;
-    if (token === ':') return ': ';
-    if (token === ',') return ',\n' + indent;
-    if (token === '{' || token === '[') {
-      if (indent.length >= 128) throw Error('Too many nested levels to format.');
-      indent += '  ';
-      return token + '\n' + indent;
-    }
-    if (token === '}' || token === ']') {
-      indent = indent.slice(2);
-      return '\n' + indent + token;
-    }
-    return token.trim();
-  });
+/** The editor cannot infer multipart field names from a raw request body. */
+export const multipartSchemaMessage = 'This multipart body needs a schema with named fields.';
+
+/** Multipart requests need FormData so the browser can supply the boundary. */
+export function isMultipart(type: string): boolean {
+  return /^multipart\/form-data(?:\s*;|$)/i.test(type);
 }
 
-function valuesFor(p: Parameter, data: FormData): string[] {
-  const raw = data.get(fieldKey(p));
+/** Use the same text and file distinction for a request and its response. */
+export function isBinaryMediaType(type: string): boolean {
+  const media = type.split(';', 1)[0].trim().toLowerCase();
+  return !!media && !/^text\/|json|xml|yaml|javascript|graphql|x-www-form-urlencoded/.test(media);
+}
+
+/** A binary string can be declared under an otherwise textual representation. */
+export function isFileBody(body: BodyChoice): boolean {
+  if (body.schemaJson) {
+    try {
+      if (JSON.parse(body.schemaJson)?.format === 'binary') return true;
+    } catch { /* An opaque schema still has a media type. */ }
+  }
+  return isBinaryMediaType(body.mediaType);
+}
+
+function parameterType(p: Parameter): string | undefined {
+  if (p.style === 'deepObject') return 'object';
+  return p.schema ? inputType(JSON.parse(p.schema)) : undefined;
+}
+
+function valuesFor(p: Parameter, raw: FormDataEntryValue | null, type: string | undefined): string[] {
   if (typeof raw !== 'string' || raw === '') return [];
-  const schema: InputSchema = JSON.parse(p.schema || '{}');
-  if (schema.type === 'object' || p.style === 'deepObject') {
+  if (type === 'object') {
     if (p.in !== 'query') throw Error(`Object parameters in ${p.in} are not supported.`);
     let obj: unknown;
     try { JSON.parse(raw); obj = parseInput(raw); } catch { /* Report the input name below. */ }
@@ -172,7 +187,7 @@ function valuesFor(p: Parameter, data: FormData): string[] {
     }
     return Object.entries(obj).flatMap(([k, v]) => [k, String(v)]);
   }
-  return schema.type === 'array' ? raw.split(/\r?\n/).filter(Boolean) : [raw];
+  return type === 'array' ? raw.split(/\r?\n/).filter(Boolean) : [raw];
 }
 
 function pathValue(p: Parameter, values: string[]): string {
@@ -194,12 +209,13 @@ export function requestURL(op: Operation, data: FormData, options: TryItOptions)
   let path = (prefix ? '/' + prefix.replace(/^\/+/, '') : '') + op.path;
   const query = new URLSearchParams();
   for (const p of op.parameters ?? []) {
-    const values = valuesFor(p, data);
+    if (p.in !== 'path' && p.in !== 'query') continue;
+    const type = parameterType(p);
+    const values = valuesFor(p, data.get(fieldKey(p)), type);
     if (!values.length) continue;
     if (p.in === 'path') path = path.replaceAll(`{${p.name}}`, pathValue(p, values));
     if (p.in === 'query') {
-      const object = p.style === 'deepObject' || JSON.parse(p.schema || '{}').type === 'object';
-      if (object && (p.style === 'deepObject' || p.explode !== false && (!p.style || p.style === 'form'))) {
+      if (type === 'object' && (p.style === 'deepObject' || p.explode !== false && (!p.style || p.style === 'form'))) {
         for (let i = 0; i < values.length; i += 2) {
           const name = p.style === 'deepObject' ? `${p.name}[${values[i]}]` : values[i];
           query.append(name, values[i + 1]);
@@ -215,19 +231,43 @@ export function requestURL(op: Operation, data: FormData, options: TryItOptions)
   return location.origin + path + (query.size ? '?' + query : '');
 }
 
-function requestBody(op: Operation, body: BodyChoice, data: FormData, headers: Headers): BodyInit | undefined {
-  const type = body.mediaType;
-  if (body.formSchema) {
-    const form = type === 'multipart/form-data' ? new FormData() : new URLSearchParams();
-    const fields = formFields(body);
-    for (const field of fields) {
-      for (const part of valuesFor(field, data)) form.append(field.name, part);
-      if (form instanceof FormData) {
-        for (const file of data.getAll(fieldKey(field))) {
-          if (typeof file !== 'string' && file.name) form.append(field.name, file);
-        }
+function appendField(form: FormData | URLSearchParams, field: Parameter, data: FormData) {
+  const key = fieldKey(field);
+  const raw = data.get(key);
+  if (typeof raw !== 'string') {
+    if (form instanceof FormData) {
+      for (const file of data.getAll(key)) {
+        if (typeof file !== 'string' && file.name) form.append(field.name, file);
       }
     }
+    return;
+  }
+  if (!raw) return;
+  const kind = parameterType(field);
+  if (form instanceof FormData && kind === 'object') {
+    let object: unknown;
+    try { object = JSON.parse(raw); } catch { /* Report the field below. */ }
+    if (!object || typeof object !== 'object' || Array.isArray(object)) {
+      throw Error(`Enter a JSON object for ${field.name}.`);
+    }
+    // JSON is the default multipart encoding for an object. Preserve its numeric literals.
+    form.append(field.name, new Blob([raw], {type: 'application/json'}));
+    return;
+  }
+  for (const part of valuesFor(field, raw, kind)) form.append(field.name, part);
+}
+
+function requestBody(op: Operation, body: BodyChoice, data: FormData, headers: Headers): BodyInit | undefined {
+  const type = body.mediaType;
+  const multipart = isMultipart(type);
+  const fields = formFields(body);
+  if (multipart && !fields.length) {
+    if (op.bodyRequired || data.has('body')) throw Error(multipartSchemaMessage);
+    return undefined;
+  }
+  if (fields.length) {
+    const form = multipart ? new FormData() : new URLSearchParams();
+    for (const field of fields) appendField(form, field, data);
     if (!op.bodyRequired && form.keys().next().done) return undefined;
     const missing = fields.find(field => field.required && !form.has(field.name));
     if (missing) throw Error(`Enter a value for ${missing.name}.`);
@@ -252,7 +292,8 @@ export function buildRequest(op: Operation, body: BodyChoice | undefined, data: 
   const url = requestURL(op, data, options);
   const headers = new Headers({Accept: op.accept ?? '*/*'});
   for (const p of op.parameters ?? []) {
-    const values = valuesFor(p, data);
+    if (!editableParameter(p)) continue;
+    const values = valuesFor(p, data.get(fieldKey(p)), parameterType(p));
     if (p.required && !values.length) throw Error(`Enter a value for ${p.name}.`);
     if (p.in === 'header' && values.length) headers.set(p.name, values.join(','));
   }

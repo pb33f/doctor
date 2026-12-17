@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import '../src/components/shared/code-viewer.js';
 import '../src/components/shared/example-drawer.js';
 import type { ShowExampleDetail } from '../src/components/shared/example-drawer.js';
@@ -38,6 +38,26 @@ describe('pp-example-drawer', () => {
     expect(el.querySelector('wa-drawer')?.open).toBe(true);
     const tokens = viewer!.querySelectorAll('.token');
     expect(tokens?.length).toBeGreaterThan(0);
+  });
+
+  it('displays and copies the exact numeric literals from expanded examples', async () => {
+    const el = document.createElement('pp-example-drawer');
+    document.body.appendChild(el);
+    const json = '{"id":9007199254740993,"amount":1.10,"large":1e400}';
+    const formatted = '{\n  "id": 9007199254740993,\n  "amount": 1.10,\n  "large": 1e400\n}';
+    document.dispatchEvent(new CustomEvent('pp-show-example', {detail: {title: 'Example', json}}));
+    await el.updateComplete;
+    const viewer = el.querySelector<PpCodeViewer>('pp-code-viewer')!;
+    await viewer.updateComplete;
+    expect(viewer.displayCode).toBe(formatted);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText}});
+    try {
+      el.querySelector<HTMLElement>('.floating-copy')!.click();
+      expect(writeText).toHaveBeenCalledWith(formatted);
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 
   it('should render no tokens when no event has fired', async () => {

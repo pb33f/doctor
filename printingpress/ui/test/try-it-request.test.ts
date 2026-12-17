@@ -2,10 +2,14 @@
 // https://pb33f.io
 // SPDX-License-Identifier: Apache-2.0
 
-import {transferableAbortController} from 'node:util';
+// @vitest-environment node
+// Use one implementation of Request, FormData, Blob and File for wire-level tests.
 import {describe, expect, it, vi} from 'vitest';
-import {buildRequest, indentJSON, requestURL, type Operation} from '../src/components/try-it/request.js';
+import {indentJSON} from '../src/utils/indent-json.js';
+import {buildRequest, requestURL, type Operation} from '../src/components/try-it/request.js';
 import {byteSize, readReply, responseMedia} from '../src/components/try-it/response.js';
+
+vi.stubGlobal('location', {origin: 'https://docs.example.org'});
 
 const array = '{"type":"array","items":{"type":"string"}}';
 const list: Operation = {
@@ -19,7 +23,7 @@ const list: Operation = {
 };
 
 function build(op: Operation, data: FormData) {
-  return buildRequest(op, op.bodies?.[0], data, {}, transferableAbortController().signal);
+  return buildRequest(op, op.bodies?.[0], data, {}, new AbortController().signal);
 }
 
 describe('Try It response schemas', () => {
@@ -108,6 +112,87 @@ describe('Try It requests', () => {
     expect(request.headers.get('Content-Type')).toBe(op.bodies[0].mediaType);
     expect(request.headers.get('Accept')).toBe(op.accept);
     expect(await request.text()).toBe(data.get('body'));
+  });
+
+  it('sends metadata and files with the browser-selected multipart boundary and content types', async () => {
+    const op: Operation = {
+      id: 'upload', path: '/parcels', method: 'POST', accept: 'application/json', bodyRequired: true,
+      parameters: ['Content-Type', 'ACCEPT', 'authorization'].map(name => ({in: 'header', name, required: true})),
+      bodies: [{mediaType: 'Multipart/Form-Data; charset=utf-8', formSchema: JSON.stringify({
+        required: ['meta', 'photo'],
+        properties: {
+          meta: {type: ['null', 'object']},
+          photo: {type: 'string', format: 'binary'},
+          labels: {type: ['array', 'null'], items: {type: 'string'}},
+        },
+      })}],
+    };
+    const data = new FormData();
+    data.set('header:Content-Type', 'multipart/form-data');
+    data.set('header:ACCEPT', 'text/plain');
+    const metadata = '{"parcel":{"id":9007199254740993},"weight":1.10}';
+    data.set('form:meta', metadata);
+    expect(() => build(op, data)).toThrow('photo');
+    const bytes = new Uint8Array([0, 255, 1, 42]);
+    data.set('form:photo', new File([bytes], 'label.png', {type: 'image/png'}));
+    data.set('form:labels', 'new\nscanned');
+    const request = build(op, data);
+    expect(request.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=.+/);
+    expect(request.headers.get('accept')).toBe('application/json');
+    expect(request.headers.has('authorization')).toBe(false);
+    const form = await request.formData();
+    const meta = form.get('meta') as File;
+    expect(meta.type).toBe('application/json');
+    expect(await meta.text()).toBe(metadata);
+    const photo = form.get('photo') as File;
+    expect(photo.name).toBe('label.png');
+    expect(photo.type).toBe('image/png');
+    expect(new Uint8Array(await photo.arrayBuffer())).toEqual(bytes);
+    expect(form.getAll('labels')).toEqual(['new', 'scanned']);
+
+    for (const invalid of ['{', 'null', '[]', '42']) {
+      data.set('form:meta', invalid);
+      expect(() => build(op, data)).toThrow('JSON object for meta');
+    }
+  });
+
+  it('never sends a string body as multipart when fields are missing', () => {
+    const op = {id: 'upload', path: '/files', method: 'POST', bodies: [{mediaType: 'multipart/form-data'}]};
+    const data = new FormData();
+    const empty = build(op, data);
+    expect(empty.body).toBeNull();
+    expect(empty.headers.has('content-type')).toBe(false);
+    expect(() => build({...op, bodyRequired: true}, data)).toThrow('named fields');
+    data.set('body', 'text');
+    expect(() => build(op, data)).toThrow('named fields');
+  });
+
+  it('sends file bytes unchanged under the documented request media type', async () => {
+    const op = {id: 'upload', path: '/files', method: 'PUT', bodies: [{mediaType: 'image/png'}]};
+    const bytes = new Uint8Array([0, 255, 1, 42]);
+    const data = new FormData();
+    data.set('body', new File([bytes], 'photo.png'));
+    const request = build(op, data);
+    expect(request.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await request.arrayBuffer())).toEqual(bytes);
+  });
+
+  it('keeps a GraphQL document editable and sends its literal text', async () => {
+    const mediaType = 'application/graphql';
+    const op = {id: 'query', method: 'POST', path: '/query', bodies: [{mediaType, schemaJson: '{"type":"string"}'}]};
+    const data = new FormData();
+    data.set('body', 'query { ok }');
+    expect(await build(op, data).text()).toBe('query { ok }');
+  });
+
+  it('sends a raw URL-encoded body when the schema names no fields', async () => {
+    const mediaType = 'application/x-www-form-urlencoded';
+    const op = {id: 'tag', method: 'PUT', path: '/parcels', bodies: [{mediaType, formSchema: '{}'}]};
+    const data = new FormData();
+    data.set('body', 'labels=one&labels=two');
+    const request = build(op, data);
+    expect(request.headers.get('content-type')).toBe(mediaType);
+    expect(await request.text()).toBe('labels=one&labels=two');
   });
 
   it('encodes repeated form entries and omits empty optional bodies', async () => {

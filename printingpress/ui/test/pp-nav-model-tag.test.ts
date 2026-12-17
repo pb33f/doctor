@@ -34,12 +34,15 @@ describe('pp-nav-model-group tag tree', () => {
 
     const headers = Array.from(el.querySelectorAll('.tag-header')) as HTMLElement[];
     expect(headers.map((h) => h.textContent?.trim())).toEqual(['Work', 'Accounts', 'Administration']);
+    expect(headers.every(h => h.matches('button[type="button"]'))).toBe(true);
+    expect(headers.map(h => h.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'false']);
     expect(headers.map((h) => h.classList.contains('active'))).toEqual([true, true, false]);
     expect(el.querySelector('a.active')?.getAttribute('href')).toContain('models/schemas/claim.html');
     // A tag that does not hold the page stays closed until it is clicked.
     expect(el.querySelector('a[href*="api-key"]')).toBeNull();
     headers[2].click();
     await settle(el);
+    expect(headers[2].getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector('a[href*="api-key"]')).not.toBeNull();
   });
 
@@ -59,9 +62,11 @@ describe('pp-nav-model-group tag tree', () => {
     await settle(el);
     expect(el.querySelector('a.active')).toBeNull();
 
-    const groupHeader = el.querySelector('.group-header') as HTMLElement;
+    const groupHeader = el.querySelector('button.group-header[type="button"]') as HTMLButtonElement;
+    expect(groupHeader.getAttribute('aria-expanded')).toBe('true');
     groupHeader.click();
     await settle(el);
+    expect(groupHeader.getAttribute('aria-expanded')).toBe('false');
     groupHeader.click();
     await settle(el);
     expect(work().textContent?.trim()).toBe('Work');
