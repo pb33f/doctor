@@ -123,16 +123,15 @@ func mediaTypeSchemaJSON(mt *ppmodel.MediaTypeInfo) string {
 	return mt.SchemaJSON
 }
 
-// complexWithExample reports whether a media type draws side by side: a
-// schema with properties or variants, and an example.
-func complexWithExample(mt *ppmodel.MediaTypeInfo) bool {
+// hasSchemaFields reports whether a schema has fields or variants to
+// display alongside an example.
+func hasSchemaFields(mt *ppmodel.MediaTypeInfo) bool {
 	raw := mediaTypeSchemaJSON(mt)
 	if raw == "" {
 		return false
 	}
 	schema := parseContentSchema([]byte(raw))
-	complex := len(schema.Properties) > 0 || schema.AllOf != nil || schema.OneOf != nil || schema.AnyOf != nil
-	return complex && (mt.MockJSON != "" || mt.MockYAML != "" || mt.MockXML != "" || len(mt.Examples) > 0)
+	return len(schema.Properties) > 0 || schema.AllOf != nil || schema.OneOf != nil || schema.AnyOf != nil
 }
 
 func mediaTypeFingerprint(mt *ppmodel.MediaTypeInfo) string {
@@ -187,7 +186,7 @@ func (c *contentRenderer) mediaTypeSelector(types []*ppmodel.MediaTypeInfo, opts
 	} else {
 		selected := 0
 		for i, mt := range kept {
-			if strings.EqualFold(mt.MediaType, "application/json") {
+			if ppmodel.MediaTypeName(mt.MediaType) == "application/json" {
 				selected = i
 				break
 			}
@@ -273,10 +272,11 @@ func (c *contentRenderer) mediaTypeBlock(mt, propsFrom *ppmodel.MediaTypeInfo, c
 	mock, language := mediaTypeMock(mt)
 	var w strings.Builder
 	w.WriteString(c.mediaTypeHeader(mt, choice, opts))
-	if complexWithExample(mt) {
-		w.WriteString(c.mediaTypeSplit(mt, mock, language))
+	examples := mediaTypeExamples(mt, mock)
+	if len(examples) > 0 && hasSchemaFields(mt) {
+		w.WriteString(c.mediaTypeSplit(mt, examples, language))
 	} else {
-		w.WriteString(c.exampleSelector(mediaTypeExamples(mt, mock), exampleOptions{Language: language, Owner: owner}))
+		w.WriteString(c.exampleSelector(examples, exampleOptions{Language: language, Owner: owner}))
 		if schema := propsFrom.SchemaJSON; propsFrom.IsArray && propsFrom.ItemsRef != nil && propsFrom.ItemsSchemaJSON != "" {
 			w.WriteString(c.schemaProperties(propsFrom.ItemsSchemaJSON, schemaPropertiesOptions{Owner: owner}))
 		} else if schema != "" {
@@ -311,7 +311,7 @@ func (c *contentRenderer) mediaTypeBlock(mt, propsFrom *ppmodel.MediaTypeInfo, c
 // Both operation and model examples start with 55% of the split.
 const schemaSplitDivider = `<div class="schema-split-divider" role="separator" aria-orientation="vertical" aria-label="Resize the example" aria-valuemin="35" aria-valuemax="65" aria-valuenow="45" tabindex="0"><wa-icon name="grip-vertical" aria-hidden="true"></wa-icon></div>`
 
-func (c *contentRenderer) mediaTypeSplit(mt *ppmodel.MediaTypeInfo, mock, language string) string {
+func (c *contentRenderer) mediaTypeSplit(mt *ppmodel.MediaTypeInfo, examples []exampleEntry, language string) string {
 	const owner = "pp-media-type-selector"
 	title := mt.MediaType
 	if title == "" {
@@ -326,7 +326,7 @@ func (c *contentRenderer) mediaTypeSplit(mt *ppmodel.MediaTypeInfo, mock, langua
 		c.schemaProperties(mediaTypeSchemaJSON(mt), schemaPropertiesOptions{Compact: true, Constrained: true, Owner: owner}) + `</div>` +
 		schemaSplitDivider +
 		`<div class="split-pane schema-example-pane">` +
-		c.exampleSelector(mediaTypeExamples(mt, mock), exampleOptions{
+		c.exampleSelector(examples, exampleOptions{
 			HideLabel: true, ShowExpand: true, ShowVisibilityToggle: true, Title: title, Language: language, Owner: owner,
 		}) +
 		`<button type="button" class="example-restore" data-pp-example-restore aria-label="Show example" hidden><wa-icon name="eye" aria-hidden="true"></wa-icon></button></div></div>`

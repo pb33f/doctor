@@ -287,3 +287,50 @@ paths:
 	require.Len(t, ops, 1)
 	assert.Equal(t, "listNotes", ops[0].ID)
 }
+
+func TestIndexOpenAPIOperationsFollowsAliasesAndEscapedReferences(t *testing.T) {
+	ops, ref, err := readOpenAPIOperations([]byte(`openapi: 3.1.0
+x-name: &name listNotes
+x-title: &title {type: string}
+x-response: &response {description: A list of notes.}
+x-list: &list
+  operationId: *name
+  parameters:
+    - name: title
+      in: query
+      schema: {$ref: '#/components/schemas/Note%20~1%20title'}
+  responses:
+    '200': *response
+paths:
+  /notes:
+    get: *list
+components:
+  schemas:
+    Note / title: *title
+`))
+	require.NoError(t, err)
+	assert.Empty(t, ref)
+	require.Len(t, ops, 1)
+	assert.Equal(t, "listNotes", ops[0].ID)
+	require.Len(t, ops[0].Parameters, 1)
+	assert.Equal(t, "string", ops[0].Parameters[0].Type)
+	require.Len(t, ops[0].Responses, 1)
+	assert.Equal(t, "A list of notes.", ops[0].Responses[0].Description)
+}
+
+func TestCatalogOperationIndexWithoutHashCollection(t *testing.T) {
+	root := t.TempDir()
+	writeAggregateSpecDocument(t, root, "openapi.yaml", `openapi: 3.1.0
+info: {title: Notes, version: '1'}
+paths:
+  /notes:
+    $ref: './notes.yaml'
+`)
+	writeFile(t, filepath.Join(root, "notes.yaml"), "get:\n  operationId: listNotes\n  responses:\n    '200': {description: OK}\n")
+	version := &ppmodel.CatalogVersion{Entries: []*ppmodel.CatalogSpecEntry{{RelativePath: "openapi.yaml"}}}
+	catalog := &ppmodel.CatalogSite{Services: []*ppmodel.CatalogService{{Versions: []*ppmodel.CatalogVersion{version}}}}
+	idx := newCatalogOperationIndex(root, catalog, func(message, source string, err error) { t.Errorf("%s %s: %v", message, source, err) }, nil)
+	op, err := idx.lookup("", "listNotes")
+	require.NoError(t, err)
+	assert.Equal(t, "/notes", op.op.Path)
+}

@@ -7,8 +7,11 @@ package printingpress
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"strconv"
 	"strings"
 
+	"github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/go-yaml"
 	highbase "github.com/pb33f/libopenapi/datamodel/high/base"
 )
@@ -93,7 +96,10 @@ func restoreJSONNumbers(node *yaml.Node, value any) any {
 		// A quoted string or an explicit !!str must stay text.
 		if _, text := value.(string); text && node.Style == 0 && len(node.Value) > 0 {
 			first := node.Value[0]
-			number = first == '-' || first >= '0' && first <= '9'
+			if first == '-' || first >= '0' && first <= '9' {
+				_, err := strconv.ParseFloat(node.Value, 64)
+				number = errors.Is(err, strconv.ErrRange)
+			}
 		}
 		if number && json.Valid([]byte(node.Value)) {
 			return json.Number(node.Value)
@@ -148,16 +154,10 @@ func isComplexSchema(sch *highbase.Schema) bool {
 	return sch.Properties != nil || sch.AllOf != nil || sch.AnyOf != nil || sch.OneOf != nil || sch.Items != nil
 }
 
-// mediaTypeName omits parameters when comparing media types.
-func mediaTypeName(mediaType string) string {
-	kind, _, _ := strings.Cut(mediaType, ";")
-	return strings.ToLower(strings.TrimSpace(kind))
-}
-
 // mockLanguageForMediaType returns the mock language ("json", "yaml", or "xml")
 // based on the media type string.
 func mockLanguageForMediaType(mediaType string) string {
-	mt := mediaTypeName(mediaType)
+	mt := model.MediaTypeName(mediaType)
 	switch {
 	case strings.Contains(mt, "yaml"):
 		return "yaml"

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/testify/require"
 )
 
@@ -393,4 +394,77 @@ components:
 			t.Fatalf("unexpected representation %q", body.MediaType)
 		}
 	}
+}
+
+func TestTryItMultipartFileListsAndConstraints(t *testing.T) {
+	site := pressFromSpec(t, `openapi: 3.1.0
+info: {title: Attachments, version: '1'}
+paths:
+  /attachments:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Batch'
+                - type: object
+                  required: [files, caption]
+                  properties:
+                    files: {description: Attach the source files.}
+                    caption: {$ref: '#/components/schemas/Caption', maxLength: 40}
+                    count: {$ref: '#/components/schemas/Count'}
+      responses:
+        '201': {description: Uploaded}
+components:
+  schemas:
+    Batch:
+      type: object
+      required: [files]
+      properties:
+        files: {$ref: '#/components/schemas/FileList'}
+        receipts: {type: array, items: {$ref: '#/components/schemas/File'}}
+    FileList: {type: array, items: {type: string, format: binary}}
+    File: {type: string, format: binary}
+    Caption: {type: string, minLength: 2, maxLength: 80}
+    Count: {type: integer, minimum: 0, maximum: 5}
+`)
+	var op tryOperation
+	require.NoError(t, json.Unmarshal([]byte(tryItJSON(site.Operations[0], site.Root, contentRefIndex(site))), &op))
+	require.Len(t, op.Bodies, 1)
+	form := parseContentSchema([]byte(op.Bodies[0].FormSchema))
+	require.Len(t, form.Properties, 4)
+	require.Equal(t, map[string]bool{"files": true, "caption": true}, form.RequiredNames())
+	for i, name := range []string{"files", "receipts", "caption", "count"} {
+		require.Equal(t, name, form.Properties[i].Name)
+	}
+	require.Equal(t, "Attach the source files.", form.Properties[0].Schema.Description)
+	require.Equal(t, "#/components/schemas/FileList", form.Properties[0].Schema.Ref)
+	for _, field := range form.Properties[:2] {
+		require.True(t, field.Schema.Type.Is("array"))
+		require.NotNil(t, field.Schema.Items())
+		require.Equal(t, "binary", field.Schema.Items().Format)
+	}
+	require.Equal(t, "2", string(form.Properties[2].Schema.MinLength))
+	require.Equal(t, "40", string(form.Properties[2].Schema.MaxLength))
+	require.Equal(t, "0", string(form.Properties[3].Schema.Minimum))
+	require.Equal(t, "5", string(form.Properties[3].Schema.Maximum))
+}
+
+func TestTryItFormReferenceChainsEscapesAndCycles(t *testing.T) {
+	refs := contentRefIndex(&model.Site{Models: map[string][]*model.ModelPage{"schemas": {
+		{ComponentType: "schemas", Name: "File / entry", TypeSlug: "schemas", Slug: "file-entry", SchemaJSON: `{"$ref":"#/components/schemas/Binary"}`},
+		{ComponentType: "schemas", Name: "Binary", SchemaJSON: `{"type":"string","format":"binary"}`},
+		{ComponentType: "schemas", Name: "Cycle", SchemaJSON: `{"$ref":"#/components/schemas/Cycle"}`},
+	}}})
+	const ref = "#/components/schemas/File%20~1%20entry"
+	renderer := &contentRenderer{refs: refs}
+	_, href, ok := renderer.refLink(ref)
+	require.True(t, ok)
+	require.Contains(t, href, "models/schemas/file-entry.html")
+	form := parseContentSchema([]byte(tryFormSchema(`{"properties":{"file":{"$ref":"#/components/schemas/File%20~1%20entry"},"loop":{"$ref":"#/components/schemas/Cycle"}}}`, refs)))
+	require.Len(t, form.Properties, 2)
+	require.Equal(t, ref, form.Properties[0].Schema.Ref)
+	require.Equal(t, "binary", form.Properties[0].Schema.Format)
+	require.Equal(t, "#/components/schemas/Cycle", form.Properties[1].Schema.Ref)
 }

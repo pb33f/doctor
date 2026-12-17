@@ -436,7 +436,14 @@ func sortComponentRefs(refs []*ComponentRef) {
 func sortCrossRefIndex(idx *CrossRefIndex) {
 	for _, refs := range idx.ComponentToOps {
 		sort.Slice(refs, func(i, j int) bool {
-			return refs[i].Method+" "+refs[i].Path < refs[j].Method+" "+refs[j].Path
+			a, b := refs[i], refs[j]
+			if a.Method != b.Method {
+				return a.Method < b.Method
+			}
+			if a.Path != b.Path {
+				return a.Path < b.Path
+			}
+			return a.Slug < b.Slug
 		})
 	}
 	for _, refs := range idx.ComponentToComponent {

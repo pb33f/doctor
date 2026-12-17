@@ -78,7 +78,7 @@ func TestMediaTypeSelector_WritesEveryBlockAndShowsJSON(t *testing.T) {
 	c := &contentRenderer{}
 	out := c.mediaTypeSelector([]*ppmodel.MediaTypeInfo{
 		{MediaType: "application/xml", SchemaJSON: `{"type":"string"}`, MockXML: "<a/>"},
-		{MediaType: "application/json", SchemaJSON: `{"type":"string"}`, MockJSON: `"a"`},
+		{MediaType: "application/json; charset=utf-8", SchemaJSON: `{"type":"string"}`, MockJSON: `"a"`},
 	}, mediaTypeOptions{ID: "pp-request-body-content"})
 
 	assert.Contains(t, out, `<pp-media-type-selector id="pp-request-body-content" data-pp-owner="page" data-pp-ssr>`)
@@ -86,7 +86,7 @@ func TestMediaTypeSelector_WritesEveryBlockAndShowsJSON(t *testing.T) {
 	assert.Contains(t, out, `<div class="pp-media-type-block" data-index="1">`)
 	assert.Equal(t, 2, strings.Count(out, `<select class="pp-media-type-select"`))
 	assert.Contains(t, out, `<option value="0" selected>application/xml</option>`)
-	assert.Contains(t, out, `<option value="1" selected>application/json</option>`)
+	assert.Contains(t, out, `<option value="1" selected>application/json; charset=utf-8</option>`)
 }
 
 func TestOperationResponses_GroupsResponsesAndSharesErrors(t *testing.T) {
@@ -292,4 +292,31 @@ func TestSpecLinks_UseTheTemplateURLPolicy(t *testing.T) {
 
 func TestExtensionValue_UsesJSONDecimalFormat(t *testing.T) {
 	assert.Contains(t, (&contentRenderer{}).extensionValue(1250000.5), ">1250000.5<")
+}
+
+func TestMediaTypeSelectorSplitsOnlyForVisibleExamples(t *testing.T) {
+	c := &contentRenderer{}
+	for _, name := range []string{"application/xml", "application/yaml"} {
+		mt := &ppmodel.MediaTypeInfo{MediaType: name, SchemaJSON: `{"type":"object","properties":{"id":{"type":"string"}}}`, MockJSON: `{"id":"A"}`}
+		for _, examples := range []map[string]string{nil, {"unavailable": ""}} {
+			mt.Examples = examples
+			out := c.mediaTypeSelector([]*ppmodel.MediaTypeInfo{mt}, mediaTypeOptions{})
+			assert.NotContains(t, out, "schema-example-pane")
+			assert.Contains(t, out, "id")
+		}
+		mt.Examples = map[string]string{"sample": "A"}
+		assert.Contains(t, c.mediaTypeSelector([]*ppmodel.MediaTypeInfo{mt}, mediaTypeOptions{}), "schema-example-pane")
+	}
+}
+
+func TestNullableArrayRendersItemLinkAndInlineProperties(t *testing.T) {
+	c := &contentRenderer{refs: map[string]*ppmodel.ModelPage{"#/components/schemas/Item": {Name: "Item", Slug: "item", TypeSlug: "schemas"}}}
+	items := parseContentSchema([]byte(`{"type":["null","array"],"items":{"$ref":"#/components/schemas/Item"}}`))
+	assert.Equal(t, "Array<Item>", deriveSchemaType(items))
+	out := c.schemaType(items, "page")
+	assert.Contains(t, out, "Array&lt;")
+	assert.Contains(t, out, "models/schemas/item.html")
+	inline := parseContentSchema([]byte(`{"type":["array","null"],"items":{"type":"object","properties":{"bar":{"type":"string"}}}}`))
+	assert.Contains(t, c.schemaPropertiesBody(inline), "bar")
+	assert.False(t, contentSchemaType{"string", "array", "null"}.Is("array"))
 }

@@ -46,6 +46,15 @@ func contentRefIndex(site *ppmodel.Site) map[string]*ppmodel.ModelPage {
 	return index
 }
 
+// The index stores component names as written, while a $ref can escape a
+// name as both a JSON Pointer token and a URI fragment.
+func contentRefPage(refs map[string]*ppmodel.ModelPage, ref string) *ppmodel.ModelPage {
+	if strings.ContainsAny(ref, "~%") {
+		ref = decodeJSONPointerToken(ref)
+	}
+	return refs[ref]
+}
+
 func (c *contentRenderer) nextID(prefix string) string {
 	c.ids++
 	return prefix + "-" + strconv.Itoa(c.ids)
@@ -74,7 +83,7 @@ func (c *contentRenderer) inlineMarkdown(text string) string {
 
 // refLink is where a component $ref links, and its name.
 func (c *contentRenderer) refLink(ref string) (name, href string, ok bool) {
-	if page := c.refs[ref]; page != nil {
+	if page := contentRefPage(c.refs, ref); page != nil {
 		return page.Name, render.DocHref(c.base, "models/"+page.TypeSlug+"/"+page.Slug+".html"), true
 	}
 	return "", "", false
@@ -85,7 +94,7 @@ func (c *contentRenderer) refSchema(ref string, visited map[string]bool) *conten
 	if visited[ref] {
 		return nil
 	}
-	page := c.refs[ref]
+	page := contentRefPage(c.refs, ref)
 	if page == nil || page.SchemaJSON == "" {
 		return nil
 	}
@@ -94,7 +103,7 @@ func (c *contentRenderer) refSchema(ref string, visited map[string]bool) *conten
 }
 
 func (c *contentRenderer) refDescription(ref string) string {
-	if page := c.refs[ref]; page != nil {
+	if page := contentRefPage(c.refs, ref); page != nil {
 		return page.Description
 	}
 	return ""

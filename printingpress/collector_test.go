@@ -19,6 +19,7 @@ import (
 	"github.com/pb33f/libopenapi/bundler"
 	"github.com/pb33f/libopenapi/datamodel"
 	highbase "github.com/pb33f/libopenapi/datamodel/high/base"
+	highv3 "github.com/pb33f/libopenapi/datamodel/high/v3"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/testify/assert"
 	"github.com/pb33f/testify/require"
@@ -1701,4 +1702,63 @@ components:
 	assert.Empty(t, limited.Operations[0].RequestBody.Content[0].MockJSON)
 	require.NotEmpty(t, limited.Warnings)
 	assert.Contains(t, limited.Warnings[0].Message, "generated mock exceeded byte limit")
+}
+
+func TestAsyncAPINullableArrayPayload(t *testing.T) {
+	spec := append(minimalAsyncAPISpec(), []byte(`components:
+  messages:
+    alerts:
+      payload:
+        type: ["null", array]
+        items:
+          $ref: '#/components/schemas/Alert'
+  schemas:
+    Alert:
+      type: object
+      properties:
+        title: {type: string}
+`)...)
+	pp, err := CreatePrintingPressFromBytes(spec, &PrintingPressConfig{})
+	require.NoError(t, err)
+	site, err := pp.PressModel()
+	require.NoError(t, err)
+	msg := findModelByName(site.Models["messages"], "alerts")
+	require.NotNil(t, msg)
+	require.NotNil(t, msg.AsyncAPI)
+	require.Len(t, msg.AsyncAPI.Content, 1)
+	mt := msg.AsyncAPI.Content[0]
+	assert.True(t, mt.IsArray)
+	require.NotNil(t, mt.ItemsRef)
+	assert.Equal(t, "Alert", mt.ItemsRef.Name)
+	assert.Contains(t, mt.ItemsSchemaJSON, "title")
+}
+
+func TestCollectJSONMockSkipsUnavailableExamples(t *testing.T) {
+	pp := newPressEngine(&pressEngineConfig{})
+	schema := &highbase.Schema{Example: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "fallback"}, Examples: []*yaml.Node{nil}}
+	named := orderedmap.New[string, *highbase.Example]()
+	named.Set("nil", nil)
+	named.Set("empty", &highbase.Example{})
+	media := &highv3.MediaType{Examples: named}
+	assert.Equal(t, `"fallback"`, pp.collectJSONMock(media, schema, ""))
+	schema.Examples = append(schema.Examples, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "sample"})
+	assert.Equal(t, `"sample"`, pp.collectJSONMock(media, schema, ""))
+	named.Set("first", &highbase.Example{Value: &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!float", Value: "1.20"}})
+	named.Set("second", &highbase.Example{Value: schema.Example})
+	assert.Equal(t, "1.20", pp.collectJSONMock(media, schema, ""))
+}
+
+func TestSortCrossRefIndexUsesSlugForMatchingRoutes(t *testing.T) {
+	idx := &CrossRefIndex{ComponentToOps: map[string][]*OperationRef{"schemas/Note": {
+		{Method: "POST", Path: "/notes", Slug: "z"},
+		{Method: "POST", Path: "/notes", Slug: "a"},
+		{Method: "GET", Path: "/notes", Slug: "g"},
+		{Method: "POST", Path: "/authors", Slug: "p"},
+	}}}
+	sortCrossRefIndex(idx)
+	var slugs []string
+	for _, op := range idx.ComponentToOps["schemas/Note"] {
+		slugs = append(slugs, op.Slug)
+	}
+	assert.Equal(t, []string{"g", "p", "a", "z"}, slugs)
 }
