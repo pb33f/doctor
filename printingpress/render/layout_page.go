@@ -46,9 +46,11 @@ type LayoutPageParams struct {
 	ArchiveExportURL   string
 	Footer             *ppmodel.FooterConfig
 	SharedAssetBaseURL string
-	HasContentPages    bool
-	Description        string
-	MarkdownHref       string
+	// CatalogAssets resolves the theme at the directory build’s shared static root.
+	CatalogAssets   bool
+	HasContentPages bool
+	Description     string
+	MarkdownHref    string
 	// Nav is the site's navigation. The page writes the part it shows, so it
 	// looks right before any script runs.
 	Nav NavMarkupParams
@@ -127,6 +129,12 @@ func APIPageView(params LayoutPageParams, content template.HTML, themeAssetDir s
 	resolve := func(href string) string {
 		return SharedAssetHref(shared, params.StaticAssetBaseURL, href)
 	}
+	resolveTheme := func(href string) string {
+		if params.CatalogAssets {
+			return resolve(href)
+		}
+		return SharedAssetHref("", params.StaticAssetBaseURL, href)
+	}
 	extra := make([]string, 0, len(params.ExtraCSS))
 	for _, css := range params.ExtraCSS {
 		extra = append(extra, resolve(css))
@@ -146,12 +154,17 @@ func APIPageView(params LayoutPageParams, content template.HTML, themeAssetDir s
 			Title:        params.PageTitle,
 			Description:  params.Description,
 			MarkdownHref: params.MarkdownHref,
-			HomeHref:     DocHref(params.BaseURL, pppaths.FileIndexHTML),
+			HomeHref:     DocHref(params.linkBase(), pppaths.FileIndexHTML),
 		},
 		Site: theme.SiteInfo{Title: params.SiteTitle},
 		Head: theme.NewHeadView(baseHref, extra, script,
-			func(name string) string { return resolve(pppaths.StaticAsset(name)) },
-			func(name string) string { return resolve(path.Join(themeAssetDir, name)) },
+			func(name string) string {
+				if name == pppaths.FilePrintingPressIconsCSS || name == pppaths.FilePrintingPressSiteCSS {
+					return resolveTheme(pppaths.StaticAsset(name))
+				}
+				return resolve(pppaths.StaticAsset(name))
+			},
+			func(name string) string { return resolveTheme(path.Join(themeAssetDir, name)) },
 		),
 		Footer: footerView(params.Footer),
 		Header: apiHeaderView(params),
@@ -168,6 +181,7 @@ func APIPageView(params LayoutPageParams, content template.HTML, themeAssetDir s
 	if docs := params.Docs; docs != nil {
 		view.Site = theme.SiteInfo{Title: docs.Title, Kind: ppmodel.SiteKindDocs, Brand: docs.Brand, Nav: docs.Nav}
 		view.Page.HomeHref = docs.HomeHref
+		view.Page.Root = strings.TrimSuffix(docs.HomeHref, pppaths.FileIndexHTML)
 		view.Header.TitleHref = docs.HomeHref
 		view.Engine.SiteNav = docs.NavHTML
 	}

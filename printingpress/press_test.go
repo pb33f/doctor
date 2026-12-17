@@ -498,7 +498,7 @@ func TestPrintingPress_WriteHTMLSite(t *testing.T) {
 	opHTML, err := os.ReadFile(filepath.Join(outputDir, "operations", op.Slug+".html"))
 	require.NoError(t, err)
 	assert.Contains(t, string(opHTML), `data-pp-page="data/pages/operations/`+op.Slug+`"`)
-	if op.ParametersJSON != "" {
+	if len(op.Parameters) > 0 {
 		assert.Contains(t, string(opHTML), `id="section-parameters" data-nav-label="Parameters" style="display:block;min-height:64px;"`)
 	}
 	if op.CurlJSON != "" {
@@ -686,7 +686,8 @@ func TestPrintingPress_WriteHTMLSite_RendersCodeSamplesFromSourceRefs(t *testing
 
 	_, err = pp.PrintHTML()
 	require.NoError(t, err)
-	assert.NotEmpty(t, op.CodeSamples[0].HighlightedHTML)
+	assert.Empty(t, op.CodeSamples[0].HighlightedHTML, "highlighting stays local to the printed page")
+	assert.Nil(t, op.Content)
 
 	operationHTML, err := os.ReadFile(filepath.Join(outputDir, "operations", op.Slug+".html"))
 	require.NoError(t, err)
@@ -1274,9 +1275,9 @@ func TestPrintingPress_ResponseLinks(t *testing.T) {
 	assert.Equal(t, "Try the ketchup!", dressingsLink.Description)
 	assert.Nil(t, dressingsLink.Ref, "inline link should not have a $ref")
 
-	// ResponsesJSON should contain the resolved operationSlug
-	assert.Contains(t, createBurger.ResponsesJSON, `"operationSlug"`,
-		"ResponsesJSON should include operationSlug after resolution")
+	// The HTML renderer reads the resolved links directly.
+	assert.Empty(t, createBurger.ResponsesJSON)
+	assert.Contains(t, (&contentRenderer{}).operationContent(createBurger).Responses, "/"+locateBurger.OperationSlug+".html")
 }
 
 func TestPrintingPress_WebhookNav(t *testing.T) {
@@ -1378,9 +1379,8 @@ func TestPrintingPress_OperationCallbacks(t *testing.T) {
 	require.NotEmpty(t, cbOp.Responses, "callback operation should have responses")
 	assert.Equal(t, "200", cbOp.Responses[0].StatusCode)
 
-	// CallbacksJSON should be populated
-	assert.NotEmpty(t, locateBurger.CallbacksJSON)
-	assert.Contains(t, locateBurger.CallbacksJSON, "burgerCallback")
+	assert.Empty(t, locateBurger.CallbacksJSON)
+	assert.Contains(t, (&contentRenderer{}).operationContent(locateBurger).Callbacks, "burgerCallback")
 
 	// Operations without callbacks should have empty Callbacks
 	var createBurger *OperationPage
