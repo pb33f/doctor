@@ -5,14 +5,16 @@ package changerator
 
 import (
 	"context"
+	"reflect"
+
 	"github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/high"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
 	"github.com/pb33f/libopenapi/what-changed"
 	wcModel "github.com/pb33f/libopenapi/what-changed/model"
-	"reflect"
 )
 
 type nodePropertyChanges struct {
@@ -317,6 +319,20 @@ func PushChangesFromSlice[N v3.Foundational, T what_changed.Changed](ctx context
 }
 
 func ProcessSlice[C what_changed.Changed](ctx context.Context, ch C, t v3.Tardis) {
+	// Older Doctor implementations only expose the line-based lookup.
+	doc := t.GetDoctor()
+	locate := func(node *yaml.Node) []v3.Foundational {
+		if exact, ok := doc.(interface {
+			ModelsForNode(*yaml.Node) []v3.Foundational
+		}); ok {
+			return exact.ModelsForNode(node)
+		}
+		models, err := doc.LocateModel(node)
+		if err != nil {
+			return nil
+		}
+		return models
+	}
 	travel := func(located []v3.Foundational, ch C) {
 		for _, z := range located {
 			nCtx := context.WithValue(ctx, v3.Context, ch)
@@ -332,16 +348,10 @@ func ProcessSlice[C what_changed.Changed](ctx context.Context, ch C, t v3.Tardis
 		for _, x := range ch.GetAllChanges() {
 			if x.NewObject != nil {
 				if hrn, kk := x.NewObject.(low.HasRootNode); kk {
-					located, err := t.GetDoctor().LocateModel(hrn.GetRootNode())
-					if located != nil && err == nil {
-						travel(located, ch)
-					}
+					travel(locate(hrn.GetRootNode()), ch)
 				}
 				if hrn, kk := x.NewObject.(low.HasKeyNode); kk {
-					located, err := t.GetDoctor().LocateModel(hrn.GetKeyNode())
-					if located != nil && err == nil {
-						travel(located, ch)
-					}
+					travel(locate(hrn.GetKeyNode()), ch)
 				}
 			}
 		}
