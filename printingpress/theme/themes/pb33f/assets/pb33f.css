@@ -4,29 +4,6 @@
  * Printing Press no longer uses.
  */
 
-@font-face {
-    font-family: 'BerkeleyMono-Regular';
-    src: url('../../fonts/BerkeleyMono-Regular.woff2') format('woff2'),
-         url('../../fonts/BerkeleyMono-Regular.woff') format('woff');
-}
-
-@font-face {
-    font-family: 'BerkeleyMono-Italic';
-    src: url('../../fonts/BerkeleyMono-Italic.woff2') format('woff2'),
-         url('../../fonts/BerkeleyMono-Italic.woff') format('woff');
-}
-
-@font-face {
-    font-family: 'BerkeleyMono-Bold';
-    src: url('../../fonts/BerkeleyMono-Bold.woff2') format('woff2'),
-         url('../../fonts/BerkeleyMono-Bold.woff') format('woff');
-}
-
-@font-face {
-    font-family: 'BerkeleyMono-BoldItalic';
-    src: url('../../fonts/BerkeleyMono-BoldItalic.woff2') format('woff2');
-}
-
 /* Palettes and tokens. */
 html {
     --small-view: 1000px;
