@@ -5,6 +5,7 @@
 package content
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/pb33f/testify/assert"
@@ -179,4 +180,76 @@ func TestFrontMatterIndentedDelimiters(t *testing.T) {
 	require.ErrorIs(t, err, ErrFrontMatterUnclosed)
 	assert.True(t, present)
 	assert.Empty(t, body)
+}
+
+func TestParseMalformedQuotedParameter(t *testing.T) {
+	for _, separator := range []string{"\nImportant paragraph.\n", " More text "} {
+		first := "{{< callout title=\"oops >}}" + separator
+		nodes := Parse(first+"{{< icon name=\"check\" >}}", known("callout", "icon"))
+		require.Len(t, nodes, 2)
+		assert.Equal(t, first, nodes[0].Text)
+		require.NotNil(t, nodes[1].Shortcode)
+		assert.Equal(t, "check", nodes[1].Shortcode.Params.Get("name"))
+	}
+	self, ok := readTag("{{< card href= />}}", 0)
+	require.True(t, ok)
+	assert.True(t, self.self)
+	assert.Empty(t, self.params.Get("href"))
+	row, ok := readTag("{{< card href= title=\"X\" >}}", 0)
+	require.True(t, ok)
+	assert.Empty(t, row.params.Get("href"))
+	assert.Equal(t, "X", row.params.Get("title"))
+	root, ok := readTag("{{< card href=/ >}}", 0)
+	require.True(t, ok)
+	assert.Equal(t, "/", root.params.Get("href"))
+}
+
+func TestParseEscapedTagParity(t *testing.T) {
+	for i := 0; i < 5; i++ {
+		body := strings.Repeat("\\", i) + "{{< icon name=check >}}"
+		found := shortcodes(Parse(body, known("icon")))
+		assert.Len(t, found, 1-i%2, body)
+	}
+}
+
+func TestParseFenceBoundaries(t *testing.T) {
+	body := "> ~~~go\n> line 1\n~~~\n{{< callout >}}\ninside fence\n{{< /callout >}}\n~~~\n"
+	assert.Empty(t, shortcodes(Parse(body, known("callout", "go"))))
+	fences := Fences(body)
+	require.Len(t, fences, 1)
+	assert.Equal(t, "{{< callout >}}\ninside fence\n{{< /callout >}}\n", fences[0].Code)
+
+	fences = Fences("~~~\x60\ncode\n~~~\n\n\x60\x60\x60~\ncode\n\x60\x60\x60\n")
+	require.Len(t, fences, 2)
+	assert.Equal(t, "~~~", fences[0].Marker)
+	assert.Equal(t, "\x60", fences[0].Language)
+	assert.Equal(t, "\x60\x60\x60", fences[1].Marker)
+	assert.Equal(t, "~", fences[1].Language)
+	for _, body := range []string{
+		">\t~~~figure\n>\t{}\n>\t~~~\n",
+		"- Item\n\n\t~~~figure\n\t{}\n\t~~~\n",
+	} {
+		found := shortcodes(Parse(body, known("figure")))
+		require.Len(t, found, 1, body)
+		assert.Equal(t, "figure", found[0].Name)
+		assert.Equal(t, strings.Index(body, "~~~"), found[0].Offset)
+		assert.Equal(t, "{}", string(found[0].Body))
+	}
+}
+
+func TestParseIndentedRunAfterShortcode(t *testing.T) {
+	for _, prefix := range []string{"", "> "} {
+		body := prefix + "{{< callout >}}\n" + prefix + "    {{< icon >}}\n" + prefix + "    {{< partial note.md >}}\n" + prefix + "{{< /callout >}}"
+		found := shortcodes(Parse(body, known("callout", "icon", "partial")))
+		require.Len(t, found, 1, body)
+		assert.Empty(t, found[0].Children())
+		assert.Empty(t, shortcodes(Parse(body, known("partial"))))
+	}
+}
+
+func TestParseIndentedRunAfterMultilineTag(t *testing.T) {
+	body := "Text.\n{{< callout\n  title=\"Example\" >}}\n    {{< icon >}}\n{{< /callout >}}"
+	found := shortcodes(Parse(body, known("callout", "icon")))
+	require.Len(t, found, 1)
+	assert.Empty(t, found[0].Children())
 }

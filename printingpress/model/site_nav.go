@@ -55,6 +55,9 @@ type SiteNavTab struct {
 	// landing page's in nav.yaml. Empty when none names one.
 	Icon     string            `json:"icon,omitempty"`
 	Sections []*SiteNavSection `json:"sections,omitempty"`
+	// HasLandingPage distinguishes an authored HTML page from a shortcut
+	// to the first visible child.
+	HasLandingPage bool `json:"hasLandingPage,omitempty"`
 	// MarkdownHref keeps the authored landing page when Href falls back to a public page.
 	MarkdownHref string `json:"markdownHref,omitempty"`
 }

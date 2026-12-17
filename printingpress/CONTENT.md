@@ -63,7 +63,9 @@ titles stay in separate tabs unless both folders explicitly set the same
 that. The build fails if the configured file is missing or the YAML is
 invalid. A page omitted from this file still builds. The engine warns
 about each omitted page unless it is hidden. Page paths are relative to
-the file that defines the navigation.
+the file that defines the navigation. An explicit tab landing page appears in
+reading order even if it has only HTML. The engine warns and skips links
+that contain ASCII controls or use a script or data URL.
 
 ```yaml
 tabs:
@@ -171,8 +173,11 @@ code, escape the opening braces with a backslash, as in
 `\{{< icon "rocket" >}}`. An unknown name stays text.
 
 `{{< partial "path.md" >}}` includes another file before anything else runs.
-Includes nest up to 8 deep. A partial can set `audience` in its front
-matter to limit who sees it. Nested partials inherit this limit.
+Use a relative file path inside `_partials/` or `docs/_partials/`. The first
+directory takes precedence. URLs, absolute paths, `..` segments and
+symlinks that leave the partial directory are invalid. A partial takes
+no closing tag. Includes nest up to 8 deep. A partial can set `audience`
+in its front matter to limit who sees it. Nested partials inherit this limit.
 
 Each shortcode has `name.html` for the HTML page and, optionally, `name.md`
 for `page.md`. Without `name.md`, `page.md` gets the inner Markdown.
@@ -185,11 +190,11 @@ for `page.md`. Without `name.md`, `page.md` gets the inner Markdown.
 | `tabs`, `tab` | `tab`: `title` | Tabs; works without script. |
 | `code-group` | | The code blocks inside it as tabs. |
 | `steps`, `step` | `step`: `title` | A numbered procedure. |
-| `cards`, `card` | `cards`: `layout` (`grid`, `list`, `path`), `columns`. `card`: `title`, `href`, `icon`, `image`, `command`, `prompt`. | Link cards. |
+| `cards`, `card` | `cards`: `layout` (`grid`, `list`, `path`), `columns` (positive integer). `card`: `title`, `href`, `icon`, `image`, `command`, `prompt`. | Link cards. |
 | `card-plain` | as `card` | A card with no link. |
 | `accordion`, `item` | `title`, `open` | Collapsible sections. |
 | `figure` | `src`, `alt`, `caption` | An image with a caption. |
-| `video` | `src`, `youtube`, `vimeo`, `poster`, `seconds`, `title`, `width`, `height` | A video. |
+| `video` | `src`, `youtube` (video ID), `vimeo` (numeric ID), `poster`, `seconds`, `title`, `width`, `height` | A video. |
 | `icon` | `name` | An inline icon. |
 | `operation` | `id`, `service` | An API operation, embedded: method, path, summary, parameters, request body, responses, and a link to its page. |
 
@@ -204,6 +209,10 @@ for `page.md`. Without `name.md`, `page.md` gets the inner Markdown.
 | `.Params` | The parameters, in order. `.Params.Get "key"`. |
 | `.Data` | The fenced form's JSON body. |
 | `.Get "key"`, `.Has "key"` | A parameter, else a JSON field. |
+| `.PositiveInt "key"` | A positive integer value, or zero. |
+| `.VideoID "youtube"`, `.VideoID "vimeo"` | A video ID for an embed, or empty for invalid input. |
+| `.MarkdownDestination value` | A URL or file path escaped for a Markdown link. |
+| `.MarkdownLabel value` | A single line of text escaped for a link or image label. |
 | `.Inner` | The content between the tags: HTML in `name.html`, Markdown in `name.md`. |
 | `.Children` | The shortcodes directly inside, for a parent to lay out (tabs, steps). |
 | `.ID` | A unique ID on the page. |

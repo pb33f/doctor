@@ -8,9 +8,9 @@ import (
 	"cmp"
 	"net/url"
 	"slices"
+	"strings"
 
 	"golang.org/x/net/html"
-	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -77,6 +77,19 @@ func splitMarkdownHref(raw string) (target, suffix string) {
 	return target, suffix
 }
 
+// Keep existing URL escapes and query strings when putting a destination
+// between parentheses in Markdown.
+var markdownDestination = strings.NewReplacer(
+	" ", "%20", "\t", "%09", "\r", "%0D", "\n", "%0A",
+	"(", "%28", ")", "%29", "<", "%3C", ">", "%3E", "\\", "%5C",
+)
+
+var markdownLabelEscapes = strings.NewReplacer("\\", "\\\\", "[", "\\[", "]", "\\]")
+
+func markdownLinkLabel(value string) string {
+	return markdownLabelEscapes.Replace(singleLine(value))
+}
+
 type markdownEdit struct {
 	start, end int
 	text       string
@@ -87,7 +100,7 @@ type markdownEdit struct {
 // already rewrites Markdown links in its AST, so only raw images need this
 // pass when rewriteLink is nil.
 func rewriteMarkdownSource(body string, rewriteLink, rewriteImage func(string) (string, bool)) string {
-	rawImages := strings.Contains(body, "<") && strings.Contains(strings.ToLower(body), "<img")
+	rawImages := rewriteImage != nil && strings.Contains(body, "<") && strings.Contains(strings.ToLower(body), "<img")
 	if !rawImages && (rewriteLink == nil || !strings.ContainsAny(body, "[\n")) {
 		return body
 	}

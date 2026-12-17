@@ -77,7 +77,7 @@ var ErrFrontMatterUnrecognized = errors.New("front matter did not contain recogn
 // block is never returned as page text. Callers should skip pages on decode
 // errors. ErrFrontMatterUnrecognized is a warning for unknown fields.
 func ParseFrontMatter(raw string) (body string, meta FrontMatter, hasMeta bool, err error) {
-	raw = strings.TrimPrefix(raw, "\ufeff")
+	raw = strings.ReplaceAll(strings.TrimPrefix(raw, "\ufeff"), "\r\n", "\n")
 	header, rest, ok := strings.Cut(raw, "\n")
 	if !ok || strings.TrimSpace(header) != "---" {
 		return raw, meta, false, nil
@@ -87,7 +87,7 @@ func ParseFrontMatter(raw string) (body string, meta FrontMatter, hasMeta bool, 
 		return "", meta, true, ErrFrontMatterUnclosed
 	}
 	block := rest[:end]
-	body = strings.ReplaceAll(rest[end+delimiterLen:], "\r\n", "\n")
+	body = rest[end+delimiterLen:]
 	var doc yaml.Node
 	decoder := yaml.NewDecoder(strings.NewReader(block))
 	if err := decoder.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {

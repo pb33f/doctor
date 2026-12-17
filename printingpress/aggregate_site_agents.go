@@ -192,20 +192,20 @@ func writeAgentNavItems(builder *strings.Builder, items []*ppmodel.SiteNavItem, 
 
 func agentHeadingLink(title string, landing *ppmodel.ContentPage, listed map[string]struct{}) string {
 	if landing == nil {
-		return title
+		return singleLine(title)
 	}
 	listed[landing.MarkdownHref] = struct{}{}
-	return "[" + title + "](" + escapeContentPath(landing.MarkdownHref) + ")"
+	return "[" + markdownLinkLabel(title) + "](" + escapeContentPath(landing.MarkdownHref) + ")"
 }
 
 func writeAgentPageLine(builder *strings.Builder, indent, title, href, description string) {
 	builder.WriteString(indent)
 	builder.WriteString("- [")
-	builder.WriteString(title)
+	builder.WriteString(markdownLinkLabel(title))
 	builder.WriteString("](")
-	builder.WriteString(escapeContentPath(href))
+	builder.WriteString(markdownDestination.Replace(escapeContentPath(href)))
 	builder.WriteString(")")
-	if description != "" {
+	if description = singleLine(description); description != "" {
 		builder.WriteString(" — ")
 		builder.WriteString(description)
 	}

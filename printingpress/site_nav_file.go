@@ -14,6 +14,7 @@ import (
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/doctor/printingpress/render"
 	"github.com/pb33f/go-yaml"
 )
 
@@ -176,6 +177,7 @@ func buildSiteNavFromFile(file *siteNavFile, resolver *siteNavFileResolver) *ppm
 		}
 		if page := resolver.page(fileTab.Page); page != nil {
 			tab.Href, tab.MarkdownHref = landingLinks(page)
+			tab.HasLandingPage = tab.Href != ""
 			tab.Icon = strings.TrimSpace(page.Icon)
 		}
 		for _, fileSection := range fileTab.Sections {
@@ -225,10 +227,15 @@ func (r *siteNavFileResolver) items(fileItems []siteNavFileItem) []*ppmodel.Site
 			}
 			items = append(items, item)
 		case strings.TrimSpace(fileItem.Link) != "":
-			if title == "" {
-				title = strings.TrimSpace(fileItem.Link)
+			href := strings.TrimSpace(fileItem.Link)
+			if string(render.SpecURL(href)) != href {
+				r.warn("nav.yaml contains an unsafe link, skipping it", href)
+				continue
 			}
-			items = append(items, &ppmodel.SiteNavItem{Kind: ppmodel.SiteNavItemLink, Title: title, Href: strings.TrimSpace(fileItem.Link)})
+			if title == "" {
+				title = href
+			}
+			items = append(items, &ppmodel.SiteNavItem{Kind: ppmodel.SiteNavItemLink, Title: title, Href: href})
 		case len(fileItem.Items) > 0:
 			group := &ppmodel.SiteNavItem{Kind: ppmodel.SiteNavItemGroup, Title: title}
 			if page := r.page(fileItem.Page); page != nil {

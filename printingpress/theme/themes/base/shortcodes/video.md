@@ -1,1 +1,6 @@
-[Video{{with .Get "title"}}: {{.}}{{end}}{{with .Get "seconds"}} ({{.}} seconds){{end}}]({{if .Has "youtube"}}https://www.youtube.com/watch?v={{.Get "youtube"}}{{else if .Has "vimeo"}}https://vimeo.com/{{.Get "vimeo"}}{{else}}{{or (.Get "src") (.Get "video")}}{{end}})
+{{- $src := or (.Get "src") (.Get "video") -}}
+{{- $youtube := .VideoID "youtube" -}}
+{{- $vimeo := .VideoID "vimeo" -}}
+{{- if or $src $youtube $vimeo -}}
+[Video{{with .Get "title"}}: {{$.MarkdownLabel .}}{{end}}{{with .Get "seconds"}} ({{$.MarkdownLabel .}} seconds){{end}}]({{if $youtube}}https://www.youtube.com/watch?v={{$youtube}}{{else if $vimeo}}https://vimeo.com/{{$vimeo}}{{else}}{{.MarkdownDestination $src}}{{end}})
+{{- end -}}
