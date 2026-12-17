@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
@@ -19,25 +20,26 @@ const (
 // applySite settles what a directory build is, and gives the catalog model its
 // kind, title, brand and navigation tree. It runs once content pages and
 // services are known, because a directory with no specs is a docs site.
-func (ap *AggregatePrintingPress) applySite(catalog *ppmodel.CatalogSite) {
+func (ap *AggregatePrintingPress) applySite(catalog *ppmodel.CatalogSite) error {
 	if catalog == nil {
-		return
+		return nil
 	}
 	catalog.Kind = ap.resolveSiteKind(catalog)
 	if strings.TrimSpace(ap.config.Title) == "" {
 		catalog.Title = siteTitleFallback(catalog.Kind)
 	}
 	catalog.Brand = cloneSiteBrand(ap.config.Brand)
-	catalog.Nav = ap.buildNav(catalog)
+	nav, err := ap.buildNav(catalog)
+	catalog.Nav = nav
+	return err
 }
 
 // buildNav builds the navigation tree. A catalog keeps one tab of guides and
 // services. A docs site uses nav.yaml when there is one, and its folders
-// otherwise. A nav.yaml that cannot be read is logged, and the folder
-// navigation is used.
-func (ap *AggregatePrintingPress) buildNav(catalog *ppmodel.CatalogSite) *ppmodel.SiteNav {
+// otherwise. A malformed or missing configured file fails the build.
+func (ap *AggregatePrintingPress) buildNav(catalog *ppmodel.CatalogSite) (*ppmodel.SiteNav, error) {
 	if !catalog.Kind.IsDocs() {
-		return buildCatalogNav(catalog)
+		return buildCatalogNav(catalog), nil
 	}
 	warn := func(message, context string) {
 		if ap.config.Logger != nil {
@@ -46,12 +48,19 @@ func (ap *AggregatePrintingPress) buildNav(catalog *ppmodel.CatalogSite) *ppmode
 	}
 	if navPath := findSiteNavFile(ap.config.NavPath, ap.config.ScanRoot); navPath != "" {
 		file, err := readSiteNavFile(navPath)
-		if err == nil {
-			return buildSiteNavFromFile(file, newSiteNavFileResolver(navPath, catalog, warn))
+		if err != nil {
+			return nil, fmt.Errorf("reading navigation %s: %w", navPath, err)
 		}
-		warn("nav.yaml could not be read; using the folder navigation", navPath+": "+err.Error())
+		resolver := newSiteNavFileResolver(navPath, catalog, warn)
+		nav := buildSiteNavFromFile(file, resolver)
+		for _, page := range catalog.ContentPages {
+			if page != nil && !page.Hidden && !resolver.listed[page] {
+				warn("page is missing from nav.yaml; building without navigation", page.SourcePath)
+			}
+		}
+		return nav, nil
 	}
-	return buildDocsFolderNav(catalog)
+	return buildDocsFolderNav(catalog), nil
 }
 
 // resolveSiteKind uses the configured kind when there is one. Otherwise a

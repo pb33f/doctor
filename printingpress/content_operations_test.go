@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
@@ -138,9 +139,9 @@ func TestOperationEmbed_DocsSite(t *testing.T) {
 	warnings := logs.String()
 	assert.Contains(t, warnings, "embeds.md:")
 	assert.Contains(t, warnings, `operation embed: operation \"noSuchThing\" not found`)
-	// The HTML, LLM and model passes each collect the pages once. Within one
-	// collection, the page.md and HTML passes warn once between them.
-	assert.Equal(t, 3, bytes.Count(logs.Bytes(), []byte(`noSuchThing`)), "each reference warns once per collection")
+	// The combined HTML and LLM output and the model each collect the pages
+	// once. Within one collection the Markdown and HTML passes warn once.
+	assert.Equal(t, 2, bytes.Count(logs.Bytes(), []byte(`noSuchThing`)), "each reference warns once per collection")
 
 	md := readOutput(t, outputDir, "guides/embeds.md")
 	assert.Contains(t, md, "**Operation `createBurger`:** `POST /burgers`. Create a burger")
@@ -171,7 +172,7 @@ paths:
 webhooks:
   ping:
     post: {operationId: pingHook, responses: {}}
-`))
+`), "")
 	require.NoError(t, err)
 	require.Len(t, ops, 4)
 	assert.Equal(t, "post-a", ops[0].Href)
@@ -179,7 +180,7 @@ webhooks:
 	assert.Equal(t, "same-2", ops[2].Href, "a repeated slug gets a suffix, as the model gives it")
 	assert.True(t, ops[3].Webhook)
 
-	none, err := indexOpenAPIOperations([]byte("asyncapi: 3.0.0\n"))
+	none, err := indexOpenAPIOperations([]byte("asyncapi: 3.0.0\n"), "")
 	require.NoError(t, err)
 	assert.Empty(t, none, "a document that is not OpenAPI has no operations")
 }
@@ -208,4 +209,81 @@ func TestOperationEmbed_SingleSpecUsesItsModel(t *testing.T) {
 	assert.Contains(t, page.BodyHTML, `href="`+relativeContentHref(page.Href, "operations/get-burger.html")+`"`)
 	assert.Contains(t, page.Markdown, "- Reference: [GET /burgers/{burgerId}]("+relativeContentHref(page.Href, "operations/get-burger.md")+")")
 	assert.NotContains(t, page.Markdown, "- API:", "a site with one API does not name it")
+}
+
+func TestOperationEmbed_FollowsExternalPathAndParameterRefs(t *testing.T) {
+	root := t.TempDir()
+	writeAggregateSpecDocument(t, root, "services/notes/openapi.yaml", `openapi: 3.1.0
+info: {title: Notes, version: '1'}
+paths:
+  /notes:
+    $ref: './paths/notes.yaml'
+  /notes/recent:
+    get:
+      operationId: recentNotes
+      parameters:
+        - $ref: './parameters.yaml#/Limit'
+      responses:
+        '200': {description: recent}
+`)
+	writeFile(t, filepath.Join(root, "services", "notes", "paths", "notes.yaml"), `get:
+  operationId: listNotes
+  summary: List all notes
+  responses:
+    '200': {description: all}
+`)
+	writeFile(t, filepath.Join(root, "services", "notes", "parameters.yaml"), `Limit:
+  in: query
+  name: limit
+  description: Maximum notes
+  schema: {type: integer}
+`)
+	writeFile(t, filepath.Join(root, "docs", "notes.md"), `---
+title: Notes
+---
+{{< operation "listNotes" >}}
+
+{{< operation "recentNotes" >}}
+`)
+	cfg := &AggregatePrintingPressConfig{SiteKind: ppmodel.SiteKindDocs, BuildMode: AggregateBuildModeFast, StateStore: NewMemorySpecStateStore()}
+	_, out := buildDocsSiteFixture(t, root, cfg)
+	page := readOutput(t, out, "notes.html")
+	assert.Contains(t, page, `<p class="pp-operation-embed-summary">List all notes</p>`)
+	assert.Contains(t, page, `<td>query</td><td>integer</td><td>Maximum notes</td>`)
+	assert.NotContains(t, page, "pp-operation-embed-missing")
+	links := regexp.MustCompile(`<a class="pp-operation-embed-path" href="([^"]+)"`).FindAllStringSubmatch(page, -1)
+	require.Len(t, links, 2)
+	for _, link := range links {
+		assert.FileExists(t, filepath.Join(out, filepath.FromSlash(resolvePageHref(page, "notes.html", link[1]))))
+	}
+	md := readOutput(t, out, "notes.md")
+	assert.Contains(t, md, "List all notes")
+	assert.Contains(t, md, "(query, integer)")
+	for _, name := range []string{"docs/notes.md", "services/notes/paths/notes.yaml"} {
+		writeGoldenFile(t, root, name, strings.ReplaceAll(readOutput(t, root, name), "listNotes", "getNotes"))
+	}
+	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
+	require.NoError(t, err)
+	_, err = ap.PrintHTML()
+	require.NoError(t, err)
+	newPage := readOutput(t, out, "notes.html")
+	href := hrefOf(t, newPage, `<a class="pp-operation-embed-path" href="([^"]+)"`)
+	require.NotEqual(t, links[0][1], href)
+	assert.FileExists(t, filepath.Join(out, filepath.FromSlash(resolvePageHref(newPage, "notes.html", href))))
+}
+
+func TestIndexOpenAPIOperations_ReportsUnresolvedExternalRefs(t *testing.T) {
+	ops, err := indexOpenAPIOperations([]byte(`openapi: 3.1.0
+info: {title: Notes, version: '1'}
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      parameters: [{$ref: './missing.yaml#/Limit'}]
+      responses:
+        '200': {description: ok}
+`), t.TempDir())
+	require.ErrorContains(t, err, "external $ref")
+	require.Len(t, ops, 1)
+	assert.Equal(t, "listNotes", ops[0].ID)
 }

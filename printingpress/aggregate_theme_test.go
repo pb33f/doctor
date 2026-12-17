@@ -64,14 +64,21 @@ func TestSiteLayoutsFolderOverridesTheTheme(t *testing.T) {
 	assert.Contains(t, welcome, `class="simple-header"`, "the rest still comes from the theme")
 }
 
-func TestBrokenTemplateSkipsOnlyItsPage(t *testing.T) {
+func TestBrokenTemplateFailsBuildAndRemovesStalePage(t *testing.T) {
 	root := writeDocsTreeFixture(t)
-	writeGoldenFile(t, root, "layouts/layout.html", `{{if eq .Page.RelPath "welcome.html"}}{{.Missing}}{{end}}{{template "engine-layout.html" .}}`)
-
-	_, outputDir := buildDocsSiteFixture(t, root, nil)
-	assert.NoFileExists(t, filepath.Join(outputDir, "welcome.html"), "the page whose template fails is skipped")
-	assert.FileExists(t, filepath.Join(outputDir, "getting-started", "install.html"), "the other pages build")
-	assert.FileExists(t, filepath.Join(outputDir, "index.html"))
+	output := t.TempDir()
+	ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: output, StateSQLitePath: filepath.Join(t.TempDir(), "state.db")})
+	require.NoError(t, err)
+	_, err = ap.PrintHTML()
+	require.NoError(t, err)
+	file := filepath.Join(output, "welcome.html")
+	require.FileExists(t, file)
+	writeGoldenFile(t, root, "layouts/layout.html", "{{if eq .Page.RelPath \"welcome.html\"}}\n{{.Missing}}{{end}}{{template \"engine-layout.html\" .}}")
+	_, err = ap.PrintHTML()
+	require.ErrorContains(t, err, "layout.html:2")
+	assert.ErrorContains(t, err, "welcome.html")
+	assert.NoFileExists(t, file)
+	assert.FileExists(t, filepath.Join(output, "index.html"))
 }
 
 func TestUnknownThemeFailsTheBuildWithTheChoices(t *testing.T) {

@@ -33,7 +33,8 @@ func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.Ca
 	if stack, err := ap.themeStack(); err == nil {
 		pp.contentTheme = stack
 	}
-	pp.operations = newCatalogOperationIndex(root, catalog, pp.warnContentPage)
-	pp.collectContentPages()
-	return pp.site.ContentPages, pp.contentHome
+	ap.embedHashes = make(map[string]string)
+	pp.operations = newCatalogOperationIndex(root, catalog, pp.warnContentPage, ap.embedHashes)
+	pages, _ := pp.resolveContentPagesForSite(ap.resolveSiteKind(catalog).IsDocs())
+	return splitContentHome(pages)
 }

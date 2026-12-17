@@ -112,7 +112,7 @@ func catalogRootContent(catalog *ppmodel.CatalogSite, disableSkippedRendering bo
 		view.Warnings = catalogWarnings(catalog.Warnings)
 	}
 	if catalog.Kind.IsDocs() {
-		if catalog.HomePage != nil {
+		if catalog.HomePage != nil && catalog.HomePage.Audience.ForHumans() {
 			view.Home = &render.PageData[*ppmodel.ContentPage]{Page: catalog.HomePage}
 		}
 		view.HomeCards = docsNavItemCards(".", docsHomeCardItems(catalog.Nav))
