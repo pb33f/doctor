@@ -5,6 +5,7 @@ package changerator
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	drModel "github.com/pb33f/doctor/model"
@@ -85,4 +86,51 @@ func TestResolveParameterName_ReturnsName(t *testing.T) {
 func TestResolveParameterName_UnknownPath(t *testing.T) {
 	cr := &Changerator{}
 	assert.Equal(t, "", cr.ResolveParameterName("$.nonexistent.parameters[0]"))
+}
+
+func TestPathItemParametersKeepTheirOwners(t *testing.T) {
+	const before = `{"openapi":"3.1.0","info":{"title":"ledger","version":"1"},"paths":{"/ledger":{"parameters":[{"name":"amount","in":"query","schema":{"type":"integer","maximum":10}},{"name":"tax","in":"query","schema":{"type":"integer","maximum":10}}],"post":{"responses":{"204":{"description":"OK"}}}}}}`
+	const after = `{"openapi":"3.1.0","info":{"title":"ledger","version":"1"},"paths":{"/ledger":{"parameters":[{"name":"tax","in":"query","schema":{"type":"integer","maximum":9}},{"name":"amount","in":"query","schema":{"type":"integer","maximum":9}}],"post":{"responses":{"204":{"description":"OK"}}}}}}`
+	for _, pretty := range []bool{false, true} {
+		layout := func(input string) string {
+			if pretty {
+				return strings.ReplaceAll(input, ",", ",\n")
+			}
+			return input
+		}
+		c, changes := buildComparisonGraph(t, layout(before), layout(after))
+		rows := changes.GetAllChanges()
+		require.Len(t, rows, 2)
+		var paths []string
+		for _, row := range rows {
+			require.True(t, row.Breaking)
+			paths = append(paths, row.Path)
+			uses := row.GetUses()
+			require.Len(t, uses, 1)
+			owner := strings.TrimSuffix(row.Path, ".schema")
+			name := c.ResolveParameterName(owner)
+			require.NotEmpty(t, name)
+			require.Contains(t, uses[0].Identity, "query="+name)
+		}
+		require.ElementsMatch(t, []string{"$.paths['/ledger'].parameters[0].schema", "$.paths['/ledger'].parameters[1].schema"}, paths)
+		require.Equal(t, "tax", c.ResolveParameterName("$.paths['/ledger'].parameters[0]"))
+		require.Equal(t, "amount", c.ResolveParameterName("$.paths['/ledger'].parameters[1]"))
+	}
+}
+
+func TestPathItemParameterDescriptionStaysOnParameter(t *testing.T) {
+	const before = `openapi: 3.1.0
+info: {title: ledger, version: '1'}
+paths:
+  /ledger:
+    parameters:
+      - {name: amount, in: query, description: original, schema: {type: integer}}
+    get:
+      responses:
+        '200': {description: OK}`
+	_, changes := buildComparisonGraph(t, before, strings.Replace(before, "original", "new", 1))
+	rows := changes.GetAllChanges()
+	require.Len(t, rows, 1)
+	require.Equal(t, "$.paths['/ledger'].parameters[0]", rows[0].Path)
+	require.False(t, rows[0].Breaking)
 }
