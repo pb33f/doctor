@@ -63,3 +63,33 @@ func TestAddLineObject_AfterWalkStillDeduplicates(t *testing.T) {
 	walker.addLineObject(100000, second, nil)
 	assert.Len(t, walker.lineObjects[100000], 2)
 }
+
+func TestCollectorWithoutRootIndex(t *testing.T) {
+	spec, err := os.ReadFile("../test_specs/petstorev3.json")
+	require.NoError(t, err)
+	doc, err := libopenapi.NewDocument(spec)
+	require.NoError(t, err)
+	model, err := doc.BuildV3Model()
+	require.NoError(t, err)
+
+	config := &DrConfig{UseSchemaCache: true, DeterministicPaths: true}
+	indexed := NewDrDocumentWithConfig(model, config)
+	defer indexed.Release()
+	require.NotEmpty(t, indexed.Schemas)
+
+	// A missing capacity hint must not change which source positions survive.
+	var unindexed DrDocument
+	unindexed.walkV3WithConfig(&model.Model, config)
+	defer unindexed.Release()
+	require.Len(t, unindexed.Schemas, len(indexed.Schemas))
+	require.Len(t, unindexed.Parameters, len(indexed.Parameters))
+	require.Len(t, unindexed.MediaTypes, len(indexed.MediaTypes))
+	positions := func(d *DrDocument) map[*yaml.Node]int {
+		nodes := make(map[*yaml.Node]int)
+		for _, schema := range d.Schemas {
+			nodes[schema.GetValueNode()]++
+		}
+		return nodes
+	}
+	require.Equal(t, positions(indexed), positions(&unindexed))
+}
