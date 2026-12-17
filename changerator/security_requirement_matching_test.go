@@ -50,7 +50,7 @@ components:
             write: Write access
             admin: Admin access`
 
-	cd, docChanges := buildSecurityRequirementChangerator(t, ymlLeft, ymlRight)
+	cd, docChanges := buildComparisonGraph(t, ymlLeft, ymlRight)
 
 	require.Len(t, docChanges.SecurityRequirementChanges, 1)
 	assertSecurityRequirementPaths(t, docChanges.SecurityRequirementChanges[0], "$.security[1]")
@@ -106,7 +106,7 @@ components:
             write: Write access
             admin: Admin access`
 
-	cd, docChanges := buildSecurityRequirementChangerator(t, ymlLeft, ymlRight)
+	cd, docChanges := buildComparisonGraph(t, ymlLeft, ymlRight)
 
 	require.NotNil(t, docChanges.PathsChanges)
 	require.Contains(t, docChanges.PathsChanges.PathItemsChanges, "/burgers")
@@ -118,7 +118,7 @@ components:
 	assert.True(t, hasChangedNode(cd.ChangedNodes, "$.paths['/burgers'].get.security[1]"))
 }
 
-func buildSecurityRequirementChangerator(t *testing.T, ymlLeft, ymlRight string) (*Changerator, *whatChangedModel.DocumentChanges) {
+func buildComparisonGraph(t *testing.T, ymlLeft, ymlRight string) (*Changerator, *whatChangedModel.DocumentChanges) {
 	t.Helper()
 
 	l, err := libopenapi.NewDocument([]byte(ymlLeft))

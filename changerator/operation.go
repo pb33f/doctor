@@ -86,15 +86,7 @@ func (t *Changerator) VisitOperation(ctx context.Context, obj *v3.Operation) {
 
 		if len(changes.ParameterChanges) > 0 {
 			if len(obj.Parameters) > 0 {
-				usedParameters := make([]bool, len(obj.Parameters))
-				for i := range changes.ParameterChanges {
-					parameter := matchOperationParameterChange(obj.Parameters, changes.ParameterChanges[i], usedParameters, i)
-					if parameter == nil {
-						continue
-					}
-					nCtx = context.WithValue(ctx, v3.Context, changes.ParameterChanges[i])
-					parameter.Travel(nCtx, t)
-				}
+				t.visitParameters(ctx, obj.Parameters, changes.ParameterChanges)
 			} else {
 				nCtx = context.WithValue(ctx, v3.Context, changes.ParameterChanges)
 				PushChangesFromSlice(nCtx, obj, []*model.ParameterChanges{}, "", "")
@@ -160,6 +152,17 @@ func (t *Changerator) VisitOperation(ctx context.Context, obj *v3.Operation) {
 		}
 		if changes.ExtensionChanges != nil {
 			HandleExtensions(ctx, obj, changes.ExtensionChanges)
+		}
+	}
+}
+
+// Match against the revised owner before visiting nested schema and content
+// changes. A child node alone cannot identify its containing parameter.
+func (t *Changerator) visitParameters(ctx context.Context, params []*v3.Parameter, changes []*model.ParameterChanges) {
+	used := make([]bool, len(params))
+	for i, change := range changes {
+		if param := matchOperationParameterChange(params, change, used, i); param != nil {
+			param.Travel(context.WithValue(ctx, v3.Context, change), t)
 		}
 	}
 }
