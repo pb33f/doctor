@@ -19,6 +19,21 @@ func (t *Changerator) VisitParameter(ctx context.Context, obj *v3.Parameter) {
 			name = obj.Value.Name
 		}
 		if name != "" {
+			// The name alone is stable across reordering only when it
+			// identifies a single location in this parameter list.
+			var siblings []*v3.Parameter
+			switch parent := obj.Parent.(type) {
+			case *v3.Operation:
+				siblings = parent.Parameters
+			case *v3.PathItem:
+				siblings = parent.Parameters
+			}
+			for _, other := range siblings {
+				if other != obj && parameterName(other) == name && parameterIn(other) != parameterIn(obj) {
+					name = parameterIn(obj) + "=" + name
+					break
+				}
+			}
 			paramPath := obj.GenerateJSONPath()
 			t.mutex.Lock()
 			if t.ParameterNames == nil {

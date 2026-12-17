@@ -247,6 +247,24 @@ func sameNameParameterIndex(parameters []*v3.Parameter, used []bool, change *mod
 		if edit == nil {
 			continue
 		}
+		// The comparator retains the right-hand field even when an
+		// annotation is removed and has no revised source coordinates.
+		if edit.NewObject != nil {
+			if idx := findUnmatchedParameterIndex(parameters, used, func(p *v3.Parameter) bool {
+				if parameterName(p) != change.Name || p.Value.GoLow() == nil {
+					return false
+				}
+				param := p.Value.GoLow()
+				switch edit.NewObject {
+				case param.GetDescription(), param.GetRequired(), param.GetDeprecated(), param.GetStyle(),
+					param.GetExplode(), param.GetAllowEmptyValue(), param.GetAllowReserved(), param.GetExample():
+					return true
+				}
+				return false
+			}); idx >= 0 {
+				return idx
+			}
+		}
 		for _, use := range edit.GetUses() {
 			if i := strings.LastIndex(use.Identity, "/parameters/"); i >= 0 {
 				location, _, ok := strings.Cut(use.Identity[i+len("/parameters/"):], "=")
