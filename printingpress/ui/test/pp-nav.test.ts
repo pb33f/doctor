@@ -20,7 +20,7 @@ describe('pp-nav', () => {
   });
 
   it('keeps the nav the server wrote until the nav data arrives, then draws the same rows', async () => {
-    document.body.innerHTML = `<pp-nav id="pp-nav" data-active="create-burger" data-pp-owner="page" data-pp-ssr><a class="nav-home" href="index.html"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>API OVERVIEW</a><div class="nav-section nav-operations-section"><h4>Operations</h4><pp-nav-tag data-pp-owner="pp-nav" data-pp-ssr><div class="tag-header active"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Burgers</span></span></div><div class="tag-body"><ul><li><a href="operations/create-burger.html" class="active"><span class="op-title">Create a new burger</span><pp-http-method mode="nav-naked" method="POST" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="pp-http-method__naked post">POST</span></pp-http-method></a></li></ul></div></pp-nav-tag></div></pp-nav>`;
+    document.body.innerHTML = `<pp-nav id="pp-nav" data-active="create-burger" data-pp-owner="page" data-pp-ssr><a class="nav-home" href="index.html"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>API OVERVIEW</a><div class="nav-section nav-operations-section"><h4>Operations</h4><pp-nav-tag data-pp-owner="pp-nav" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Burgers</span></span></button><div class="tag-body"><ul><li><a href="operations/create-burger.html" class="active"><span class="op-title">Create a new burger</span><pp-http-method mode="nav-naked" method="POST" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="pp-http-method__naked post">POST</span></pp-http-method></a></li></ul></div></pp-nav-tag></div></pp-nav>`;
     const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
     await el.updateComplete;
     const written = el.querySelector('pp-nav-tag');
@@ -38,6 +38,37 @@ describe('pp-nav', () => {
     expect(el.querySelectorAll('pp-nav-tag')).toHaveLength(1);
     expect(tag.querySelector('.tag-header')?.classList.contains('active')).toBe(true);
     expect(tag.querySelector('a.active .op-title')?.textContent).toBe('Create a new burger');
+    const header = tag.querySelector<HTMLButtonElement>('button.tag-header')!;
+    expect(header.type).toBe('button');
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    header.click();
+    await tag.updateComplete;
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(tag.querySelector('.tag-body')).toBeNull();
+  });
+
+  it.each([true, false])('restores the server filter selection only when focused (%s)', async focused => {
+    document.body.innerHTML = `<button>Elsewhere</button><pp-nav data-pp-ssr>
+      <div class="nav-filter"><input type="search" class="nav-filter-input"></div></pp-nav>`;
+    const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    await el.updateComplete;
+    const before = el.querySelector('input')!;
+    const other = document.querySelector('button')!;
+    before.value = 'pets';
+    (focused ? before : other).focus();
+    before.setSelectionRange(1, 3, 'backward');
+
+    el.setAttribute('data-nav', JSON.stringify([{name: 'Pets', operations: [
+      {method: 'GET', path: '/pets', slug: 'list', summary: 'List pets'},
+    ]}]));
+    await el.updateComplete;
+    const input = el.querySelector('input')!;
+    expect(input.value).toBe('pets');
+    expect(el.querySelector('.nav-filter-list a')?.textContent).toContain('List pets');
+    expect(document.activeElement).toBe(focused ? input : other);
+    if (focused) {
+      expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([1, 3, 'backward']);
+    }
   });
 
   it('filters every operation and model into one flat list, and clears on Escape', async () => {
@@ -70,12 +101,15 @@ describe('pp-nav', () => {
     expect(el.querySelector('.nav-filter-list a')?.getAttribute('title')).toBe('List pets\nGET /pets');
     expect(el.querySelector('.nav-filter-list a')?.classList.contains('active')).toBe(true);
 
+    const status = el.querySelector('[role="status"]')!;
+    expect(status.textContent).toBe('1 result');
     await type('ORDER');
+    expect(status.textContent).toBe('2 results');
     expect([...el.querySelectorAll('.nav-filter-list .op-title')].map((n) => n.textContent)).toEqual(['Cancel every order']);
     expect([...el.querySelectorAll('.nav-filter-list .model-name')].map((n) => n.textContent)).toEqual(['Order']);
 
     await type('nothing-here');
-    expect(el.querySelector('.nav-filter-empty')?.textContent).toContain('nothing-here');
+    expect(status.querySelector('.nav-filter-empty')?.textContent).toContain('nothing-here');
 
     input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
     await el.updateComplete;

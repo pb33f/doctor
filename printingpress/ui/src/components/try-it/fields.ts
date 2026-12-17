@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {html, nothing, type TemplateResult} from 'lit';
-import {exampleText, fieldKey, parseInput, type Choice, type Parameter, type InputSchema} from './request.js';
+import {exampleText, fieldKey, inputType, parseInput, type Choice, type Parameter, type InputSchema} from './request.js';
 
 /** Keep the platform picker and reserve space for one aligned chevron. */
 export function picker(select: TemplateResult) {
@@ -11,18 +11,19 @@ export function picker(select: TemplateResult) {
 }
 
 /** Render native inputs so keyboard navigation and constraint validation also work on phones. */
-export function inputField(p: Parameter, choices?: Choice[]) {
+export function inputField(p: Parameter, choices?: Choice[], multipart = false) {
   const schema: InputSchema = parseInput(p.schema || '{}');
   const key = fieldKey(p);
-  const multiple = schema.type === 'array';
-  const example = p.example ? exampleText(p.example) : schema.example;
+  const kind = inputType(schema);
+  const multiple = kind === 'array';
+  const example = p.example ? exampleText(p.example, multiple) : schema.example;
   const defaultValue = schema.default == null ? '' : String(schema.default);
   const hint = Array.isArray(example) ? example.join('\n') : String(example ?? '');
   const unset = defaultValue ? `Default (${defaultValue})` : 'Not set';
-  const items = choices ?? (schema.enum ?? (schema.type === 'boolean' ? [true, false] : undefined))
+  const items = choices ?? (schema.enum ?? (kind === 'boolean' ? [true, false] : undefined))
     ?.map(value => ({value: String(value), label: String(value)}));
   const initial = choices?.length === 1 && p.required ? choices[0].value : p.required ? defaultValue : '';
-  const type = schema.format === 'int64' ? 'text' : schema.type === 'number' || schema.type === 'integer' ? 'number'
+  const type = schema.format === 'int64' ? 'text' : kind === 'number' || kind === 'integer' ? 'number'
     : schema.format === 'date' ? 'date' : schema.format === 'email' ? 'email' : 'text';
 
   const control = () => {
@@ -33,7 +34,8 @@ export function inputField(p: Parameter, choices?: Choice[]) {
     if (schema.format === 'binary' || schema.items?.format === 'binary') {
       return html`<input type="file" name=${key} ?required=${p.required} ?multiple=${multiple}>`;
     }
-    if (schema.type === 'object' || p.style === 'deepObject') {
+    if (kind === 'object' || p.style === 'deepObject') {
+      if (p.in !== 'query' && !multipart) return html`<span>Object values are unsupported here.</span>`;
       return html`<textarea name=${key} rows="3" spellcheck="false" ?required=${p.required}
         placeholder=${hint || 'JSON object'}></textarea>`;
     }
@@ -45,9 +47,9 @@ export function inputField(p: Parameter, choices?: Choice[]) {
       pattern=${schema.format === 'int64' ? '-?[0-9]+' : nothing}
       placeholder=${placeholder}
       min=${schema.minimum ?? nothing} max=${schema.maximum ?? nothing} minlength=${schema.minLength ?? nothing}
-      maxlength=${schema.maxLength ?? nothing} step=${schema.type === 'number' ? 'any' : nothing}>`;
+      maxlength=${schema.maxLength ?? nothing} step=${kind === 'number' ? 'any' : nothing}>`;
   };
-  const format = multiple && schema.items?.format !== 'binary' ? 'One per line' : schema.format ?? schema.type;
+  const format = multiple && schema.items?.format !== 'binary' ? 'One per line' : schema.format ?? kind;
   return html`<div class="field">
     <label>
       <span class="field-label">

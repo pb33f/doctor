@@ -58,8 +58,9 @@ export class PpLayout extends HTMLElement {
   private navToggle: HTMLElement | null = null;
   private readonly onToggleNav = () => this.setNavOpen(!this.hasAttribute('nav-open'));
   private readonly onSplitClick = (event: MouseEvent) => this.closeNavFromOutside(event);
-  private readonly onDocumentKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && this.hasAttribute('nav-open')) {
+  private navPanel: HTMLElement | null = null;
+  private readonly onNavKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && this.hasAttribute('nav-open')) {
       this.setNavOpen(false);
       this.navToggle?.focus();
     }
@@ -78,7 +79,9 @@ export class PpLayout extends HTMLElement {
     this.navToggle = this.querySelector('[data-pp-nav-toggle]');
     this.navToggle?.addEventListener('click', this.onToggleNav);
     this.split?.addEventListener('click', this.onSplitClick);
-    document.addEventListener('keydown', this.onDocumentKey);
+    this.navPanel = this.split?.querySelector(':scope > .nav-panel') ?? null;
+    this.navPanel?.addEventListener('keydown', this.onNavKey);
+    this.navToggle?.addEventListener('keydown', this.onNavKey);
   }
 
   disconnectedCallback() {
@@ -89,7 +92,9 @@ export class PpLayout extends HTMLElement {
     this.divider?.removeAttribute('data-pp-resize-ready');
     this.navToggle?.removeEventListener('click', this.onToggleNav);
     this.split?.removeEventListener('click', this.onSplitClick);
-    document.removeEventListener('keydown', this.onDocumentKey);
+    this.navPanel?.removeEventListener('keydown', this.onNavKey);
+    this.navToggle?.removeEventListener('keydown', this.onNavKey);
+    this.navPanel = null;
     this.navToggle = null;
     this.split = null;
     this.divider = null;
@@ -205,17 +210,15 @@ export class PpLayout extends HTMLElement {
     this.navToggle?.setAttribute('aria-expanded', String(open));
     this.navToggle?.setAttribute('aria-label', open ? 'Hide navigation' : 'Show navigation');
     if (open) {
-      const panel = this.split?.querySelector<HTMLElement>(':scope > .nav-panel');
-      const active = panel?.querySelector<HTMLElement>('a.active, a[aria-current="page"]');
+      const active = this.navPanel?.querySelector<HTMLElement>('a.active, a[aria-current="page"]');
       active?.scrollIntoView?.({block: 'center'});
     }
   }
 
   private closeNavFromOutside(event: MouseEvent) {
     if (!this.hasAttribute('nav-open')) return;
-    const panel = this.split?.querySelector(':scope > .nav-panel');
     const target = event.target as Node | null;
-    if (target && panel?.contains(target)) {
+    if (target && this.navPanel?.contains(target)) {
       // A link in the drawer that stays on this page closes it too.
       if ((target as Element).closest?.('a[href^="#"]')) this.setNavOpen(false);
       return;

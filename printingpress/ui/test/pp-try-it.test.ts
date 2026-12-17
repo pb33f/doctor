@@ -157,7 +157,93 @@ describe('Try It editor', () => {
     const choices = vi.fn();
     const el = await mount({canExecute: current => current.id !== op.id, choices});
     expect(el.querySelector('button')).toBeNull();
+    expect(el.hidden).toBe(true);
     expect(choices).not.toHaveBeenCalled();
+  });
+
+  it('keeps edits when a selection ends outside and dismisses on a backdrop press', async () => {
+    const el = await open({});
+    const editor = el.querySelector('textarea')!;
+    editor.value = '{"name":"Updated"}';
+    const dialog = el.querySelector('dialog')!;
+    editor.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    dialog.click();
+    await el.updateComplete;
+    expect(el.querySelector('dialog[open] textarea')).toHaveProperty('value', editor.value);
+    dialog.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    dialog.click();
+    await el.updateComplete;
+    expect(el.querySelector('dialog')).toBeNull();
+  });
+
+  it('offers file inputs for binary media and honours an explicit binary string schema', async () => {
+    const el = await open({}, {...op, bodyRequired: true, bodies: [
+      {mediaType: 'image/png'}, {mediaType: 'application/pdf'}, {mediaType: 'application/zip'},
+      {mediaType: 'text/plain', schemaJson: '{"type":"string","format":"binary"}'},
+      {mediaType: 'text/plain; charset=utf-8', examples: {numbers: '[1,2,3]'}},
+    ]});
+    const select = el.querySelector<HTMLSelectElement>('select[aria-label="Content type"]')!;
+    for (let index = 0; index < select.options.length; index++) {
+      select.selectedIndex = index;
+      select.dispatchEvent(new Event('change'));
+      await el.updateComplete;
+      if (index < 4) {
+        expect(el.querySelector('input[type=file][name=body]')).toHaveProperty('required', true);
+        expect(el.querySelector('textarea[name=body]')).toBeNull();
+      } else {
+        expect(el.querySelector('textarea[name=body]')).toHaveProperty('value', '[1,2,3]');
+      }
+    }
+  });
+
+  it('offers the JSON field for multipart objects and marks other form objects unsupported', async () => {
+    const formSchema = '{"properties":{"meta":{"type":["object","null"]},"file":{"type":"string","format":"binary"}}}';
+    const el = await open({}, {id: 'upload', path: '/files', method: 'POST', bodies: [
+      {mediaType: 'multipart/form-data', formSchema},
+      {mediaType: 'application/x-www-form-urlencoded', formSchema: '{"properties":{"meta":{"type":"object"}}}'},
+    ]});
+    expect(el.querySelector('textarea[name="form:meta"]')).not.toBeNull();
+    expect(el.querySelector('input[type=file][name="form:file"]')).not.toBeNull();
+    const select = el.querySelector<HTMLSelectElement>('select[aria-label="Content type"]')!;
+    select.selectedIndex = 1;
+    select.dispatchEvent(new Event('change'));
+    await el.updateComplete;
+    expect(el.querySelector('textarea[name="form:meta"]')).toBeNull();
+    expect(el.querySelector('form')?.textContent).toContain('Object values are unsupported');
+  });
+
+  it('omits reserved header controls and explains multipart bodies without fields', async () => {
+    const choices = vi.fn();
+    const execute = vi.fn();
+    const el = await open({choices, execute}, {
+      id: 'upload', method: 'POST', path: '/files', bodyRequired: true,
+      parameters: ['Authorization', 'Content-Type', 'accept'].map(name => ({in: 'header', name, required: true})),
+      bodies: [{mediaType: 'multipart/form-data'}],
+    });
+    expect(choices).not.toHaveBeenCalled();
+    expect(el.querySelector('form [name]')).toBeNull();
+    expect(el.querySelector('form [role=status]')?.textContent).toContain('named fields');
+    el.querySelector<HTMLButtonElement>('.send')!.click();
+    await el.updateComplete;
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('edits and serializes nullable arrays, object parameters and booleans', async () => {
+    const el = await open({}, {id: 'find', path: '/parcels', method: 'GET', parameters: [
+      {name: 'ids', in: 'query', schema: '{"type":["array","null"]}', example: '[9007199254740993,2]'},
+      {name: 'meta', in: 'query', schema: '{"type":["null","object"]}'},
+      {name: 'fragile', in: 'query', schema: '{"type":["boolean","null"]}'},
+    ]});
+    const ids = el.querySelector<HTMLTextAreaElement>('textarea[name="query:ids"]')!;
+    expect(ids.placeholder).toBe('9007199254740993\n2');
+    ids.value = ids.placeholder;
+    const meta = el.querySelector<HTMLTextAreaElement>('textarea[name="query:meta"]')!;
+    meta.value = '{"name":"sample"}';
+    const fragile = el.querySelector<HTMLSelectElement>('select[name="query:fragile"]')!;
+    fragile.value = 'true';
+    fragile.dispatchEvent(new Event('input', {bubbles: true}));
+    await el.updateComplete;
+    expect(el.querySelector('.target code')?.textContent).toBe(location.origin + '/parcels?ids=9007199254740993&ids=2&name=sample&fragile=true');
   });
 
   it('uses the editor preview for the actual call only after Send and displays a problem response', async () => {

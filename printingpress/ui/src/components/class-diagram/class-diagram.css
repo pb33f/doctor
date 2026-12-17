@@ -57,10 +57,21 @@ h2 {
     padding: var(--global-padding);
 }
 
+.toolbar .source-toggle {
+    display: inline-flex;
+    padding: 0.5rem;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+.toolbar .source-toggle,
 .toolbar wa-button::part(base) {
     color: var(--font-color-sub1);
 }
 
+.toolbar .source-toggle:hover,
 .toolbar wa-button::part(base):hover {
     color: var(--primary-color);
 }

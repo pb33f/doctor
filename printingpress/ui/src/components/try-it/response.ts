@@ -2,7 +2,7 @@
 // https://pb33f.io
 // SPDX-License-Identifier: Apache-2.0
 
-import type {Operation, TryMedia} from './request.js';
+import {isBinaryMediaType, type Operation, type TryMedia} from './request.js';
 
 /** Match the documented status first, then the most specific media range.
  * A reply with a different representation must not inherit the success type. */
@@ -46,7 +46,7 @@ export async function readReply(response: Response, start: number, update: (repl
   if (!response.body) return result;
   signal?.throwIfAborted();
   const reader = response.body.getReader();
-  const binary = mediaType !== '' && !/^text\/|json|xml|yaml|javascript|x-www-form-urlencoded/.test(mediaType);
+  const binary = isBinaryMediaType(mediaType);
   const limit = (binary ? 25 : 1) * 1024 * 1024;
   const parts: BlobPart[] = [];
   const decoder = new TextDecoder();

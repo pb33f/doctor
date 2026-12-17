@@ -47,10 +47,10 @@ async function runCacheScript() {
   const written = nav.querySelector('[data-server="true"]');
   new Function(standaloneSource)();
   const bootstrap = (window as typeof window & {
-    __PP_BOOTSTRAP__?: {sharedPromise?: Promise<unknown>; stopAtPreview?: boolean};
+    __PP_BOOTSTRAP__?: {sharedPromise?: Promise<unknown>};
   }).__PP_BOOTSTRAP__;
   await bootstrap?.sharedPromise;
-  return {nav, written, bootstrap};
+  return {nav, written};
 }
 
 describe('shared nav cache script', () => {
@@ -59,7 +59,7 @@ describe('shared nav cache script', () => {
   });
 
   it('hands pp-nav the cached nav data and leaves the server-written nav alone', async () => {
-    const {nav, written, bootstrap} = await runCacheScript();
+    const {nav, written} = await runCacheScript();
 
     expect(nav.getAttribute('data-pp-nav-cached')).toBe('true');
     expect(JSON.parse(nav.getAttribute('data-nav') ?? '[]')).toHaveLength(1);
@@ -67,6 +67,5 @@ describe('shared nav cache script', () => {
     expect(nav.firstElementChild).toBe(written);
     expect(nav.children).toHaveLength(1);
     expect(nav.hasAttribute('data-pp-preview-hold')).toBe(false);
-    expect(bootstrap?.stopAtPreview).toBeUndefined();
   });
 });

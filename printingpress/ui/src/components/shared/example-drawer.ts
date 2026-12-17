@@ -24,7 +24,7 @@ export interface ShowExampleDetail {
 @customElement('pp-example-drawer')
 export class PpExampleDrawer extends LightElement {
 
-  @state() private title = '';
+  @state() private exampleTitle = '';
   @state() private json = '';
   @state() private yaml = '';
   @state() private format: 'json' | 'yaml' | 'xml' = 'json';
@@ -53,7 +53,7 @@ export class PpExampleDrawer extends LightElement {
     const problems = document.querySelector('pp-problems-drawer') as HTMLElement | null;
     const problemsDrawer = problems?.querySelector('wa-drawer');
     if (problemsDrawer) problemsDrawer.open = false;
-    this.title = detail.title;
+    this.exampleTitle = detail.title;
     this.json = detail.json;
     this.yaml = detail.yaml || '';
     this.rawMode = detail.rawMode ?? false;
@@ -106,18 +106,18 @@ export class PpExampleDrawer extends LightElement {
       return html`
         <div class="component-header">
           <pp-model-icon icon=${this.componentType} size="large"></pp-model-icon>
-          <span class="drawer-component-title">${this.title}</span>
+          <span class="drawer-component-title">${this.exampleTitle}</span>
         </div>
       `;
     }
-    return html`<h3 class="drawer-title">${this.title || 'Example'}</h3>`;
+    return html`<h3 class="drawer-title">${this.exampleTitle || 'Example'}</h3>`;
   }
 
   render() {
     const code = this.format === 'yaml' && this.yaml ? this.yaml : this.json;
     const lang = this.format;
     return html`
-      <wa-drawer placement="end" without-header light-dismiss label=${this.title || 'Example'}>
+      <wa-drawer placement="end" without-header light-dismiss label=${this.exampleTitle || 'Example'}>
         <div class="drawer-header">
           ${this.renderHeader()}
           <div class="header-actions">

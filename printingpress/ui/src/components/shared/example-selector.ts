@@ -9,6 +9,7 @@ import {elementID} from '../../utils/icon-button.js';
 import type {ShowExampleDetail} from './example-drawer.js';
 import {renderMarkdown} from '../../utils/markdown.js';
 import '../shared/code-viewer.js';
+import {displayJSON} from '../../utils/indent-json.js';
 import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 import {bindExampleActions} from '../../utils/content-behaviour.js';
 
@@ -112,8 +113,7 @@ export class PpExampleSelector extends LightElement {
 
   private formatExample(code: string) {
     if (this.codeLanguage !== 'json') return code;
-    try { return JSON.stringify(JSON.parse(code), null, 2); }
-    catch { return code; }
+    return displayJSON(code);
   }
 
   private showExample(entry: {key: string; json: string}) {

@@ -89,10 +89,10 @@ export class PpNavModelTag extends LightElement {
         const {tag, activeSlug, open} = this;
         const dev = document.body?.dataset.ppDeveloperMode === 'true';
         return html`
-            <div class="tag-header ${modelTagContainsSlug(tag, activeSlug) ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
+            <button type="button" aria-expanded=${open} class="tag-header ${modelTagContainsSlug(tag, activeSlug) ? 'active' : ''} ${open ? 'open' : ''} ${dev ? 'developer' : ''}" @click=${this.toggle}>
                 <wa-icon name=${open ? 'chevron-down' : 'chevron-right'} class="chevron"></wa-icon>
                 <span class="tag-name"><span>${tag.summary || tag.name}</span></span>
-            </div>
+            </button>
             ${open
                 ? html`
                     <div class="tag-body">

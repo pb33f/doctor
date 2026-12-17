@@ -2,7 +2,6 @@ import {html, nothing, type PropertyValues} from 'lit';
 import {customElement, property, state, query} from 'lit/decorators.js';
 // The explorer imports the method tags and paths its nodes draw.
 import {ExplorerComponent, ExplorerNodeClicked} from '@pb33f/printing-press-components/explorer/explorer.js';
-import {createElkLayoutWorker} from '../../elk-layout-worker-inline.js';
 import {createGraphDependentWorker} from '../../graph-dependent-worker-inline.js';
 import {ensureModelGraphVisualization} from '../../utils/model-visualization.js';
 import {docHref} from '../../utils/doc-links.js';
@@ -15,8 +14,7 @@ function touchesDataScript(record: MutationRecord): boolean {
     return [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof HTMLScriptElement && node.matches('script.pp-graph-data'));
 }
 
-// Set worker factories before any explorer element is created
-ExplorerComponent.elkWorkerFactory = createElkLayoutWorker;
+// The component library supplies its own in-process ELK layout worker.
 ExplorerComponent.graphDependentWorkerFactory = createGraphDependentWorker;
 
 @customElement('pp-focused-explorer')

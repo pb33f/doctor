@@ -43,6 +43,41 @@ describe('server-written content', () => {
         document.body.innerHTML = '';
     });
 
+    it('moves focus, selection and the narrow select within one group of variant tabs', async () => {
+        const group = `<div data-pp-variants><div class="pp-variant-tabs" role="tablist" aria-orientation="vertical">
+            <button class="pp-variant-tab" role="tab" aria-selected="true" data-index="0">A</button>
+            <button class="pp-variant-tab" role="tab" aria-selected="false" data-index="1" tabindex="-1">B</button>
+            <button class="pp-variant-tab" role="tab" aria-selected="false" data-index="2" tabindex="-1">C</button></div>
+            <select class="pp-variant-select"><option value="0">A</option><option value="1">B</option><option value="2">C</option></select>
+            <div class="pp-variant-panel" data-index="0">A</div>
+            <div class="pp-variant-panel" data-index="1" hidden>B</div>
+            <div class="pp-variant-panel" data-index="2" hidden>C</div></div>`;
+        const el = await mount<HTMLElement>(`<pp-schema-properties data-pp-ssr>${group}${group}</pp-schema-properties>`, 'pp-schema-properties');
+        const [first, other] = el.querySelectorAll('[data-pp-variants]');
+        const tabs = [...first.querySelectorAll('button')];
+        const select = first.querySelector('select')!;
+        const expectChosen = (index: number) => {
+            expect(tabs.map(t => t.tabIndex)).toEqual(tabs.map((_, i) => i === index ? 0 : -1));
+            expect(first.querySelector('[aria-selected="true"]')).toBe(tabs[index]);
+            expect(first.querySelector<HTMLElement>('.pp-variant-panel:not([hidden])')!.dataset.index).toBe(String(index));
+            expect(select.value).toBe(String(index));
+            expect(other.querySelector('select')!.value).toBe('0');
+        };
+
+        tabs[0].focus();
+        for (const [key, index] of [['ArrowLeft', 2], ['ArrowRight', 0], ['ArrowDown', 1], ['End', 2], ['ArrowUp', 1], ['Home', 0]] as const) {
+            const event = new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true});
+            document.activeElement!.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(tabs[index]);
+            expectChosen(index);
+        }
+        tabs[2].click();
+        expectChosen(2);
+        change(select, '1');
+        expectChosen(1);
+    });
+
     it('keeps media-type blocks and switches them from each block select', async () => {
         const el = await mount<HTMLElement>(
             `<pp-media-type-selector id="pp-request-body-content" data-pp-owner="page" data-pp-ssr>${block(0, 'xml', true)}${block(1, 'json', false)}</pp-media-type-selector>`,
@@ -146,7 +181,7 @@ describe('server-written content', () => {
         const el = await mount<HTMLElement>(
             `<pp-operation-parameters id="pp-operation-parameters" data-pp-owner="page" data-pp-ssr><div class="parameter"><div class="param-extras">` +
             `<pp-example-selector data-pp-owner="pp-operation-parameters" data-pp-ssr><div class="selector"><button type="button" data-pp-example-show="0">Example</button></div>` +
-            `<template class="pp-example-data" data-index="0" data-key="">{&#34;id&#34;:1}</template></pp-example-selector></div></div></pp-operation-parameters>`,
+            `<template class="pp-example-data" data-index="0" data-key="">{&#34;id&#34;:9007199254740993,&#34;price&#34;:1.10,&#34;big&#34;:1e400}</template></pp-example-selector></div></div></pp-operation-parameters>`,
             'pp-operation-parameters');
         let detail: {title: string; json: string; language: string} | null = null;
         document.addEventListener('pp-show-example', (event) => { detail = (event as CustomEvent).detail; }, {once: true});
@@ -154,7 +189,7 @@ describe('server-written content', () => {
         el.querySelector<HTMLButtonElement>('button[data-pp-example-show]')!.click();
 
         expect(el.querySelector('.parameter')).not.toBeNull();
-        expect(detail).toEqual({title: '', json: '{\n  "id": 1\n}', language: 'json'});
+        expect(detail).toEqual({title: '', json: '{\n  "id": 9007199254740993,\n  "price": 1.10,\n  "big": 1e400\n}', language: 'json'});
     });
 
     it('highlights server-written YAML in place', async () => {
