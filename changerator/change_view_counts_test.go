@@ -5,7 +5,6 @@ package changerator
 
 import (
 	"os"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -345,14 +344,6 @@ func TestChangeViewPetstoreCountsMatchReports(t *testing.T) {
 
 	total, breaking := changeViewRootCounts(t, left, right)
 	assert.Equal(t, 45, total)
-	assert.Equal(t, petstoreBreakingCount(), breaking)
-}
-
-func petstoreBreakingCount() int {
-	// The released comparator reports 19. Use-aware comparison also catches
-	// the response enum additions on Pet.status and Order.status.
-	if _, ok := reflect.TypeFor[whatChangedModel.Change]().FieldByName("Uses"); ok {
-		return 21
-	}
-	return 19
+	// Clients can now receive two new enum values for Pet.status and Order.status.
+	assert.Equal(t, 21, breaking)
 }
