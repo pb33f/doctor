@@ -912,10 +912,6 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	var nodes []*drV3.Node
 	var edges []*drV3.Edge
 	var refEdges []*drV3.Edge
-	var nodeValueMap = make(map[int]*drV3.Node)
-	var nodeYamlMap = make(map[*yaml.Node]*drV3.Node)
-	var nodeIdMap = make(map[string]*drV3.Node)
-
 	w.lineObjects = make(map[int][]any)
 	w.linePaths = nil
 	w.denseOwners = nil
@@ -923,9 +919,6 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 
 	done := make(chan bool)
 	complete := make(chan bool)
-
-	targets := make(map[string]*drV3.Edge)
-	sources := make(map[string]*drV3.Edge)
 
 	// ln is part of debug code, it is not used when not initialized
 	//ln := make([]any, doc.Rolodex.GetFullLineCount()+1)
@@ -996,20 +989,7 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 				}
 			case nt := <-dctx.NodeChan:
 				if nt != nil {
-					// check if a node is a reference node
-					isRef := isReferenceInstance(nt.GetInstance())
-					if !isRef {
-						if _, ok := nodeValueMap[nt.ValueLine]; !ok {
-							nodeValueMap[nt.ValueLine] = nt
-						}
-						if nt.Value != nil {
-							if _, ok := nodeYamlMap[nt.Value]; !ok {
-								nodeYamlMap[nt.Value] = nt
-							}
-						}
-					}
 					nodes = append(nodes, nt)
-					nodeIdMap[nt.Id] = nt
 				}
 
 			case nt := <-dctx.EdgeChan:
@@ -1242,85 +1222,51 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	w.Nodes = nodes
 	w.BuildErrors = buildErrors
 
-	roughEdges := edges
-	var cleanedEdges []*drV3.Edge
-
 	if config.BuildGraph {
+		nodeIdMap, byValue, byLine := indexGraphTargets(nodes, refEdges)
 		for _, edge := range refEdges {
 			if edge.TargetLine > 0 {
-				// Line-targeted edge - resolve the line to a node ID
-				// Lines repeat across the files of a multi-file document, so an
-				// edge that knows its target YAML node only resolves to the graph
-				// node built from that node. Anything else (a whole-file $ref has
-				// no graph node of its own) stays unresolved and is dropped below.
-				var targetNode *drV3.Node
-				var ok bool
+				// The same line in a different file must never claim a YAML target.
+				var target *drV3.Node
 				if edge.TargetNode != nil {
-					targetNode, ok = nodeYamlMap[edge.TargetNode]
+					target = byValue[edge.TargetNode]
 				} else {
-					targetNode, ok = nodeValueMap[edge.TargetLine]
+					target = byLine[edge.TargetLine]
 				}
-				if ok {
-					edge.Targets[0] = targetNode.Id
+				if target != nil {
+					edge.Targets[0] = target.Id
 					edge.TargetLine = 0
 					edge.TargetNode = nil
-					// Skip self-referencing edges (source == target after conversion)
 					if edge.Sources[0] == edge.Targets[0] {
 						continue
 					}
-					targets[edge.Targets[0]] = edge
-					sources[edge.Sources[0]] = edge
 				}
-			} else if _, ok := nodeIdMap[edge.Targets[0]]; ok {
-				// Target is already a node ID
-				// Skip self-referencing edges (source == target)
-				if edge.Sources[0] == edge.Targets[0] {
-					continue
-				}
-				targets[edge.Targets[0]] = edge
-				sources[edge.Sources[0]] = edge
+			} else if nodeIdMap[edge.Targets[0]] != nil && edge.Sources[0] == edge.Targets[0] {
+				continue
 			}
-			roughEdges = append(roughEdges, edge)
+			edges = append(edges, edge)
 		}
 
-		// run through edges and make sure no stragglers exist
-		for _, re := range roughEdges {
-			var l, r bool
-			for _, t := range re.Sources {
-				if _, ok := nodeIdMap[t]; !ok {
-					l = true
+		// Filter in place and release the rejected pointers in the spare capacity.
+		valid := func(ids []string) bool {
+			for _, id := range ids {
+				if nodeIdMap[id] == nil {
+					return false
 				}
 			}
-			for _, t := range re.Targets {
-				if _, ok := nodeIdMap[t]; !ok {
-					r = true
-				}
-			}
-			if !l && !r {
-				cleanedEdges = append(cleanedEdges, re)
-			}
+			return true
+		}
+		w.Edges = slices.DeleteFunc(edges, func(e *drV3.Edge) bool {
+			return !valid(e.Sources) || !valid(e.Targets)
+		})
+		if len(w.Edges) == 0 {
+			w.Edges = nil
 		}
 
-		w.Edges = cleanedEdges
-
-		// build node tree
 		childrenByParent := make(map[string]map[string]struct{})
 		for _, n := range w.Nodes {
-			if p, ok := nodeIdMap[n.ParentId]; ok {
-				seenChildren := childrenByParent[p.Id]
-				if seenChildren == nil {
-					seenChildren = make(map[string]struct{}, len(p.Children)+1)
-					for _, c := range p.Children {
-						if c != nil {
-							seenChildren[c.Id] = struct{}{}
-						}
-					}
-					childrenByParent[p.Id] = seenChildren
-				}
-				if _, exists := seenChildren[n.Id]; !exists {
-					p.Children = append(p.Children, n)
-					seenChildren[n.Id] = struct{}{}
-				}
+			if p := nodeIdMap[n.ParentId]; p != nil {
+				appendGraphChild(p, n, childrenByParent)
 
 				if n.Origin == nil {
 					origin := doc.Index.GetRolodex().FindNodeOrigin(n.Value)
@@ -1692,6 +1638,69 @@ func isLibopenapiType(value any) bool {
 		t = t.Elem()
 	}
 	return strings.HasPrefix(t.PkgPath(), "github.com/pb33f/libopenapi/")
+}
+
+// A graph can have many more nodes than reference targets. Reserve entries
+// only for requested positions. The first non-reference owner wins.
+func indexGraphTargets(nodes []*drV3.Node, refs []*drV3.Edge) (map[string]*drV3.Node, map[*yaml.Node]*drV3.Node, map[int]*drV3.Node) {
+	ids := make(map[string]*drV3.Node, len(nodes))
+	values := make(map[*yaml.Node]*drV3.Node)
+	lines := make(map[int]*drV3.Node)
+	for _, edge := range refs {
+		if edge.TargetLine > 0 {
+			if edge.TargetNode != nil {
+				values[edge.TargetNode] = nil
+			} else {
+				lines[edge.TargetLine] = nil
+			}
+		}
+	}
+	for _, n := range nodes {
+		ids[n.Id] = n
+		value, needValue := values[n.Value]
+		line, needLine := lines[n.ValueLine]
+		if (!needValue || value != nil) && (!needLine || line != nil) {
+			continue
+		}
+		if isReferenceInstance(n.GetInstance()) {
+			continue
+		}
+		if needValue && value == nil {
+			values[n.Value] = n
+		}
+		if needLine && line == nil {
+			lines[n.ValueLine] = n
+		}
+	}
+	return ids, values, lines
+}
+
+// Scan short sibling lists directly. Promote only high fan-out parents to a set.
+func appendGraphChild(parent, child *drV3.Node, sets map[string]map[string]struct{}) {
+	const linearLimit = 8
+	if len(parent.Children) < linearLimit {
+		for _, existing := range parent.Children {
+			if existing != nil && existing.Id == child.Id {
+				return
+			}
+		}
+	} else {
+		seen := sets[parent.Id]
+		if seen == nil {
+			seen = make(map[string]struct{}, len(parent.Children)+1)
+			for _, existing := range parent.Children {
+				if existing != nil {
+					seen[existing.Id] = struct{}{}
+				}
+			}
+			sets[parent.Id] = seen
+		}
+		if _, exists := seen[child.Id]; exists {
+			return
+		}
+		seen[child.Id] = struct{}{}
+	}
+	parent.Children = append(parent.Children, child)
 }
 
 func isReferenceInstance(instance any) bool {
