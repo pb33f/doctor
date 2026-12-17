@@ -6,8 +6,14 @@ package printingpress
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
+	"strconv"
+
 	"fmt"
 	"strings"
+
+	"github.com/cespare/xxhash/v2"
 
 	drModel "github.com/pb33f/doctor/model"
 	v3 "github.com/pb33f/doctor/model/high/v3"
@@ -397,7 +403,7 @@ func (idx *focusedGraphIndex) buildFocusedGraphResult(targetNodeID string, maxDe
 	}
 
 	nodeJSONs := make([]json.RawMessage, 0, len(included))
-	for id := range included {
+	for _, id := range slices.Sorted(maps.Keys(included)) {
 		node := idx.nodesByID[id]
 		if node == nil {
 			continue
@@ -430,7 +436,7 @@ func (idx *focusedGraphIndex) collectFocusedEdges(
 	var edges []*focusedEdge
 	seenEdges := make(map[string]bool)
 
-	for id := range included {
+	for _, id := range slices.Sorted(maps.Keys(included)) {
 		idx.visitOutgoingEdgesFor(id, func(ee edgeEntry) {
 			e := ee.edge
 			normalizedSources := make([]string, 0, len(e.Sources))
@@ -475,6 +481,7 @@ func (idx *focusedGraphIndex) collectFocusedEdges(
 		})
 	}
 
+	slices.SortFunc(edges, func(a, b *focusedEdge) int { return strings.Compare(a.Id, b.Id) })
 	return edges
 }
 
@@ -643,7 +650,7 @@ func BuildAsyncAPIFocusedModelGraph(page *ModelPage, pagesByID map[string]*Model
 		}
 	}
 
-	for nodeID := range seenNodes {
+	for _, nodeID := range slices.Sorted(maps.Keys(seenNodes)) {
 		modelPage := pagesByID[nodeID]
 		if modelPage == nil || modelPage.CrossRefs == nil {
 			continue
@@ -725,6 +732,12 @@ func buildSyntheticModelPageNode(nodeID, name, typeSlug, slug, componentType str
 func marshalFocusedNodeJSON(node *v3.Node, href string) ([]byte, error) {
 	nodeCopy := node.CloneShallow()
 	nodeCopy.RenderProps = true
+	// The low-level model hash is process-local. A static explorer compares
+	// rendered nodes, so fingerprint that representation for exported pages.
+	if href != "" {
+		nodeCopy.Hash = ""
+		nodeCopy.Origin = nil
+	}
 	if shouldTrimFocusedSchemaExampleRow(nodeCopy) {
 		nodeCopy.Height -= v3.HEIGHT
 		if nodeCopy.Height < v3.HEIGHT {
@@ -738,7 +751,12 @@ func marshalFocusedNodeJSON(node *v3.Node, href string) ([]byte, error) {
 	if href == "" {
 		return nodeJSON, nil
 	}
-	return injectNodeAttrs(nodeJSON, map[string]any{"href": href})
+	attrs := map[string]any{"href": href, "hash": strconv.FormatUint(xxhash.Sum64(nodeJSON), 16)}
+	// Keep the source link, but leave the checkout path out of the hash.
+	if node.Origin != nil && node.Origin.AbsoluteLocation != "" {
+		attrs["origin"] = node.Origin.AbsoluteLocation
+	}
+	return injectNodeAttrs(nodeJSON, attrs)
 }
 
 func shouldTrimFocusedSchemaExampleRow(node *v3.Node) bool {
