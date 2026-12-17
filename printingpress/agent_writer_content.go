@@ -32,18 +32,19 @@ func agentContentPages(pages []*ppmodel.ContentPage) []*ppmodel.ContentPage {
 // renderLLMGuidesIndex lists a single-spec site's guides as page.md links,
 // for llms.txt and AGENTS.md. It is empty when the site has no guides.
 func renderLLMGuidesIndex(site *ppmodel.Site) string {
-	pages := agentContentPages(site.ContentPages)
-	if len(pages) == 0 {
-		return ""
-	}
 	var b strings.Builder
-	b.WriteString("## Guides\n\n")
-	for _, page := range pages {
-		if !page.Hidden {
-			writeAgentPageLine(&b, "", page.Title, page.MarkdownHref, page.Description)
+	for _, page := range agentContentPages(site.ContentPages) {
+		if page.Hidden {
+			continue
 		}
+		if b.Len() == 0 {
+			b.WriteString("## Guides\n\n")
+		}
+		writeAgentPageLine(&b, "", page.Title, page.MarkdownHref, page.Description)
 	}
-	b.WriteString("\n")
+	if b.Len() > 0 {
+		b.WriteString("\n")
+	}
 	return b.String()
 }
 
@@ -83,7 +84,7 @@ func writeLLMContentPages(site *ppmodel.Site, outputDir string, html bool) ([]st
 // HTML pass is writing it. Both directory and standalone builds use it.
 func writeGuideMarkdown(outputDir string, page *ppmodel.ContentPage, html bool) ([]string, error) {
 	var written []string
-	if !html {
+	if !html || !page.Audience.ForHumans() {
 		assets, err := writeContentPageAssets(outputDir, page)
 		if err != nil {
 			return nil, err

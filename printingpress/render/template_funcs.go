@@ -238,8 +238,14 @@ var scriptSchemes = []string{"javascript:", "vbscript:", "data:"}
 // SpecURL marks a URL from a specification (a server, a contact, a license,
 // external docs) as safe to place. html/template allows only http, https and
 // mailto, and a server URL is often kafka://, mqtt:// or wss://; every scheme
-// is allowed except those that run code, which become "#".
+// is allowed except those that run code. Reject ASCII controls before
+// checking the scheme because browsers can discard them when parsing URLs.
 func SpecURL(raw string) template.URL {
+	for i := range len(raw) {
+		if raw[i] < 0x20 || raw[i] == 0x7f {
+			return "#"
+		}
+	}
 	scheme := strings.ToLower(strings.Join(strings.Fields(raw), ""))
 	for _, blocked := range scriptSchemes {
 		if strings.HasPrefix(scheme, blocked) {

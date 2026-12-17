@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/textlimit"
 	. "github.com/pb33f/doctor/printingpress/model"
 )
 
@@ -124,27 +125,9 @@ func newLLMWritePlan(site *Site) llmWritePlan {
 }
 
 func writeLLMSiteDetailed(site *Site, outputDir string, progress writeProgressFunc) ([]string, error) {
-	written, err := writeLLMSite(site, outputDir, progress, false)
-	if err != nil {
-		return nil, err
-	}
-	dir, err := resolveWriterOutputDir(site, outputDir)
-	if err != nil {
-		return nil, err
-	}
-	var paths []string
-	for _, page := range agentContentPages(site.ContentPages) {
-		paths = append(paths, page.MarkdownHref)
-		for _, asset := range page.Assets {
-			if asset != nil {
-				paths = append(paths, asset.Href)
-			}
-		}
-	}
-	return written, updateContentState(dir, pppaths.FileCatalogAgentContentStateJSON, paths)
+	return writeLLMSite(site, outputDir, progress, false)
 }
 
-// A combined directory build has already copied the guides' assets in HTML.
 func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html bool) ([]string, error) {
 	if site == nil {
 		return nil, ErrNilSite
@@ -266,7 +249,16 @@ func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html
 		progress("writing llm model markdown", step, total)
 	}
 
-	return written, nil
+	var paths []string
+	for _, page := range agentContentPages(site.ContentPages) {
+		paths = append(paths, page.MarkdownHref)
+		for _, asset := range page.Assets {
+			if asset != nil {
+				paths = append(paths, asset.Href)
+			}
+		}
+	}
+	return written, updateContentState(resolvedOutputDir, pppaths.FileCatalogAgentContentStateJSON, paths)
 }
 
 func writeLLMAgentsGuide(site *Site, outputDir string, plan llmWritePlan) error {
@@ -3524,20 +3516,14 @@ func truncateDesc(desc string, maxLen int) string {
 	if maxLen <= 0 {
 		return desc
 	}
-	s := singleLine(desc)
-	if len(s) <= maxLen {
-		return s
-	}
-	if maxLen <= 3 {
-		return s[:maxLen]
-	}
-	return s[:maxLen-3] + "..."
+	return textlimit.WithEllipsis(singleLine(desc), maxLen)
 }
 
 // singleLine replaces newlines with spaces for inline use.
 func singleLine(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", " ")
 	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
 	s = strings.TrimSpace(s)
 	return s
 }

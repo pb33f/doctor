@@ -148,7 +148,12 @@ func (ap *AggregatePrintingPress) PrintSelectedOutputs(options AggregateRenderOp
 		return nil, fmt.Errorf("printingpress: creating aggregate output dir: %w", err)
 	}
 
-	var written []string
+	specFiles, poolsUsed, err := ap.renderSelectedOutputsUntilStable(plan, selection, options.ProgressReporter)
+	if err != nil {
+		return nil, err
+	}
+	written := specFiles
+	ap.finalizeCatalog(plan.catalog)
 	if selection.html {
 		for _, dir := range pppaths.StaticDirs() {
 			if err := os.MkdirAll(filepath.Join(ap.config.OutputDir, dir), 0o755); err != nil {
@@ -173,26 +178,20 @@ func (ap *AggregatePrintingPress) PrintSelectedOutputs(options AggregateRenderOp
 		if err != nil {
 			return nil, err
 		}
-		written = append(written, iconFiles...)
 		styleFiles, err := writeSiteStyles(ap.config.OutputDir, siteStylesDir(ap.siteRoot))
 		if err != nil {
 			return nil, err
 		}
-		written = append(written, styleFiles...)
 		images, err := ap.copyBrandAssets(plan.catalog.Brand)
 		if err != nil {
 			return nil, err
 		}
-		written = append(written, images...)
-	}
-
-	specFiles, poolsUsed, err := ap.renderSelectedOutputsUntilStable(plan, selection, options.ProgressReporter)
-	if err != nil {
-		return nil, err
-	}
-	written = append(written, specFiles...)
-	ap.finalizeCatalog(plan.catalog)
-	if selection.html {
+		siteFiles := append(iconFiles, styleFiles...)
+		siteFiles = append(siteFiles, images...)
+		written = append(written, siteFiles...)
+		if err := updateAssetState(ap.config.OutputDir, ".printingpress-site-assets.json", siteFiles); err != nil {
+			return nil, err
+		}
 		aggregatePages, err := ap.writeCatalogHTML(plan.catalog, selection.llm)
 		if err != nil {
 			return nil, err

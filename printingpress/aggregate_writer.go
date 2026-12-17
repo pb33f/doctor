@@ -612,6 +612,19 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 	if !info.IsDir() {
 		return fmt.Errorf("entry output is not a directory: %s", source)
 	}
+	// An unselected Markdown page keeps the media from its last build,
+	// even when its source has since changed or disappeared.
+	var agentAssets map[string]bool
+	if selection.html && !selection.llm {
+		names, err := readContentState(source, pppaths.FileCatalogAgentContentStateJSON)
+		if err != nil {
+			return err
+		}
+		agentAssets = make(map[string]bool, len(names))
+		for _, name := range names {
+			agentAssets[filepath.FromSlash(name)] = true
+		}
+	}
 	return filepath.WalkDir(source, func(filePath string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -635,7 +648,7 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 		if selection.llm && (filepath.Ext(relPath) == ".md" || filepath.Ext(relPath) == ".txt") && !strings.HasPrefix(filepath.ToSlash(relPath), "assets/") {
 			return nil
 		}
-		if selection.html && !aggregateEntryArtifactPreservedForSelection(relPath, selection) {
+		if selection.html && !agentAssets[relPath] && !aggregateEntryArtifactPreservedForSelection(relPath, selection) {
 			return nil
 		}
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
@@ -674,6 +687,12 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 }
 
 func aggregateEntryArtifactPreservedForSelection(relPath string, selection aggregateOutputSelection) bool {
+	switch relPath {
+	case pppaths.FileCatalogContentStateJSON:
+		return !selection.html
+	case pppaths.FileCatalogAgentContentStateJSON:
+		return !selection.llm
+	}
 	extension := strings.ToLower(filepath.Ext(relPath))
 	return !selection.json && extension == ".json" || !selection.llm && (extension == ".md" || extension == ".txt")
 }
@@ -1209,7 +1228,7 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 	}
 	contentStatePaths := make([]string, 0, len(catalog.ContentPages)+1)
 	for _, page := range append([]*ppmodel.ContentPage{catalog.HomePage}, catalog.ContentPages...) {
-		if page == nil || (!page.Audience.ForHumans() && !markdown) {
+		if page == nil || !page.Audience.ForHumans() {
 			continue
 		}
 		assetPaths, err := writeContentPageAssets(ap.config.OutputDir, page)
@@ -1240,7 +1259,7 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 	}
 	written = append(written, rootPath)
 
-	if len(catalog.ContentPages) > 0 {
+	if hasContentPagesForNav(catalog.ContentPages) {
 		guidesPath := filepath.Join(ap.config.OutputDir, filepath.FromSlash(pppaths.GuidesIndexHTML()))
 		guidesPage := ap.catalogPageData(pppaths.GuidesIndexHTML(), "Guides", "", nil, false, render.ContentIndexBody(contentPagesForNav(catalog.ContentPages), render.GuidesIndexBreadcrumb(), ""))
 		guidesPage = withCatalogContentNav(guidesPage, catalog, "guides")
@@ -1363,26 +1382,19 @@ func updateContentState(outputDir, stateFile string, paths []string) error {
 	if err != nil {
 		return err
 	}
-	currentPaths := append(shared, paths...)
-	current := make(map[string]struct{}, len(currentPaths))
-	for _, relPath := range currentPaths {
-		clean, ok := cleanCatalogContentStatePath(relPath)
-		if ok {
-			current[clean] = struct{}{}
+	root, err := os.OpenRoot(outputDir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	valid := previous[:0]
+	for _, name := range previous {
+		if clean, ok := cleanCatalogContentStatePath(name); ok {
+			valid = append(valid, clean)
 		}
 	}
-	for _, relPath := range previous {
-		clean, ok := cleanCatalogContentStatePath(relPath)
-		if !ok {
-			continue
-		}
-		if _, keep := current[clean]; keep {
-			continue
-		}
-		err := os.Remove(filepath.Join(outputDir, filepath.FromSlash(clean)))
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
+	if err := pruneGeneratedFiles(root, valid, append(shared, paths...)); err != nil {
+		return err
 	}
 	return writeContentState(outputDir, stateFile, paths)
 }
@@ -1436,7 +1448,7 @@ func writeContentState(outputDir, stateFile string, paths []string) error {
 	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(statePath, data, 0o644)
+	return writeFileAtomic(statePath, data, 0o644)
 }
 
 func cleanCatalogContentStatePath(relPath string) (string, bool) {
@@ -1750,7 +1762,7 @@ func catalogNavHomeHTML(label, href string, active bool) string {
 	builder.WriteString(`<a class="`)
 	builder.WriteString(htmlstd.EscapeString(classAttr))
 	builder.WriteString(`" href="`)
-	builder.WriteString(htmlstd.EscapeString(href))
+	builder.WriteString(htmlstd.EscapeString(string(render.SpecURL(href))))
 	builder.WriteString(`"`)
 	if active {
 		builder.WriteString(` aria-current="page"`)
@@ -1770,7 +1782,7 @@ func catalogNavPageLinkHTML(label, href string, active bool) string {
 	builder.WriteString(`<a class="`)
 	builder.WriteString(htmlstd.EscapeString(classAttr))
 	builder.WriteString(`" href="`)
-	builder.WriteString(htmlstd.EscapeString(href))
+	builder.WriteString(htmlstd.EscapeString(string(render.SpecURL(href))))
 	builder.WriteString(`"`)
 	if active {
 		builder.WriteString(` aria-current="page"`)
