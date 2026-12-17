@@ -155,9 +155,7 @@ func (pp *PrintingPress) buildOperationCrossRefs(opRefsCache map[string][]*Compo
 
 	for key, refs := range opRefsCache {
 		if len(refs) > 0 {
-			sort.Slice(refs, func(i, j int) bool {
-				return refs[i].Name < refs[j].Name
-			})
+			sortComponentRefs(refs)
 			result[key] = &OperationCrossRefs{ReferencesModels: refs}
 		}
 	}
@@ -425,6 +423,16 @@ func addOperationRefUnique(m *map[string][]*OperationRef, key string, ref *Opera
 	(*m)[key] = append((*m)[key], ref)
 }
 
+func sortComponentRefs(refs []*ComponentRef) {
+	sort.Slice(refs, func(i, j int) bool {
+		a, b := refs[i], refs[j]
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.ComponentType < b.ComponentType
+	})
+}
+
 func sortCrossRefIndex(idx *CrossRefIndex) {
 	for _, refs := range idx.ComponentToOps {
 		sort.Slice(refs, func(i, j int) bool {
@@ -432,13 +440,9 @@ func sortCrossRefIndex(idx *CrossRefIndex) {
 		})
 	}
 	for _, refs := range idx.ComponentToComponent {
-		sort.Slice(refs, func(i, j int) bool {
-			return refs[i].Name < refs[j].Name
-		})
+		sortComponentRefs(refs)
 	}
 	for _, refs := range idx.ComponentUsesModels {
-		sort.Slice(refs, func(i, j int) bool {
-			return refs[i].Name < refs[j].Name
-		})
+		sortComponentRefs(refs)
 	}
 }

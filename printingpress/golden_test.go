@@ -7,12 +7,13 @@ package printingpress
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"flag"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,10 +35,6 @@ const (
 	goldenMockSeed = 20261105
 	goldenRootMark = "<golden-root>"
 )
-
-// goldenNodeHashPattern matches a graph node's "hash" value, in plain or
-// string-escaped JSON.
-var goldenNodeHashPattern = regexp.MustCompile(`(\\?"hash\\?":\\?")[0-9a-f]+(\\?")`)
 
 func TestGoldenSingleSpecOutput(t *testing.T) {
 	specBytes, err := os.ReadFile("../test_specs/train-travel.yaml")
@@ -112,33 +109,16 @@ func TestGoldenOutputIsStableAcrossBuilds(t *testing.T) {
 // directories do not leak into the manifest.
 func assertGoldenTree(t *testing.T, name, outputDir string, roots ...string) {
 	t.Helper()
-	assertGoldenTreeExcept(t, name, outputDir, nil, roots...)
-}
-
-// assertGoldenTreeExcept is assertGoldenTree without the files under the
-// given output-relative prefixes.
-func assertGoldenTreeExcept(t *testing.T, name, outputDir string, excluded []string, roots ...string) {
-	t.Helper()
 	if *goldenDump != "" {
 		require.NoError(t, os.CopyFS(filepath.Join(*goldenDump, name), os.DirFS(outputDir)))
 	}
 	got := goldenManifest(t, outputDir, roots...)
-	if len(excluded) > 0 {
-		kept := make([]string, 0)
-		for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
-			skip := false
-			for _, prefix := range excluded {
-				if strings.HasPrefix(line[strings.Index(line, "  ")+2:], prefix) {
-					skip = true
-				}
-			}
-			if !skip {
-				kept = append(kept, line)
-			}
-		}
-		got = strings.Join(kept, "\n") + "\n"
-	}
-	path := filepath.Join("fixtures", "testdata", "golden", name+".txt")
+	assertGolden(t, name+".txt", got)
+}
+
+func assertGolden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("fixtures", "testdata", "golden", name)
 	if *updateGoldens {
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 		require.NoError(t, os.WriteFile(path, []byte(got), 0o644))
@@ -200,45 +180,66 @@ func goldenManifest(t *testing.T, outputDir string, roots ...string) string {
 		if walkErr != nil || entry.IsDir() {
 			return walkErr
 		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		text := normalizeGoldenPaths(string(data), normalizeRoots)
-		// Explorer graph nodes carry libopenapi's low-level model hash, which
-		// is not stable across processes. Blank it; everything else stays exact.
-		text = goldenNodeHashPattern.ReplaceAllString(text, `${1}<hash>${2}`)
-		if strings.HasSuffix(path, ".html") {
-			text = normalizeGoldenHTML(text)
-		}
-		sum := sha256.Sum256([]byte(text))
 		rel, err := filepath.Rel(outputDir, path)
 		if err != nil {
 			return err
 		}
+		// Shared runtime bytes are pinned once, outside the site fixtures.
+		if asset, ok := strings.CutPrefix(filepath.ToSlash(rel), "static/"); ok {
+			if _, err := fs.Stat(SharedAssets, asset); err == nil {
+				return nil
+			}
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256([]byte(normalizeGoldenPaths(string(data), normalizeRoots)))
 		lines = append(lines, hex.EncodeToString(sum[:])+"  "+filepath.ToSlash(rel))
 		return nil
 	})
 	require.NoError(t, err)
-	sort.Strings(lines)
+	slices.SortFunc(lines, func(a, b string) int { return strings.Compare(a[sha256.Size*2+2:], b[sha256.Size*2+2:]) })
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// normalizeGoldenHTML removes whitespace that does not change a page: runs
-// of whitespace become one space, and whitespace between tags goes. From the
-// docs-sites template port on, HTML is compared this way, so a template that
-// lays out the same markup differently still matches.
-func normalizeGoldenHTML(text string) string {
-	// html/template writes + as &#43;; templ wrote it plain. Both read the same.
-	text = strings.ReplaceAll(text, "&#43;", "+")
-	text = goldenWhitespacePattern.ReplaceAllString(text, " ")
-	return goldenBetweenTagsPattern.ReplaceAllString(text, "><")
+func TestGoldenSharedAssets(t *testing.T) {
+	var manifest strings.Builder
+	err := fs.WalkDir(SharedAssets, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(SharedAssets, name)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		manifest.WriteString(hex.EncodeToString(sum[:]) + "  " + name + "\n")
+		return nil
+	})
+	require.NoError(t, err)
+	assertGolden(t, "shared-assets.txt", manifest.String())
 }
 
-var (
-	goldenWhitespacePattern  = regexp.MustCompile(`\s+`)
-	goldenBetweenTagsPattern = regexp.MustCompile(`>\s+<`)
-)
+// Keep representative pages readable in reviews, including whitespace,
+// tab and audience choices, theme overrides and the Markdown mirrors.
+func TestGoldenDocsSite(t *testing.T) {
+	root, out := t.TempDir(), t.TempDir()
+	writeGoldenFile(t, root, "docs/_index.md", "---\ntitle: Field notes\n---\nStart with the [guide](guide/start.md).\n")
+	writeGoldenFile(t, root, "docs/guide/start.md", "---\ntitle: Start\n---\n## Read a signal\n\n    signal  read\n\n{{< agents >}}\nUse the structured output.\n{{< /agents >}}\n\n{{< humans >}}\nSelect **Read**.\n{{< /humans >}}\n")
+	writeGoldenFile(t, root, "docs/nav.yaml", "tabs:\n  - title: Guides\n    sections:\n      - title: Basics\n        items:\n          - page: guide/start.md\n")
+	writeGoldenFile(t, root, "layouts/partials/simple-footer.html", "<footer>Guide edition</footer>\n")
+	ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{Title: "Field notes", Theme: "simple", OutputDir: out, StateSQLitePath: filepath.Join(t.TempDir(), "state.db")})
+	require.NoError(t, err)
+	_, err = ap.PrintSelectedOutputs(AggregateRenderOptions{HTML: true, LLM: true, JSON: true})
+	require.NoError(t, err)
+	for _, file := range []string{"index.html", "guide/start.html", "guide/start.md", "llms.txt", "AGENTS.md"} {
+		assertGolden(t, "docs/"+file, readOutput(t, out, file))
+	}
+	nav, err := json.MarshalIndent(ap.catalog.Nav, "", "  ")
+	require.NoError(t, err)
+	assertGolden(t, "docs/nav.json", string(nav)+"\n")
+}
 
 func readGoldenSource(t *testing.T, path string) string {
 	t.Helper()
@@ -294,9 +295,7 @@ func TestGoldenAsyncAPIOutput(t *testing.T) {
 	require.NoError(t, err)
 	_, err = pp.PrintHTML()
 	require.NoError(t, err)
-	// AsyncAPI explorer graph data is not stable between runs yet; it is JSON
-	// the templates do not produce, so this golden leaves it out.
-	assertGoldenTreeExcept(t, "asyncapi-streetlights", outputDir, []string{"data/viz/"}, outputDir)
+	assertGoldenTree(t, "asyncapi-streetlights", outputDir, outputDir)
 }
 
 func TestGoldenPolymorphicOutput(t *testing.T) {
@@ -310,7 +309,5 @@ func TestGoldenPolymorphicOutput(t *testing.T) {
 	require.NoError(t, err)
 	_, err = pp.PrintHTML()
 	require.NoError(t, err)
-	// Mermaid diagram data is not stable between runs yet; it is JSON the
-	// templates do not produce, so this golden leaves it out.
-	assertGoldenTreeExcept(t, "polymorphic-ecommerce", outputDir, []string{"data/viz/"}, outputDir)
+	assertGoldenTree(t, "polymorphic-ecommerce", outputDir, outputDir)
 }

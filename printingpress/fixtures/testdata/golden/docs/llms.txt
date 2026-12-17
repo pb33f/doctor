@@ -1,0 +1,15 @@
+# Field notes
+
+## Files
+
+- [AGENTS.md](AGENTS.md) — Start-here guide for agents reading this documentation site
+- [llms-full.txt](llms-full.txt) — Every page in one file
+
+- [Field notes](index.md)
+
+## Guides
+
+### Basics
+
+- [Start](guide/start.md)
+

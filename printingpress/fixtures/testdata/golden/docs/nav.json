@@ -1,0 +1,23 @@
+{
+  "tabs": [
+    {
+      "title": "Guides",
+      "slug": "tab-1",
+      "href": "guide/start.html",
+      "sections": [
+        {
+          "title": "Basics",
+          "slug": "basics",
+          "items": [
+            {
+              "kind": "page",
+              "title": "Start",
+              "href": "guide/start.html",
+              "markdownHref": "guide/start.md"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
