@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net/url"
 	"os"
 	"path"
@@ -367,14 +368,14 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		if page == nil || !page.Audience.ForHumans() {
 			continue
 		}
-		assetPaths, err := writeContentPageAssets(resolvedOutputDir, page)
+		assetPaths, err := writeContentPageAssets(resolvedOutputDir, page, aggregateOutputSelection{html: true, llm: markdown})
 		if err != nil {
 			return nil, err
 		}
 		staticPaths = append(staticPaths, assetPaths...)
 		guidePaths = append(guidePaths, page.Href)
 		for _, asset := range page.Assets {
-			if asset != nil {
+			if asset != nil && asset.Audience.ForHumans() {
 				guidePaths = append(guidePaths, asset.Href)
 			}
 		}
@@ -702,7 +703,7 @@ func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) er
 		filepath.Join(outputDir, filepath.FromSlash(pppaths.StaticAsset("page-viz"))),
 	}
 	if removeSharedStatic {
-		if err := updateAssetState(filepath.Join(outputDir, pppaths.DirStatic), runtimeAssetState, nil); err != nil {
+		if err := removeEmbeddedStatic(outputDir); err != nil {
 			return err
 		}
 	}
@@ -1072,13 +1073,13 @@ func resolveBase(baseURL string, depth int) string {
 	return strings.Repeat("../", depth)
 }
 
-func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage) ([]string, error) {
+func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage, selected aggregateOutputSelection) ([]string, error) {
 	if page == nil {
 		return nil, nil
 	}
 	var written []string
 	for _, asset := range page.Assets {
-		if asset == nil || asset.Href == "" {
+		if asset == nil || asset.Href == "" || !(selected.html && asset.Audience.ForHumans() || selected.llm && asset.Audience.ForAgents()) {
 			continue
 		}
 		assetPath := filepath.Join(outputDir, filepath.FromSlash(asset.Href))
@@ -1093,15 +1094,33 @@ func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage) ([]stri
 	return written, nil
 }
 
-const runtimeAssetState = ".printingpress-runtime.json"
+// Earlier portable builds have no runtime manifest. Only the files in
+// the shared bundle and their gzip copies belong to the runtime.
+func removeEmbeddedStatic(outputDir string) error {
+	root, err := os.OpenRoot(filepath.Join(outputDir, pppaths.DirStatic))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return fs.WalkDir(SharedAssets, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		local := filepath.FromSlash(name)
+		for _, file := range []string{local, local + ".gz"} {
+			if err := root.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+		return nil
+	})
+}
 
 func copyEmbeddedStatic(outputDir string) ([]string, error) {
-	dir := filepath.Join(outputDir, pppaths.DirStatic)
-	files, err := copyEmbeddedDir(pppaths.DirStatic, dir)
-	if err != nil {
-		return nil, err
-	}
-	return files, updateAssetState(dir, runtimeAssetState, files)
+	return copyEmbeddedDir(pppaths.DirStatic, filepath.Join(outputDir, pppaths.DirStatic))
 }
 
 func copyEmbeddedDir(embedPath, destDir string) ([]string, error) {

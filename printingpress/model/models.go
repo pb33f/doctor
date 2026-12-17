@@ -143,9 +143,11 @@ func (a ContentAudience) ForHumans() bool {
 
 // ContentPageAsset is a local or remote image copied into the generated docs.
 type ContentPageAsset struct {
-	Href       string `json:"href"`
-	SourcePath string `json:"-"`
-	Data       []byte `json:"-"`
+	// Audience records which rendered variants actually use the file.
+	Audience   ContentAudience `json:"-"`
+	Href       string          `json:"href"`
+	SourcePath string          `json:"-"`
+	Data       []byte          `json:"-"`
 }
 
 // LLMOutputConfig controls LLM-oriented aggregate text artifacts for a site.

@@ -154,11 +154,12 @@ type contentPageSource struct {
 type contentPageFrontMatter = content.FrontMatter
 
 type contentPageContext struct {
-	root       string
-	docsRoot   string
-	loader     *contentLoader
-	bodyLine   map[string]int
-	linkByPath map[string]string
+	assetAudience ppmodel.ContentAudience
+	root          string
+	docsRoot      string
+	loader        *contentLoader
+	bodyLine      map[string]int
+	linkByPath    map[string]string
 	// markdownByPath maps a page's source to its page.md href.
 	markdownByPath        map[string]string
 	unresolvedAssetByPath map[string]struct{}
@@ -623,6 +624,7 @@ func (pp *PrintingPress) renderContentPage(ctx *contentPageContext, page *ppmode
 	}
 	nodes := parse(page.Audience.ForAgents())
 	if page.Audience.ForAgents() {
+		ctx.assetAudience = ppmodel.ContentAudienceAgents
 		markdown, _ := expander.renderNodes(nodes, true)
 		page.Markdown = pp.renderContentPageMarkdown(ctx, page, markdown)
 	}
@@ -630,8 +632,10 @@ func (pp *PrintingPress) renderContentPage(ctx *contentPageContext, page *ppmode
 		if state != nil && state.separate && page.Audience.ForAgents() {
 			nodes = parse(false)
 		}
+		ctx.assetAudience = ppmodel.ContentAudienceHumans
 		page.BodyHTML, _ = expander.renderNodes(nodes, false)
 	}
+	ctx.assetAudience = ppmodel.ContentAudienceAll
 }
 
 // A source span relates a run of the expanded page to its file and line.
@@ -903,6 +907,9 @@ func (pp *PrintingPress) rewriteContentPageAsset(ctx *contentPageContext, page *
 	}
 	for _, asset := range page.Assets {
 		if asset.SourcePath == resolved {
+			if asset.Audience != ctx.assetAudience {
+				asset.Audience = ppmodel.ContentAudienceAll
+			}
 			return relativeContentHref(contentOutputPath(page), asset.Href) + fragment, true
 		}
 	}
@@ -931,6 +938,9 @@ func (pp *PrintingPress) rewriteContentPageAsset(ctx *contentPageContext, page *
 		conflict := false
 		for _, existing := range page.Assets {
 			if existing.SourcePath == sourceKey {
+				if existing.Audience != ctx.assetAudience {
+					existing.Audience = ppmodel.ContentAudienceAll
+				}
 				return relativeContentHref(contentOutputPath(page), existing.Href) + fragment, true
 			}
 			if existing.Href == href {
@@ -942,7 +952,7 @@ func (pp *PrintingPress) rewriteContentPageAsset(ctx *contentPageContext, page *
 		}
 		href = pppaths.ContentAsset(page.Slug, disambiguateContentAssetName(name, attempt+2))
 	}
-	page.Assets = append(page.Assets, &ppmodel.ContentPageAsset{Href: href, SourcePath: sourceKey, Data: data})
+	page.Assets = append(page.Assets, &ppmodel.ContentPageAsset{Href: href, SourcePath: sourceKey, Data: data, Audience: ctx.assetAudience})
 	return relativeContentHref(contentOutputPath(page), href) + fragment, true
 }
 

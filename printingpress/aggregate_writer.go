@@ -625,7 +625,11 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 			agentAssets[filepath.FromSlash(name)] = true
 		}
 	}
-	return filepath.WalkDir(source, func(filePath string, entry os.DirEntry, walkErr error) error {
+	// Builds before per-entry manifests put each guide's media under its
+	// slug. Adopt only directories with a surviving Markdown companion.
+	legacy := selection.html && !selection.llm && len(agentAssets) == 0
+	var adopted []string
+	err = filepath.WalkDir(source, func(filePath string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -649,7 +653,14 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 			return nil
 		}
 		if selection.html && !agentAssets[relPath] && !aggregateEntryArtifactPreservedForSelection(relPath, selection) {
-			return nil
+			if !legacy {
+				return nil
+			}
+			slug, ok := strings.CutPrefix(path.Dir(filepath.ToSlash(relPath)), pppaths.DirAssets+"/docs/")
+			if !ok || !regularFile(filepath.Join(source, filepath.FromSlash(slug)+pppaths.ExtMarkdown)) {
+				return nil
+			}
+			adopted = append(adopted, filepath.ToSlash(relPath))
 		}
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 			return err
@@ -684,6 +695,10 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 		outputCloseErr := output.Close()
 		return errors.Join(copyErr, inputCloseErr, outputCloseErr)
 	})
+	if err != nil || len(adopted) == 0 {
+		return err
+	}
+	return writeContentState(target, pppaths.FileCatalogAgentContentStateJSON, adopted)
 }
 
 func aggregateEntryArtifactPreservedForSelection(relPath string, selection aggregateOutputSelection) bool {
@@ -1231,13 +1246,13 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 		if page == nil || !page.Audience.ForHumans() {
 			continue
 		}
-		assetPaths, err := writeContentPageAssets(ap.config.OutputDir, page)
+		assetPaths, err := writeContentPageAssets(ap.config.OutputDir, page, aggregateOutputSelection{html: true, llm: markdown})
 		if err != nil {
 			return nil, err
 		}
 		written = append(written, assetPaths...)
 		for _, asset := range page.Assets {
-			if asset != nil {
+			if asset != nil && asset.Audience.ForHumans() {
 				contentStatePaths = append(contentStatePaths, asset.Href)
 			}
 		}
