@@ -13,14 +13,6 @@ import (
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 )
 
-var (
-	agentsBlockPattern = regexp.MustCompile(`(?s)\{\{<\s*agents\s*>\}\}(.*?)\{\{<\s*/\s*agents\s*>\}\}`)
-	humansBlockPattern = regexp.MustCompile(`(?s)\{\{<\s*humans\s*>\}\}(.*?)\{\{<\s*/\s*humans\s*>\}\}`)
-	// markdownTargetPattern finds inline Markdown links and images:
-	// [text](target) and ![alt](target "title").
-	markdownTargetPattern = regexp.MustCompile(`(!?)(\[[^\]\n]*\]\()([^\s)]+)((?:\s+"[^"\n]*")?\))`)
-)
-
 // parseContentAudience reads the audience front matter value.
 func parseContentAudience(raw string) (ppmodel.ContentAudience, bool) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -40,84 +32,22 @@ func contentMarkdownHref(htmlHref string) string {
 	return strings.TrimSuffix(htmlHref, pppaths.ExtHTML) + pppaths.ExtMarkdown
 }
 
-// applyAudienceBlocks keeps the {{< agents >}} or {{< humans >}} blocks meant
-// for one reader and drops the others. Code fences are left as they are, so a
-// block written inside one stays literal.
-func applyAudienceBlocks(body string, forAgents bool) string {
-	if !strings.Contains(body, "{{<") {
-		return body
-	}
-	keep, drop := humansBlockPattern, agentsBlockPattern
-	if forAgents {
-		keep, drop = agentsBlockPattern, humansBlockPattern
-	}
-	return mapOutsideFences(body, func(text string) string {
-		text = drop.ReplaceAllString(text, "")
-		return keep.ReplaceAllString(text, "$1")
-	})
-}
-
-// mapOutsideFences applies fn to each run of text outside fenced code blocks.
-func mapOutsideFences(body string, fn func(string) string) string {
-	lines := strings.SplitAfter(body, "\n")
-	var out, run strings.Builder
-	inFence := false
-	flush := func() {
-		if run.Len() > 0 {
-			out.WriteString(fn(run.String()))
-			run.Reset()
-		}
-	}
-	for _, line := range lines {
-		if isContentFenceLine(line) {
-			if !inFence {
-				flush()
-			}
-			inFence = !inFence
-			out.WriteString(line)
-			continue
-		}
-		if inFence {
-			out.WriteString(line)
-			continue
-		}
-		run.WriteString(line)
-	}
-	flush()
-	return out.String()
-}
-
 // renderContentPageMarkdown builds page.md: the title, the description, then
 // the body with its links pointing at other page.md files and its images at
 // the copied assets.
 func (pp *PrintingPress) renderContentPageMarkdown(ctx *contentPageContext, page *ppmodel.ContentPage, body string) string {
 	quiet := page.Audience.ForHumans()
-	body = mapOutsideFences(body, func(text string) string {
-		return markdownTargetPattern.ReplaceAllStringFunc(text, func(match string) string {
-			parts := markdownTargetPattern.FindStringSubmatch(match)
-			image, opener, target, closer := parts[1], parts[2], parts[3], parts[4]
-			var rewritten string
-			var ok bool
-			if image == "!" {
-				rewritten, ok = pp.rewriteContentPageAsset(ctx, page, target)
-			} else {
-				rewritten, ok = pp.rewriteContentPageMarkdownLink(ctx, page, target, quiet)
-			}
-			if !ok {
-				return match
-			}
-			return image + opener + rewritten + closer
-		})
+	body = rewriteMarkdownSource(body, func(raw string) (string, bool) {
+		return pp.rewriteContentPageMarkdownLink(ctx, page, raw, quiet)
+	}, func(raw string) (string, bool) {
+		return pp.rewriteContentPageAsset(ctx, page, raw)
 	})
-	body = mapOutsideFences(body, func(text string) string {
-		return extraBlankLinesPattern.ReplaceAllString(text, "\n\n")
-	})
-	body = strings.TrimSpace(body)
+	body = strings.Trim(body, "\r\n")
 	var out strings.Builder
 	title := "# " + page.Title
 	if body == title || strings.HasPrefix(body, title+"\n") {
 		// The page opens with its own title heading: keep it first.
-		body = strings.TrimSpace(strings.TrimPrefix(body, title))
+		body = strings.Trim(strings.TrimPrefix(body, title), "\r\n")
 	}
 	out.WriteString(title)
 	out.WriteString("\n\n")
@@ -163,13 +93,31 @@ func (pp *PrintingPress) rewriteContentPageMarkdownLink(ctx *contentPageContext,
 	}
 	key := canonicalContentPath(ctx.loader, resolved)
 	if href, ok := ctx.markdownByPath[key]; ok {
-		return relativeContentHref(page.Href, href) + fragment, true
+		return relativeContentHref(contentOutputPath(page), href) + fragment, true
 	}
 	if href, ok := ctx.linkByPath[key]; ok {
-		return relativeContentHref(page.Href, href) + fragment, true
+		return relativeContentHref(contentOutputPath(page), href) + fragment, true
+	}
+	if isGeneratedAgentIndex(target) {
+		return relativeContentHref(contentOutputPath(page), pppaths.FileAgentsGuide) + fragment, true
 	}
 	if !quiet {
 		pp.warnContentPage("custom page link target was not rendered; leaving original link", raw, nil)
 	}
 	return "", false
+}
+
+// isGeneratedAgentIndex recognizes a link to the generated root guide from
+// a page or one of its ancestors. A real nested page takes precedence.
+func isGeneratedAgentIndex(target string) bool {
+	if !strings.EqualFold(path.Base(target), pppaths.FileAgentsGuide) {
+		return false
+	}
+	dir := path.Dir(target)
+	for _, part := range strings.Split(dir, "/") {
+		if part != "." && part != ".." {
+			return false
+		}
+	}
+	return true
 }

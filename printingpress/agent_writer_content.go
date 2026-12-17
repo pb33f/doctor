@@ -39,7 +39,9 @@ func renderLLMGuidesIndex(site *ppmodel.Site) string {
 	var b strings.Builder
 	b.WriteString("## Guides\n\n")
 	for _, page := range pages {
-		writeAgentPageLine(&b, "", page.Title, page.MarkdownHref, page.Description)
+		if !page.Hidden {
+			writeAgentPageLine(&b, "", page.Title, page.MarkdownHref, page.Description)
+		}
 	}
 	b.WriteString("\n")
 	return b.String()
@@ -64,18 +66,36 @@ func renderLLMGuidesFull(site *ppmodel.Site) string {
 }
 
 // writeLLMContentPages writes each guide's page.md and returns the paths.
-func writeLLMContentPages(site *ppmodel.Site, outputDir string) ([]string, error) {
+func writeLLMContentPages(site *ppmodel.Site, outputDir string, html bool) ([]string, error) {
 	pages := agentContentPages(site.ContentPages)
 	written := make([]string, 0, len(pages))
 	for _, page := range pages {
-		target := filepath.Join(outputDir, filepath.FromSlash(page.MarkdownHref))
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		paths, err := writeGuideMarkdown(outputDir, page, html)
+		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(target, []byte(page.Markdown), 0o644); err != nil {
-			return nil, err
-		}
-		written = append(written, target)
+		written = append(written, paths...)
 	}
 	return written, nil
+}
+
+// writeGuideMarkdown also copies the illustrated guide's media when no
+// HTML pass is writing it. Both directory and standalone builds use it.
+func writeGuideMarkdown(outputDir string, page *ppmodel.ContentPage, html bool) ([]string, error) {
+	var written []string
+	if !html {
+		assets, err := writeContentPageAssets(outputDir, page)
+		if err != nil {
+			return nil, err
+		}
+		written = assets
+	}
+	target := filepath.Join(outputDir, filepath.FromSlash(page.MarkdownHref))
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(target, []byte(page.Markdown), 0o644); err != nil {
+		return nil, err
+	}
+	return append(written, target), nil
 }

@@ -6,17 +6,17 @@
 {{if .Has "command"}}
 	{{/* A card with a copy button cannot itself be a link, so its title is. */}}
 	<div class="pp-card pp-card-with-command">
-		{{with .Get "image"}}<span class="pp-card-image"><img src="{{$.Asset (print .)}}" alt="" loading="lazy"></span>{{end}}
-		{{with .Get "icon"}}<span class="pp-card-icon">{{icon (print .)}}</span>{{end}}
-		{{with .Get "title"}}<p class="pp-card-title">{{if $.Has "href"}}<a class="pp-card-link" href="{{$.Link (print ($.Get "href"))}}">{{.}}</a>{{else}}{{.}}{{end}}</p>{{end}}
+		{{- with .Get "image"}}<span class="pp-card-image"><img src="{{$.Asset (print .)}}" alt="" loading="lazy"></span>{{end}}
+		{{- with .Get "icon"}}<span class="pp-card-icon">{{icon (print .)}}</span>{{end}}
+		{{- with .Get "title"}}<p class="pp-card-title">{{if $.Has "href"}}<a class="pp-card-link" href="{{$.Link (print ($.Get "href"))}}">{{.}}</a>{{else}}{{.}}{{end}}</p>{{end}}
 		<div class="pp-card-body">{{.Inner}}</div>
-		<div class="pp-card-command">{{with .Get "prompt"}}<span class="pp-card-prompt" aria-hidden="true">{{.}}</span>{{end}}<code>{{.Get "command"}}</code>{{copyButton (print (.Get "command"))}}</div>
+		<div class="pp-card-command">{{- with .Get "prompt"}}<span class="pp-card-prompt" aria-hidden="true">{{.}}</span>{{end}}<code>{{.Get "command"}}</code>{{copyButton (print (.Get "command"))}}</div>
 	</div>
 {{else}}
 	{{if .Has "href"}}<a class="pp-card" href="{{.Link (print (.Get "href"))}}">{{else}}<div class="pp-card">{{end}}
-		{{with .Get "image"}}<span class="pp-card-image"><img src="{{$.Asset (print .)}}" alt="" loading="lazy"></span>{{end}}
-		{{with .Get "icon"}}<span class="pp-card-icon">{{icon (print .)}}</span>{{end}}
-		{{with .Get "title"}}<p class="pp-card-title">{{.}}</p>{{end}}
+		{{- with .Get "image"}}<span class="pp-card-image"><img src="{{$.Asset (print .)}}" alt="" loading="lazy"></span>{{end}}
+		{{- with .Get "icon"}}<span class="pp-card-icon">{{icon (print .)}}</span>{{end}}
+		{{- with .Get "title"}}<p class="pp-card-title">{{.}}</p>{{end}}
 		<div class="pp-card-body">{{.Inner}}</div>
 	{{if .Has "href"}}</a>{{else}}</div>{{end}}
 {{end}}

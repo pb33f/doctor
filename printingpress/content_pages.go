@@ -5,14 +5,13 @@
 package printingpress
 
 import (
-	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +21,7 @@ import (
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	slugpkg "github.com/pb33f/doctor/printingpress/slug"
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -33,8 +33,6 @@ const (
 	contentImageAssetReadLimit  int64 = 5 * 1024 * 1024
 	contentPageDefaultOrder           = 1000
 )
-
-var partialPattern = regexp.MustCompile(`\{\{<\s*partial\s+"([^"]+)"\s*>\}\}`)
 
 type conventionalContentPage struct {
 	key          string
@@ -78,6 +76,8 @@ var reservedContentRoutes = map[string]struct{}{
 }
 
 var reservedContentExactRoutes = map[string]struct{}{
+	"overview": {},
+	"agents":   {},
 	strings.TrimSuffix(pppaths.FileGuidesHTML, pppaths.ExtHTML): {},
 }
 
@@ -133,8 +133,6 @@ type contentPageDraft struct {
 	aliases       []string
 	body          string
 	meta          contentPageFrontMatter
-	hasMeta       bool
-	fromDocs      bool
 	// section is the folder the page sits in, relative to the docs folder;
 	// empty for a top-level page.
 	section string
@@ -157,6 +155,7 @@ type contentPageContext struct {
 	root       string
 	docsRoot   string
 	loader     *contentLoader
+	bodyLine   map[string]int
 	linkByPath map[string]string
 	// markdownByPath maps a page's source to its page.md href.
 	markdownByPath        map[string]string
@@ -174,7 +173,7 @@ func (ctx *contentPageContext) markEmbedLink(page *ppmodel.ContentPage, href str
 	if ctx.embedLinks == nil {
 		ctx.embedLinks = make(map[string]struct{})
 	}
-	ctx.embedLinks[page.Href+"\x00"+href] = struct{}{}
+	ctx.embedLinks[contentOutputPath(page)+"\x00"+href] = struct{}{}
 }
 
 // isEmbedLink reports whether an operation embed wrote this link on the page.
@@ -182,17 +181,12 @@ func (ctx *contentPageContext) isEmbedLink(page *ppmodel.ContentPage, href strin
 	if ctx == nil || page == nil || ctx.embedLinks == nil {
 		return false
 	}
-	_, ok := ctx.embedLinks[page.Href+"\x00"+href]
+	_, ok := ctx.embedLinks[contentOutputPath(page)+"\x00"+href]
 	return ok
 }
 
 func (pp *PrintingPress) collectContentPages() {
-	pages, _ := pp.resolveContentPagesOnly()
-	pages, pp.contentHome = splitContentHome(pages)
-	if len(pages) == 0 {
-		return
-	}
-	pp.site.ContentPages = pages
+	pp.site.ContentPages, _ = pp.resolveContentPagesOnly()
 }
 
 // splitContentHome takes the top-level _index.md page out of the page list.
@@ -212,6 +206,10 @@ func splitContentHome(pages []*ppmodel.ContentPage) ([]*ppmodel.ContentPage, *pp
 }
 
 func (pp *PrintingPress) resolveContentPagesOnly() ([]*ppmodel.ContentPage, *contentPageContext) {
+	return pp.resolveContentPagesForSite(false)
+}
+
+func (pp *PrintingPress) resolveContentPagesForSite(docsSite bool) ([]*ppmodel.ContentPage, *contentPageContext) {
 	ctx := pp.newContentPageContext()
 	if ctx == nil {
 		return nil, nil
@@ -220,7 +218,7 @@ func (pp *PrintingPress) resolveContentPagesOnly() ([]*ppmodel.ContentPage, *con
 	if len(drafts) == 0 {
 		return nil, ctx
 	}
-	pages := pp.resolveContentPages(drafts)
+	pages := pp.resolveContentPages(drafts, docsSite)
 	if len(pages) == 0 {
 		return nil, ctx
 	}
@@ -230,12 +228,18 @@ func (pp *PrintingPress) resolveContentPagesOnly() ([]*ppmodel.ContentPage, *con
 		if page == nil {
 			continue
 		}
-		ctx.linkByPath[canonicalContentPath(ctx.loader, page.SourcePath)] = page.Href
-		if page.MarkdownHref != "" {
-			ctx.markdownByPath[canonicalContentPath(ctx.loader, page.SourcePath)] = page.MarkdownHref
+		register := func(source string) {
+			key := canonicalContentPath(ctx.loader, source)
+			if page.Href != "" {
+				ctx.linkByPath[key] = page.Href
+			}
+			if page.MarkdownHref != "" {
+				ctx.markdownByPath[key] = page.MarkdownHref
+			}
 		}
+		register(page.SourcePath)
 		for _, alias := range page.SourceAlias {
-			ctx.linkByPath[canonicalContentPath(ctx.loader, alias)] = page.Href
+			register(alias)
 		}
 	}
 	for _, page := range pages {
@@ -279,6 +283,7 @@ func (pp *PrintingPress) newContentPageContext() *contentPageContext {
 		root:     root,
 		docsRoot: docsRoot,
 		loader:   loader,
+		bodyLine: make(map[string]int),
 	}
 }
 
@@ -395,6 +400,10 @@ func (pp *PrintingPress) discoverContentPageSources(ctx *contentPageContext, roo
 			continue
 		}
 		filename := entry.Name()
+		if strings.EqualFold(filename, pppaths.FileAgentsGuide) {
+			// Repository instructions are never a guide.
+			continue
+		}
 		resolved, err := ctx.loader.Resolve(resolvedRoot, filename)
 		if err != nil {
 			pp.warnContentPage("custom page path could not be resolved; skipping", filename, err)
@@ -411,13 +420,20 @@ func (pp *PrintingPress) discoverContentPageSources(ctx *contentPageContext, roo
 }
 
 func (pp *PrintingPress) newContentPageDraft(ctx *contentPageContext, convention conventionalContentPage, hasConvention bool, sourcePath string, sourceRelPath string, data []byte, fromDocs bool) *contentPageDraft {
-	body, meta, hasMeta, err := parseContentFrontMatter(string(data))
+	raw := string(data)
+	body, meta, hasMeta, err := parseContentFrontMatter(raw)
 	if !hasMeta {
 		pp.warnContentPage("custom page has no front matter; using filename defaults", sourcePath, nil)
 	}
 	if err != nil {
-		pp.warnContentPage("custom page front matter could not be parsed; using filename defaults", sourcePath, err)
-		meta = contentPageFrontMatter{}
+		if !errors.Is(err, content.ErrFrontMatterUnrecognized) {
+			pp.warnContentPage("custom page front matter could not be parsed; skipping page", sourcePath, err)
+			return nil
+		}
+		pp.warnContentPage("custom page front matter has no recognized fields; using filename defaults", sourcePath, err)
+	}
+	if hasMeta {
+		ctx.bodyLine[sourcePath] = strings.Count(raw, "\n") - strings.Count(body, "\n")
 	}
 	sourceDir := contentDir(sourcePath)
 	return &contentPageDraft{
@@ -428,61 +444,60 @@ func (pp *PrintingPress) newContentPageDraft(ctx *contentPageContext, convention
 		sourceDir:     sourceDir,
 		body:          body,
 		meta:          meta,
-		hasMeta:       hasMeta,
-		fromDocs:      fromDocs,
 		section:       contentSectionPath(sourceRelPath, fromDocs),
 		sectionIndex:  isSectionIndexFile(sourceRelPath),
 	}
 }
 
-func (pp *PrintingPress) resolveContentPages(drafts []*contentPageDraft) []*ppmodel.ContentPage {
-	sort.SliceStable(drafts, func(i, j int) bool {
-		left, right := drafts[i], drafts[j]
-		leftOrder := contentDraftOrder(left)
-		rightOrder := contentDraftOrder(right)
-		if leftOrder != rightOrder {
-			return leftOrder < rightOrder
-		}
-		leftPresetOrder := contentDraftPresetOrder(left)
-		rightPresetOrder := contentDraftPresetOrder(right)
-		if leftPresetOrder != rightPresetOrder {
-			return leftPresetOrder < rightPresetOrder
-		}
-		return left.sourcePath < right.sourcePath
-	})
+func (pp *PrintingPress) resolveContentPages(drafts []*contentPageDraft, docsSite bool) []*ppmodel.ContentPage {
 	pages := make([]*ppmodel.ContentPage, 0, len(drafts))
-	used := make(map[string]struct{}, len(drafts))
 	for _, draft := range drafts {
-		page := pp.resolveContentPage(draft)
-		if page == nil {
-			continue
+		if page := pp.resolveContentPage(draft, docsSite); page != nil {
+			pages = append(pages, page)
 		}
-		if _, exists := used[page.Slug]; exists {
-			pp.warnContentPage("custom page slug conflicts with an earlier page; dropping page", page.Slug, nil)
-			continue
+	}
+	sort.Slice(pages, func(i, j int) bool {
+		left, right := pages[i], pages[j]
+		return cmp.Or(cmp.Compare(left.Order, right.Order),
+			cmp.Compare(left.Title, right.Title), cmp.Compare(left.SourceRelPath, right.SourceRelPath)) < 0
+	})
+	used := slugpkg.NewSlugRegistry()
+	for _, page := range pages {
+		if page.Slug == "" {
+			continue // docs site home
 		}
-		used[page.Slug] = struct{}{}
-		pages = append(pages, page)
+		dir, base := path.Split(page.Slug)
+		unique := strings.ToValidUTF8(used.Register(dir, base), "")
+		if unique != base {
+			pp.warnContentPage("custom page slug conflicts with an earlier page; adding a suffix", page.SourcePath, nil)
+			page.Slug = dir + unique
+		}
+		href := pppaths.ContentPageHTML(page.Slug)
+		if page.Audience.ForHumans() {
+			page.Href = href
+		}
+		page.MarkdownHref = contentMarkdownHrefFor(href, page.Audience)
 	}
 	return pages
 }
 
-func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft) *ppmodel.ContentPage {
+func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft, docsSite bool) *ppmodel.ContentPage {
 	if draft == nil || draft.meta.Draft {
 		return nil
 	}
 	audience, ok := parseContentAudience(draft.meta.Audience)
 	if !ok {
-		pp.warnContentPage("custom page audience must be all, agents or humans; using all", draft.sourcePath, nil)
+		pp.warnContentPage("custom page audience must be all, agents or humans; skipping page", draft.sourcePath, nil)
+		return nil
 	}
 	defaultTitle := contentDraftDefaultTitle(draft)
 	defaultSlug := contentDraftDefaultSlug(draft)
+	isHome := draft.sectionIndex && draft.section == "" && docsSite
 	if draft.sectionIndex {
 		if draft.section == "" {
-			return contentHomePage(draft, defaultTitle)
-		}
-		defaultSlug = draft.section + "/index"
-		if strings.TrimSpace(draft.meta.Title) == "" {
+			defaultTitle, defaultSlug = "Home", "home"
+		} else {
+			defaultSlug = draft.section + "/index"
 			defaultTitle = contentTitleFromFilename(draft.section)
 		}
 	}
@@ -507,11 +522,10 @@ func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft) *ppmodel.Co
 			return nil
 		}
 	}
-	return &ppmodel.ContentPage{
+	page := &ppmodel.ContentPage{
 		Title:         title,
 		Label:         label,
 		Slug:          slugPath,
-		Href:          pppaths.ContentPageHTML(slugPath),
 		Description:   strings.TrimSpace(draft.meta.Description),
 		SourcePath:    draft.sourcePath,
 		SourceDir:     draft.sourceDir,
@@ -520,15 +534,22 @@ func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft) *ppmodel.Co
 		Order:         contentDraftOrder(draft),
 		Hidden:        draft.meta.Hidden,
 		Section:       draft.section,
-		SectionIndex:  draft.sectionIndex,
+		SectionIndex:  draft.sectionIndex && (isHome || draft.section != ""),
 		Tab:           strings.TrimSpace(draft.meta.Tab),
 		Icon:          strings.TrimSpace(draft.meta.Icon),
 		SourceRelPath: filepath.ToSlash(draft.sourceRelPath),
 		Audience:      audience,
-		MarkdownHref:  contentMarkdownHrefFor(pppaths.ContentPageHTML(slugPath), audience),
 		Action:        contentPageAction(draft.meta.Action),
 		Params:        draft.meta.Params,
 	}
+	if isHome {
+		page.Slug = ""
+		if audience.ForHumans() {
+			page.Href = pppaths.FileIndexHTML
+		}
+		page.MarkdownHref = contentMarkdownHrefFor(pppaths.FileIndexHTML, audience)
+	}
+	return page
 }
 
 // contentPageAction is a page's front matter action, or nil when it has no
@@ -547,30 +568,6 @@ func contentMarkdownHrefFor(htmlHref string, audience ppmodel.ContentAudience) s
 		return ""
 	}
 	return contentMarkdownHref(htmlHref)
-}
-
-// contentHomePage is the top-level _index.md: the home page content of a docs
-// site. Its href is the site index.
-func contentHomePage(draft *contentPageDraft, defaultTitle string) *ppmodel.ContentPage {
-	title := strings.TrimSpace(draft.meta.Title)
-	if title == "" {
-		title = defaultTitle
-	}
-	return &ppmodel.ContentPage{
-		Title:         title,
-		Label:         title,
-		Href:          pppaths.FileIndexHTML,
-		Description:   strings.TrimSpace(draft.meta.Description),
-		SourcePath:    draft.sourcePath,
-		SourceDir:     draft.sourceDir,
-		Body:          draft.body,
-		SectionIndex:  true,
-		SourceRelPath: filepath.ToSlash(draft.sourceRelPath),
-		MarkdownHref:  contentMarkdownHref(pppaths.FileIndexHTML),
-		Icon:          strings.TrimSpace(draft.meta.Icon),
-		Action:        contentPageAction(draft.meta.Action),
-		Params:        draft.meta.Params,
-	}
 }
 
 // contentSectionPath is the folder of a docs page relative to the docs
@@ -595,7 +592,6 @@ func (pp *PrintingPress) renderContentPage(ctx *contentPageContext, page *ppmode
 	if ctx == nil || page == nil {
 		return
 	}
-	body := pp.expandContentPartials(ctx, page, page.Body)
 	extension := &contentRewriteExtension{
 		rewriteLink: func(raw string) (string, bool) {
 			return pp.rewriteContentPageLink(ctx, page, raw)
@@ -604,134 +600,172 @@ func (pp *PrintingPress) renderContentPage(ctx *contentPageContext, page *ppmode
 			return pp.rewriteContentPageAsset(ctx, page, raw)
 		},
 	}
-	shortcodes := pp.newShortcodeExpander(ctx, page, extension)
+	expander := pp.newShortcodeExpander(ctx, page, extension)
+	var state *contentPartialExpansionState
+	if strings.Contains(page.Body, "{{<") && strings.Contains(page.Body, "partial") {
+		state = &contentPartialExpansionState{stack: make(map[string]bool), audience: page.Audience}
+		pp.expandContentPartials(ctx, state, page.SourcePath, page.Body, ctx.bodyLine[page.SourcePath]+1)
+		if state.truncated {
+			pp.warnContentPage("custom page partial expansion exceeded max size", page.SourcePath, nil)
+		}
+	}
+	parse := func(forAgents bool) []content.Node {
+		body := page.Body
+		if state != nil {
+			body, expander.sources = state.body(forAgents)
+		}
+		if strings.Contains(body, "{{<") || strings.Contains(body, "```") || strings.Contains(body, "~~~") {
+			return content.Parse(body, expander.isShortcode)
+		}
+		return []content.Node{{Text: body}}
+	}
+	nodes := parse(page.Audience.ForAgents())
 	if page.Audience.ForAgents() {
-		page.Markdown = pp.renderContentPageMarkdown(ctx, page, shortcodes.Markdown(applyAudienceBlocks(body, true)))
+		markdown, _ := expander.renderNodes(nodes, true)
+		page.Markdown = pp.renderContentPageMarkdown(ctx, page, markdown)
 	}
-	if !page.Audience.ForHumans() {
-		return
+	if page.Audience.ForHumans() {
+		if state != nil && state.separate && page.Audience.ForAgents() {
+			nodes = parse(false)
+		}
+		page.BodyHTML, _ = expander.renderNodes(nodes, false)
 	}
-	page.BodyHTML = shortcodes.HTML(applyAudienceBlocks(body, false))
+}
+
+// A source span relates a run of the expanded page to its file and line.
+// Include boundaries can occur in the middle of a line.
+type contentSourceSpan struct {
+	offset, lineDelta, skipped int
+	path                       string
+}
+
+type contentPartialPiece struct {
+	source, value string
+	line          int
+	audience      ppmodel.ContentAudience
 }
 
 type contentPartialExpansionState struct {
-	expansions int
-	truncated  bool
+	pieces              []contentPartialPiece
+	stack               map[string]bool
+	audience            ppmodel.ContentAudience
+	expansions, size    int
+	truncated, separate bool
 }
 
-func (pp *PrintingPress) expandContentPartials(ctx *contentPageContext, page *ppmodel.ContentPage, body string) string {
-	state := &contentPartialExpansionState{}
-	expanded := pp.expandContentPartialsWithState(ctx, page, body, nil, 0, state)
-	if state.truncated {
-		pp.warnContentPage("custom page partial expansion exceeded max size", page.SourcePath, nil)
+func (s *contentPartialExpansionState) append(source string, line int, value string) {
+	if value == "" || s.truncated {
+		return
 	}
-	return expanded
+	remaining := contentPartialExpandLimit - s.size
+	if len(value) > remaining {
+		value = value[:remaining]
+		s.truncated = true
+	}
+	s.pieces = append(s.pieces, contentPartialPiece{source: source, value: value, line: line, audience: s.audience})
+	s.size += len(value)
 }
 
-func (pp *PrintingPress) expandContentPartialsWithState(ctx *contentPageContext, page *ppmodel.ContentPage, body string, stack map[string]struct{}, depth int, state *contentPartialExpansionState) string {
-	if state == nil {
-		state = &contentPartialExpansionState{}
-	}
-	if depth > contentPartialMaxDepth {
-		pp.warnContentPage("custom page partial expansion exceeded max depth", page.SourcePath, nil)
-		return body
-	}
-	if len(body) > contentPartialExpandLimit {
-		pp.warnContentPage("custom page partial expansion exceeded max size", page.SourcePath, nil)
-		return body[:contentPartialExpandLimit]
-	}
+// Filter includes before parsing Markdown so a partial's fences and tags
+// cannot affect the other audience. Keep original offsets for diagnostics.
+func (s *contentPartialExpansionState) body(forAgents bool) (string, []contentSourceSpan) {
 	var builder strings.Builder
-	inFence := false
-	for len(body) > 0 && !state.truncated {
-		line := body
-		body = ""
-		if idx := strings.IndexByte(line, '\n'); idx >= 0 {
-			line, body = line[:idx+1], line[idx+1:]
-		}
-		if isContentFenceLine(line) {
-			appendContentPartialLimited(&builder, line, state)
-			inFence = !inFence
+	builder.Grow(s.size)
+	spans := make([]contentSourceSpan, 0, len(s.pieces))
+	newlines, skipped := 0, 0
+	for _, piece := range s.pieces {
+		if piece.audience != ppmodel.ContentAudienceAll && (piece.audience == ppmodel.ContentAudienceAgents) != forAgents {
+			skipped += len(piece.value)
 			continue
 		}
-		if inFence {
-			appendContentPartialLimited(&builder, line, state)
-			continue
-		}
-		pp.expandContentPartialSegment(ctx, page, line, stack, depth, state, &builder)
+		spans = append(spans, contentSourceSpan{
+			offset: builder.Len(), lineDelta: piece.line - 1 - newlines, skipped: skipped, path: piece.source,
+		})
+		newlines += strings.Count(piece.value, "\n")
+		builder.WriteString(piece.value)
 	}
-	return builder.String()
+	return builder.String(), spans
 }
 
-func (pp *PrintingPress) expandContentPartialSegment(ctx *contentPageContext, page *ppmodel.ContentPage, segment string, stack map[string]struct{}, depth int, state *contentPartialExpansionState, builder *strings.Builder) {
-	for len(segment) > 0 && !state.truncated {
-		match := partialPattern.FindStringSubmatchIndex(segment)
-		if match == nil {
-			appendContentPartialLimited(builder, segment, state)
-			return
-		}
-		appendContentPartialLimited(builder, segment[:match[0]], state)
+func (pp *PrintingPress) expandContentPartials(ctx *contentPageContext, state *contentPartialExpansionState, source, body string, line int) {
+	if !strings.Contains(body, "partial") {
+		state.append(source, line, body)
+		return
+	}
+	nodes := content.Parse(body, func(name string) bool { return name == "partial" })
+	for _, node := range nodes {
 		if state.truncated {
 			return
 		}
-		name := strings.TrimSpace(segment[match[2]:match[3]])
-		segment = segment[match[1]:]
-		if name == "" || strings.Contains(name, "\x00") {
-			pp.warnContentPage("custom page partial path is invalid", page.SourcePath, nil)
-			appendContentPartialLimited(builder, visibleContentPlaceholder("partial could not be loaded"), state)
+		sc := node.Shortcode
+		if sc == nil {
+			state.append(source, line, node.Text)
+			line += strings.Count(node.Text, "\n")
 			continue
 		}
-		if state.expansions >= contentPartialMaxExpansions {
-			pp.warnContentPage("custom page partial expansion exceeded max include count", page.SourcePath, nil)
-			appendContentPartialLimited(builder, visibleContentPlaceholder("partial expansion limit reached"), state)
+		if sc.Fenced {
+			state.append(source, line, sc.Source)
+			line += strings.Count(sc.Source, "\n")
 			continue
 		}
-		state.expansions++
-		data, source, err := pp.readContentPartial(ctx, name)
-		if err != nil {
-			pp.warnContentPage("custom page partial could not be loaded", name, err)
-			appendContentPartialLimited(builder, visibleContentPlaceholder("partial "+strconv.Quote(name)+" could not be loaded"), state)
-			continue
-		}
-		key := canonicalContentPath(ctx.loader, source)
-		if stack == nil {
-			stack = make(map[string]struct{})
-		}
-		if _, seen := stack[key]; seen {
-			pp.warnContentPage("custom page partial include cycle detected", name, nil)
-			appendContentPartialLimited(builder, visibleContentPlaceholder("partial "+strconv.Quote(name)+" could not be loaded"), state)
-			continue
-		}
-		nextStack := make(map[string]struct{}, len(stack)+1)
-		for k, v := range stack {
-			nextStack[k] = v
-		}
-		nextStack[key] = struct{}{}
-		partialBody, _, _, _ := parseContentFrontMatter(string(data))
-		expanded := pp.expandContentPartialsWithState(ctx, page, partialBody, nextStack, depth+1, state)
-		appendContentPartialLimited(builder, expanded, state)
+		name := strings.TrimSpace(sc.Params.Positional(0))
+		pp.includePartial(ctx, state, name, source, line)
+		line += strings.Count(sc.Source, "\n")
 	}
 }
 
-func appendContentPartialLimited(builder *strings.Builder, value string, state *contentPartialExpansionState) {
-	if value == "" || state.truncated {
+func (pp *PrintingPress) includePartial(ctx *contentPageContext, state *contentPartialExpansionState, name, source string, line int) {
+	fail := func(message string, err error) {
+		pp.warnContentPage(message, fmt.Sprintf("%s:%d (%s)", source, line, name), err)
+		state.append(source, line, visibleContentPlaceholder("partial "+strconv.Quote(name)+" could not be loaded"))
+	}
+	switch {
+	case name == "" || strings.Contains(name, "\x00"):
+		fail("custom page partial path is invalid", nil)
+		return
+	case state.expansions >= contentPartialMaxExpansions:
+		fail("custom page partial expansion exceeded max include count", nil)
+		return
+	case len(state.stack) >= contentPartialMaxDepth:
+		fail("custom page partial expansion exceeded max depth", nil)
 		return
 	}
-	remaining := contentPartialExpandLimit - builder.Len()
-	if remaining <= 0 {
-		state.truncated = true
+	state.expansions++
+	data, file, err := pp.readContentPartial(ctx, name)
+	if err != nil {
+		fail("custom page partial could not be loaded", err)
 		return
 	}
-	if len(value) > remaining {
-		builder.WriteString(value[:remaining])
-		state.truncated = true
+	if state.stack[file] {
+		fail("custom page partial include cycle detected", nil)
 		return
 	}
-	builder.WriteString(value)
-}
-
-func isContentFenceLine(line string) bool {
-	trimmed := strings.TrimLeft(line, " \t")
-	return strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~")
+	raw := string(data)
+	body, meta, _, err := parseContentFrontMatter(raw)
+	if err != nil && !errors.Is(err, content.ErrFrontMatterUnrecognized) {
+		fail("custom page partial front matter could not be parsed", err)
+		return
+	}
+	if meta.Draft {
+		return
+	}
+	audience, ok := parseContentAudience(meta.Audience)
+	if !ok {
+		fail("custom page partial audience must be all, agents or humans", nil)
+		return
+	}
+	parent := state.audience
+	if audience != ppmodel.ContentAudienceAll && audience != parent {
+		if parent != ppmodel.ContentAudienceAll {
+			return
+		}
+		state.separate = true
+		state.audience = audience
+	}
+	state.stack[file] = true
+	pp.expandContentPartials(ctx, state, file, body, 1+strings.Count(raw, "\n")-strings.Count(body, "\n"))
+	delete(state.stack, file)
+	state.audience = parent
 }
 
 func (pp *PrintingPress) readContentPartial(ctx *contentPageContext, name string) ([]byte, string, error) {
@@ -792,12 +826,20 @@ func (pp *PrintingPress) rewriteContentPageLink(ctx *contentPageContext, page *p
 		pp.warnContentPage("custom page link could not be resolved", raw, err)
 		return "", false
 	}
-	href, ok := ctx.linkByPath[canonicalContentPath(ctx.loader, resolved)]
+	key := canonicalContentPath(ctx.loader, resolved)
+	href, ok := ctx.linkByPath[key]
 	if !ok {
+		if isGeneratedAgentIndex(target) && ctx.markdownByPath[key] == "" {
+			return relativeContentHref(contentOutputPath(page), pppaths.FileAgentsGuide) + fragment, true
+		}
+		if ctx.markdownByPath[key] != "" {
+			pp.warnContentPage("custom page links to an agents-only page; omitting the HTML destination", raw, nil)
+			return "#", true
+		}
 		pp.warnContentPage("custom page link target was not rendered; leaving original link", raw, nil)
 		return "", false
 	}
-	return relativeContentHref(page.Href, href) + fragment, true
+	return relativeContentHref(contentOutputPath(page), href) + fragment, true
 }
 
 // rewriteContentPageAsset copies a file a page links or embeds (an image, a
@@ -817,7 +859,18 @@ func (pp *PrintingPress) rewriteContentPageAsset(ctx *contentPageContext, page *
 		pp.warnContentPage("custom page image could not be resolved", raw, err)
 		return "", false
 	}
-	data, result, err := ctx.loader.Read(resolved, limit)
+	for _, asset := range page.Assets {
+		if asset.SourcePath == resolved {
+			return relativeContentHref(contentOutputPath(page), asset.Href) + fragment, true
+		}
+	}
+	var data []byte
+	var result pageLoadResult
+	if isURLString(resolved) {
+		data, result, err = ctx.loader.Read(resolved, limit)
+	} else {
+		result, err = ctx.loader.statLocal(resolved, limit)
+	}
 	if err != nil {
 		if isContentNotFound(err, result) || errors.Is(err, errContentSizeLimit) {
 			ctx.recordUnresolvedContentAsset(contentLoadResultPath(resolved, result))
@@ -827,23 +880,20 @@ func (pp *PrintingPress) rewriteContentPageAsset(ctx *contentPageContext, page *
 		} else {
 			pp.warnContentPage("custom page image could not be copied; leaving original link", raw, err)
 		}
-		_ = result
 		return "", false
 	}
 	name := safeContentAssetName(target)
-	sourceKey := canonicalContentPath(ctx.loader, result.Path)
+	sourceKey := result.Path
 	href := pppaths.ContentAsset(page.Slug, name)
 	for attempt := 0; ; attempt++ {
 		conflict := false
 		for _, existing := range page.Assets {
-			if existing == nil || existing.Href != href {
-				continue
+			if existing.SourcePath == sourceKey {
+				return relativeContentHref(contentOutputPath(page), existing.Href) + fragment, true
 			}
-			if existing.SourcePath == sourceKey || bytes.Equal(existing.Data, data) {
-				return relativeContentHref(page.Href, href) + fragment, true
+			if existing.Href == href {
+				conflict = true
 			}
-			conflict = true
-			break
 		}
 		if !conflict {
 			break
@@ -851,7 +901,7 @@ func (pp *PrintingPress) rewriteContentPageAsset(ctx *contentPageContext, page *
 		href = pppaths.ContentAsset(page.Slug, disambiguateContentAssetName(name, attempt+2))
 	}
 	page.Assets = append(page.Assets, &ppmodel.ContentPageAsset{Href: href, SourcePath: sourceKey, Data: data})
-	return relativeContentHref(page.Href, href) + fragment, true
+	return relativeContentHref(contentOutputPath(page), href) + fragment, true
 }
 
 func (ctx *contentPageContext) recordUnresolvedContentAsset(rawPath string) {
@@ -982,7 +1032,7 @@ func contentSlugFromContentPath(rawPath string) string {
 	parts := strings.Split(stemPath, "/")
 	slugs := make([]string, 0, len(parts))
 	for _, part := range parts {
-		slug := slugpkg.Sanitize(part)
+		slug := sanitizeContentSegment(part)
 		if slug == "" {
 			continue
 		}
@@ -996,7 +1046,7 @@ func contentSlugFromContentPath(rawPath string) string {
 
 func contentSlugFromFilename(rawPath string) string {
 	stem := contentFilenameStem(rawPath)
-	slug := slugpkg.Sanitize(stem)
+	slug := sanitizeContentSegment(stem)
 	if slug == "" {
 		return "page"
 	}
@@ -1053,6 +1103,33 @@ func contentTitleWord(word string) string {
 	return string(runes)
 }
 
+func sanitizeContentSegment(value string) string {
+	if strings.IndexFunc(value, func(r rune) bool { return r > unicode.MaxASCII }) < 0 {
+		return slugpkg.Sanitize(value)
+	}
+	// Normalize composed and decomposed filenames to the same public URL.
+	var out strings.Builder
+	var prev rune
+	for _, r := range norm.NFC.String(value) {
+		switch {
+		case unicode.IsLetter(r), unicode.IsDigit(r), unicode.IsMark(r):
+			if unicode.IsUpper(r) && (unicode.IsLower(prev) || unicode.IsDigit(prev)) {
+				out.WriteByte('-')
+			}
+			out.WriteRune(unicode.ToLower(r))
+		case r == '-' || r == '_' || r == '.' || unicode.IsSpace(r):
+			if prev != '-' && out.Len() > 0 {
+				out.WriteByte('-')
+			}
+			r = '-'
+		default:
+			continue
+		}
+		prev = r
+	}
+	return strings.ToValidUTF8(slugpkg.Bound(out.String()), "")
+}
+
 func sanitizeContentSlugPath(raw string) (string, bool) {
 	raw = strings.TrimSpace(strings.ReplaceAll(raw, "\\", "/"))
 	raw = strings.Trim(raw, "/")
@@ -1065,7 +1142,7 @@ func sanitizeContentSlugPath(raw string) (string, bool) {
 		if segment == "" || segment == "." || segment == ".." {
 			return "", false
 		}
-		clean := slugpkg.Sanitize(segment)
+		clean := sanitizeContentSegment(segment)
 		if clean == "" || clean == "." || clean == ".." {
 			return "", false
 		}
@@ -1075,6 +1152,7 @@ func sanitizeContentSlugPath(raw string) (string, bool) {
 }
 
 func isReservedContentSlug(slugPath string) bool {
+	slugPath = strings.ToLower(slugPath)
 	if _, ok := reservedContentExactRoutes[slugPath]; ok {
 		return true
 	}
@@ -1157,7 +1235,7 @@ func safeContentAssetName(raw string) string {
 	if stem == "" {
 		stem = "asset"
 	}
-	return slugpkg.Bound(stem) + strings.ToLower(ext)
+	return strings.ToValidUTF8(slugpkg.Bound(stem), "") + strings.ToLower(ext)
 }
 
 func disambiguateContentAssetName(name string, index int) string {
@@ -1176,12 +1254,27 @@ func visibleContentPlaceholder(message string) string {
 	return "\n\n> " + message + "\n\n"
 }
 
+// contentOutputPath gives link resolution a source path even on Markdown-only pages.
+func contentOutputPath(page *ppmodel.ContentPage) string {
+	if page.Href != "" {
+		return page.Href
+	}
+	return page.MarkdownHref
+}
+
+func escapeContentPath(href string) string {
+	if shouldSkipContentHref(href) {
+		return href
+	}
+	return (&url.URL{Path: href}).EscapedPath()
+}
+
 func relativeContentHref(fromPageHref, targetHref string) string {
 	depth := contentPageDepth(fromPageHref)
 	if depth <= 0 {
-		return targetHref
+		return escapeContentPath(targetHref)
 	}
-	return path.Clean(strings.Repeat("../", depth) + targetHref)
+	return escapeContentPath(path.Clean(strings.Repeat("../", depth) + targetHref))
 }
 
 func isContentNotFound(err error, result pageLoadResult) bool {

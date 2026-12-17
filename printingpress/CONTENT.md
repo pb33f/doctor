@@ -30,8 +30,18 @@ my-site/
     icons/              optional: the site's icons
 ```
 
-A specification file with a `docs/` folder beside it is a docs site too, with
-that one API.
+Passing a specification file builds a single API reference by default, even
+when it sits beside `docs/`. With content pages enabled, `docs/_index.md`
+becomes a guide at `home.html` (or its explicit `slug`). The API keeps
+`index.html`. Use `--mode docs` or set `site.mode` to `docs` to build a
+docs site around that API.
+
+Root Markdown files can also be pages. If a root file and a file in `docs/`
+have the same name, the root file wins. The engine ignores the repository's
+root `AGENTS.md`. A link to `AGENTS.md` or `../AGENTS.md` points to the
+generated index. The exact slugs `agents` and `overview` are reserved for
+generated files, regardless of case. Give a guide with one of these names
+another slug. Nested paths such as `guide/overview` are valid.
 
 ## Navigation
 
@@ -44,11 +54,16 @@ Without `nav.yaml`, the folders are the navigation:
   folders nest inside it;
 - API references form an APIs tab.
 
-Pages sort by `order`, then by title. A folder's title is its `_index.md`
+Pages sort by `order`, then by title, then by source path. Equal folder
+titles stay in separate tabs unless both folders explicitly set the same
+`tab` value. A folder's title is its `_index.md`
 `label`, else its `title`, else its folder name.
 
 `nav.yaml` (in `docs/`, at the site root, or at `site.nav`) replaces all of
-that. When it exists, it is the whole navigation:
+that. The build fails if the configured file is missing or the YAML is
+invalid. A page omitted from this file still builds. The engine warns
+about each omitted page unless it is hidden. Page paths are relative to
+the file that defines the navigation.
 
 ```yaml
 tabs:
@@ -71,14 +86,18 @@ tabs:
 ## Front matter
 
 A page opens with a YAML block between `---` lines. Every field is optional.
-Unknown fields are ignored. A block that cannot be parsed, or has no known
-field, is a warning: the page uses its file name for its title and slug.
+Unknown fields are ignored. A block with only unknown fields produces a
+warning and the page uses filename defaults. A broken or unclosed YAML
+block, an invalid field type or an unknown audience produces a warning
+and skips the page. Use a single YAML document. Both delimiter lines must
+have the same indentation. A UTF-8 byte order mark and trailing spaces
+on the delimiter lines are allowed.
 
 | Field | Meaning |
 | --- | --- |
 | `title` | The page title. Default: the file name. |
 | `label` | A shorter title for the navigation. |
-| `slug` | The page's URL name. Default: the file name. |
+| `slug` | The page's URL name. The default comes from the file name. Unicode letters and digits are preserved. Duplicate slugs get a suffix such as `-2`. |
 | `order` | Sort position among its siblings. |
 | `description` | One sentence. Used for cards, the meta description and agent indexes. |
 | `hidden` | Build the page but leave it out of the navigation and page lists. |
@@ -99,6 +118,9 @@ field, is a warning: the page uses its file name for its title and slug.
 
 Inside a page, `{{< agents >}}…{{< /agents >}}` and
 `{{< humans >}}…{{< /humans >}}` do the same for part of a page.
+Blocks can include fenced code. An HTML link to a page for agents only
+produces a warning and has no page destination. The Markdown mirror still
+links to the page.
 
 Audience controls presentation, not secrecy. Everything it writes is public.
 
@@ -108,6 +130,11 @@ GitHub-flavoured Markdown, with heading IDs and attributes. Raw HTML passes
 through.
 
 - A link to another page's `.md` file becomes a link to its `.html` page.
+  The mirror links to the target's Markdown file when available. Both
+  formats support inline and reference links and preserve query strings
+  and fragments.
+- The engine also copies local images in raw HTML `<img src="...">` tags.
+  Use URL encoding in paths, such as `my%20photo.png`.
 - Images, video, audio, PDF and zip files a page links are copied into the
   output: images up to 5 MB, video and audio up to 100 MB, PDF and zip up to
   20 MB.
@@ -132,11 +159,20 @@ and a fenced form with a JSON body:
 ```
 ````
 
-Parameters are named (`key="value"`) or positional (`"value"`). Shortcodes
-nest. Inside a code fence a shortcode is text. An unknown name stays text.
+Parameters are named (`key="value"`) or positional (`"value"`). Use double
+or single quotes, or omit quotes for one word. A tag can span lines. A
+separate `/` before `>}}` makes it self-closing. A slash attached to an
+unquoted URL belongs to the URL. On `item`, `open` and `open=true` start
+the item open, and `open=false` keeps it closed.
+
+Shortcodes nest. Shortcodes in inline code, indented code and fenced code
+stay literal, including `partial` and audience tags. To show a tag outside
+code, escape the opening braces with a backslash, as in
+`\{{< icon "rocket" >}}`. An unknown name stays text.
 
 `{{< partial "path.md" >}}` includes another file before anything else runs.
-Includes nest up to 8 deep.
+Includes nest up to 8 deep. A partial can set `audience` in its front
+matter to limit who sees it. Nested partials inherit this limit.
 
 Each shortcode has `name.html` for the HTML page and, optionally, `name.md`
 for `page.md`. Without `name.md`, `page.md` gets the inner Markdown.
@@ -182,11 +218,16 @@ the block stays a code block.
 
 ## What a build writes for agents
 
-Every page with `audience` `all` or `agents` writes `page.md` beside its HTML,
+When agent output is selected, each `all` or `agents` page writes `page.md`,
 with shortcodes written through their `name.md`. The site writes `llms.txt`
 (the tree, then the APIs), `llms-full.txt`, and `AGENTS.md` (what the site is,
-the section map, and how to read it). HTML pages link their `page.md` with
-`<link rel="alternate" type="text/markdown">`.
+the section map, and how to read it). For docs sites, both indexes link the
+home mirror at `index.md` when available. HTML-only builds omit the
+`<link rel="alternate" type="text/markdown">` link to missing mirrors.
+An agent-only build also copies local media for its pages.
+When using the Go API, request HTML and agent files together with
+`PrintSelectedOutputs` for a directory, or call `PrintLLM` before
+`PrintHTML` for one specification.
 
 ## Not yet part of the format
 
