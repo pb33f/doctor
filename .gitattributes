@@ -2,7 +2,7 @@ frank/testdata/** text eol=lf
 
 # Golden manifests and the embedded templates, assets and inputs they hash.
 diagramatron/testdata/render-golden.txt text eol=lf
-printingpress/fixtures/testdata/golden/*.txt text eol=lf
+printingpress/fixtures/testdata/golden/** text eol=lf
 printingpress/render/bootstrap_scripts/*.js text eol=lf
 printingpress/static/** text=auto eol=lf
 printingpress/theme/themes/** text=auto eol=lf
