@@ -101,8 +101,11 @@ func operationBreadcrumb(page *ppmodel.OperationPage) []BreadcrumbItem {
 		{Label: "Operations", Href: pppaths.FileIndexHTML, Caps: true},
 	}
 	for i, tag := range page.TagPath {
+		if strings.TrimSpace(tag) == "" {
+			continue
+		}
 		item := BreadcrumbItem{Label: tag}
-		if i < len(page.TagSlugs) {
+		if i < len(page.TagSlugs) && page.TagSlugs[i] != "" {
 			item.Href = "tags/" + page.TagSlugs[i] + ".html"
 		}
 		items = append(items, item)
@@ -226,14 +229,7 @@ func asyncAPIActionLabel(action string) string {
 }
 
 func asyncAPIActionFallbackClass(action string, size string) string {
-	classes := []string{
-		"pp-asyncapi-action",
-		"pp-asyncapi-action-" + asyncAPIActionSize(size),
-	}
-	if name := asyncAPIActionName(action); name != "" {
-		classes = append(classes, "pp-asyncapi-action-"+name)
-	}
-	return strings.Join(classes, " ")
+	return strings.TrimSpace("action " + asyncAPIActionSize(size) + " " + asyncAPIActionName(action))
 }
 
 func contentPageBreadcrumb(page *ppmodel.ContentPage) []BreadcrumbItem {
@@ -459,10 +455,10 @@ func operationNavSections(page *ppmodel.OperationPage) string {
 	if page.RequestBody != nil {
 		sections = append(sections, navSection{operationContentSectionTitle(page), "section-request-body"})
 	}
-	if page.ResponsesJSON != "" {
+	if len(page.Responses) > 0 || len(page.CommonHeaders) > 0 {
 		sections = append(sections, navSection{"Responses", "section-responses"})
 	}
-	if page.ParametersJSON != "" {
+	if len(page.Parameters) > 0 {
 		sections = append(sections, navSection{"Parameters", "section-parameters"})
 	}
 	if page.CurlJSON != "" {
@@ -477,7 +473,7 @@ func operationNavSections(page *ppmodel.OperationPage) string {
 	if page.PathExtensionsJSON != "" {
 		sections = append(sections, navSection{"Path Extensions", "section-path-extensions"})
 	}
-	if page.CallbacksJSON != "" {
+	if len(page.Callbacks) > 0 {
 		sections = append(sections, navSection{"Callbacks", "section-callbacks"})
 	}
 	if page.ExternalDoc != nil {

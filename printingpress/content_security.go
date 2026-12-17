@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"html"
 	"strings"
+
+	"github.com/pb33f/doctor/printingpress/render"
 )
 
 // orderedEntry is one key of a JSON object and its raw value.
@@ -109,7 +111,7 @@ func securityProperty(name, value string) string {
 
 func securityURLProperty(name, url string) string {
 	return `<div class="property"><div class="prop-name-col"><span class="prop-name">` + html.EscapeString(name) +
-		`</span></div><div class="prop-type-col"><a class="url-link" href="` + html.EscapeString(url) + `" target="_blank" rel="noopener noreferrer">` + html.EscapeString(url) + `</a></div></div>`
+		`</span></div><div class="prop-type-col"><a class="url-link" href="` + html.EscapeString(string(render.SpecURL(url))) + `" target="_blank" rel="noopener noreferrer">` + html.EscapeString(url) + `</a></div></div>`
 }
 
 // securityScheme writes pp-security-scheme with the scheme's properties and,

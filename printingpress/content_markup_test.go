@@ -221,3 +221,75 @@ func TestHeaderEntry_UsesTheStoredJSONValues(t *testing.T) {
 	assert.Contains(t, out, `&#34;plain&#34;`, "a value that is not JSON is a string")
 	assert.NotContains(t, out, `\&#34;`, "no value is encoded twice")
 }
+
+func TestOperationResponses_RangesAndDefault(t *testing.T) {
+	c := &contentRenderer{}
+	shared := []*ppmodel.MediaTypeInfo{{MediaType: "application/json", SchemaRef: &ppmodel.ComponentLink{Name: "Problem", Slug: "problem"}}}
+	out := c.operationResponses([]*ppmodel.ResponseInfo{
+		{StatusCode: "default", Content: shared},
+		{StatusCode: "4XX", Content: shared},
+		{StatusCode: "3xx"},
+		{StatusCode: "5xX"},
+		{StatusCode: "2XX"},
+		{StatusCode: "404", Content: shared},
+		{StatusCode: "200"},
+	}, nil)
+	for _, s := range []string{`id="response-200"`, `id="response-2XX"`, "Redirect Responses", `id="response-3xx"`, "Error Responses", `id="common-error-schema:problem"`, `id="response-404"`, `id="response-4XX"`, `id="response-5xX"`, `id="response-default"`} {
+		_, rest, found := strings.Cut(out, s)
+		if !assert.True(t, found, "missing or out of order: %s", s) {
+			return
+		}
+		out = rest
+	}
+}
+
+func TestOperationResponses_RangeColors(t *testing.T) {
+	assert.Equal(t, "status-ok", statusColorClass("2xx"))
+	assert.Equal(t, "status-warn", statusColorClass("4XX"))
+	assert.Equal(t, "status-error", statusColorClass("5xx"))
+	assert.Equal(t, "status-error", statusColorClass("default"))
+}
+
+func TestMediaTypeExamples_KeepLanguageAndUnicodeWithoutAMock(t *testing.T) {
+	c := &contentRenderer{}
+	site := pressFromSpec(t, `openapi: 3.1.0
+info: {title: Notes, version: '1'}
+paths:
+  /notes:
+    post:
+      requestBody:
+        content:
+          application/xml:
+            schema: {type: string}
+            example: '<note>café 日本</note>'
+          application/x-yaml:
+            schema: {type: string}
+            examples:
+              sample:
+                value: 'note: café 日本'
+      responses:
+        "204": {description: done}
+`)
+	out := c.operationContent(site.Operations[0]).RequestBody
+	assert.Contains(t, out, `<pre class="language-xml"><code>&lt;note&gt;café 日本&lt;/note&gt;</code>`)
+	assert.Contains(t, out, `<pre class="language-yaml"><code>note: café 日本</code>`)
+	assert.Contains(t, c.codeViewer("<note>café 日本 12</note>", "json", "page"), `<code>&lt;note&gt;café 日本 12&lt;/note&gt;</code>`)
+}
+
+func TestSpecLinks_UseTheTemplateURLPolicy(t *testing.T) {
+	c := &contentRenderer{}
+	for _, tc := range []struct{ raw, href string }{
+		{"javascript:example", "#"},
+		{" \tVBscript:example", "#"},
+		{"data:text/plain,example", "#"},
+		{"https://example.org/?a=1&b=2", "https://example.org/?a=1&amp;b=2"},
+	} {
+		for _, out := range []string{securityURLProperty("token", tc.raw), c.modelExample(&contentSchema{ExternalValue: tc.raw}, "page")} {
+			assert.Contains(t, out, `href="`+tc.href+`"`)
+		}
+	}
+}
+
+func TestExtensionValue_UsesJSONDecimalFormat(t *testing.T) {
+	assert.Contains(t, (&contentRenderer{}).extensionValue(1250000.5), ">1250000.5<")
+}

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/doctor/printingpress/render"
 )
 
 // gridEntry is one label and value of a property grid. HTML values are
@@ -215,9 +216,9 @@ func (c *contentRenderer) modelExample(data *contentSchema, owner string) string
 		entries = append(entries, gridEntry{Label: "summary", Value: data.Summary})
 	}
 	if data.ExternalValue != "" {
-		link := html.EscapeString(data.ExternalValue)
+		href := html.EscapeString(string(render.SpecURL(data.ExternalValue)))
 		entries = append(entries, gridEntry{Label: "externalValue", IsHTML: true,
-			Value: `<span class="example-external"><a href="` + link + `" target="_blank" rel="noreferrer">` + link + `</a></span>`})
+			Value: `<span class="example-external"><a href="` + href + `" target="_blank" rel="noreferrer">` + html.EscapeString(data.ExternalValue) + `</a></span>`})
 	}
 	inline := ""
 	if len(data.Value) > 0 {

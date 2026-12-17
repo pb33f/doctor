@@ -310,19 +310,7 @@ func curlParameterValue(parameter *ppmodel.ParameterInfo) string {
 	if value, ok := firstScalarExample(parameter.Examples); ok {
 		return value
 	}
-	if value, ok := scalarFromSchemaField(parameter.SchemaJSON, "example"); ok {
-		return value
-	}
-	if value, ok := scalarFromSchemaField(parameter.SchemaJSON, "examples"); ok {
-		return value
-	}
-	if value, ok := scalarFromSchemaField(parameter.SchemaJSON, "default"); ok {
-		return value
-	}
-	if value, ok := firstEnumValue(parameter.SchemaJSON); ok {
-		return value
-	}
-	if value := placeholderForSchemaType(parameter.SchemaJSON); value != "" {
+	if value, ok := scalarFromSchema(parameter.SchemaJSON); ok {
 		return value
 	}
 	if parameter.Name != "" {
@@ -350,44 +338,50 @@ func firstScalarExample(examples map[string]string) (string, bool) {
 	return "", false
 }
 
-func scalarFromSchemaField(schemaJSON, field string) (string, bool) {
-	var schema map[string]any
-	if schemaJSON == "" || json.Unmarshal([]byte(schemaJSON), &schema) != nil {
+// decodeJSON keeps numbers in the spec's spelling until the command is built.
+func decodeJSON(raw string, dst any) bool {
+	if raw == "" {
+		return false
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.UseNumber()
+	return dec.Decode(dst) == nil && strings.TrimSpace(raw[dec.InputOffset():]) == ""
+}
+
+// scalarFromSchema decodes the parameter schema once, in precedence order.
+func scalarFromSchema(raw string) (string, bool) {
+	var schema struct {
+		Example  any   `json:"example"`
+		Examples []any `json:"examples"`
+		Default  any   `json:"default"`
+		Enum     []any `json:"enum"`
+		Type     any   `json:"type"`
+	}
+	if !decodeJSON(raw, &schema) {
 		return "", false
 	}
-	value, ok := schema[field]
-	if !ok {
-		return "", false
+	if value, ok := stringifyScalar(schema.Example); ok {
+		return value, true
 	}
-	if field == "examples" {
-		examples, _ := value.([]any)
-		if len(examples) == 0 {
-			return "", false
+	if len(schema.Examples) > 0 {
+		if value, ok := stringifyScalar(schema.Examples[0]); ok {
+			return value, true
 		}
-		return stringifyScalar(examples[0])
 	}
-	return stringifyScalar(value)
+	if value, ok := stringifyScalar(schema.Default); ok {
+		return value, true
+	}
+	if len(schema.Enum) > 0 {
+		if value, ok := stringifyScalar(schema.Enum[0]); ok {
+			return value, true
+		}
+	}
+	value := placeholderForSchemaType(schema.Type)
+	return value, value != ""
 }
 
-func firstEnumValue(schemaJSON string) (string, bool) {
-	var schema map[string]any
-	if schemaJSON == "" || json.Unmarshal([]byte(schemaJSON), &schema) != nil {
-		return "", false
-	}
-	rawEnum, ok := schema["enum"].([]any)
-	if !ok || len(rawEnum) == 0 {
-		return "", false
-	}
-	return stringifyScalar(rawEnum[0])
-}
-
-func placeholderForSchemaType(schemaJSON string) string {
-	var schema map[string]any
-	if schemaJSON == "" || json.Unmarshal([]byte(schemaJSON), &schema) != nil {
-		return ""
-	}
-
-	switch rawType := schema["type"].(type) {
+func placeholderForSchemaType(typ any) string {
+	switch rawType := typ.(type) {
 	case string:
 		return placeholderForType(rawType)
 	case []any:
@@ -420,11 +414,8 @@ func placeholderForType(typeName string) string {
 }
 
 func scalarFromJSONString(raw string) (string, bool) {
-	if raw == "" {
-		return "", false
-	}
 	var value any
-	if json.Unmarshal([]byte(raw), &value) != nil {
+	if !decodeJSON(raw, &value) {
 		return "", false
 	}
 	return stringifyScalar(value)
@@ -434,8 +425,8 @@ func stringifyScalar(value any) (string, bool) {
 	switch v := value.(type) {
 	case string:
 		return v, true
-	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64), true
+	case json.Number:
+		return v.String(), true
 	case bool:
 		return strconv.FormatBool(v), true
 	case nil:
@@ -688,7 +679,7 @@ func patchPathsFromJSONArray(raw string) []string {
 		return nil
 	}
 	var payload []map[string]any
-	if json.Unmarshal([]byte(raw), &payload) != nil {
+	if !decodeJSON(raw, &payload) {
 		return nil
 	}
 	var paths []string
@@ -746,7 +737,7 @@ func responsePropertySchemas(op *ppmodel.OperationPage) map[string]map[string]an
 				continue
 			}
 			var schema map[string]any
-			if json.Unmarshal([]byte(content.SchemaJSON), &schema) != nil {
+			if !decodeJSON(content.SchemaJSON, &schema) {
 				continue
 			}
 			rawProps, ok := schema["properties"].(map[string]any)
@@ -825,33 +816,16 @@ func compactJSON(raw string) string {
 }
 
 func flattenObjectMock(raw string) map[string]string {
-	if raw == "" {
-		return nil
-	}
-
-	var payload any
-	if json.Unmarshal([]byte(raw), &payload) != nil {
-		return nil
-	}
-	object, ok := payload.(map[string]any)
-	if !ok || len(object) == 0 {
+	var object map[string]any
+	if !decodeJSON(raw, &object) || len(object) == 0 {
 		return nil
 	}
 
 	result := make(map[string]string, len(object))
 	for key, value := range object {
-		switch typed := value.(type) {
-		case string:
-			result[key] = typed
-		case float64:
-			result[key] = strconv.FormatFloat(typed, 'f', -1, 64)
-		case bool:
-			result[key] = strconv.FormatBool(typed)
-		default:
-			encoded, err := json.Marshal(typed)
-			if err != nil {
-				continue
-			}
+		if scalar, ok := stringifyScalar(value); ok {
+			result[key] = scalar
+		} else if encoded, err := json.Marshal(value); err == nil {
 			result[key] = string(encoded)
 		}
 	}

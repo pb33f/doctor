@@ -211,3 +211,12 @@ components:
 	require.True(t, ok)
 	assert.True(t, pp.schemaArtifacts.snapshot(artifact).highlighted)
 }
+
+func TestYamlToJSONPreservesNumbersInNestedExamples(t *testing.T) {
+	raw, err := yamlToJSON([]byte(`amounts: &values [2.50, 1.0e+3, 0x10, .5, "2.50", !!str 1.0, 18446744073709551616, 1e400, "1e400", !!str 1e400]
+copy: *values
+`))
+	require.NoError(t, err)
+	const values = `[2.50,1.0e+3,16,0.5,"2.50","1.0",18446744073709551616,1e400,"1e400","1e400"]`
+	assert.Equal(t, `{"amounts":`+values+`,"copy":`+values+`}`, raw)
+}

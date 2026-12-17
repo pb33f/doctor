@@ -61,7 +61,7 @@ func Funcs() template.FuncMap {
 		"modelTypeIndexHTML": pppaths.ModelTypeIndexHTML,
 		"componentLinkHref":  componentLinkHref,
 		"serverURL":          curl.ResolveServerURL,
-		"specURL":            specURL,
+		"specURL":            SpecURL,
 		"truncate":           truncateDesc,
 
 		"sourceDisplayPath": sourceDisplayPath,
@@ -235,11 +235,11 @@ func diagnosticsSpecLabel(page *ppmodel.DiagnosticsPage) string {
 // scriptSchemes are the URL schemes that can run code in a page.
 var scriptSchemes = []string{"javascript:", "vbscript:", "data:"}
 
-// specURL marks a URL from a specification (a server, a contact, a license,
+// SpecURL marks a URL from a specification (a server, a contact, a license,
 // external docs) as safe to place. html/template allows only http, https and
 // mailto, and a server URL is often kafka://, mqtt:// or wss://; every scheme
 // is allowed except those that run code, which become "#".
-func specURL(raw string) template.URL {
+func SpecURL(raw string) template.URL {
 	scheme := strings.ToLower(strings.Join(strings.Fields(raw), ""))
 	for _, blocked := range scriptSchemes {
 		if strings.HasPrefix(scheme, blocked) {

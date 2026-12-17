@@ -16,12 +16,20 @@ import (
 	"github.com/pb33f/doctor/printingpress/render"
 )
 
+// statusClass groups exact and ranged responses alike. The fallback
+// response belongs after the explicitly documented errors.
+func statusClass(code string) string {
+	if len(code) == 3 && code[0] >= '1' && code[0] <= '5' {
+		return code[:1] + "xx"
+	}
+	return "default"
+}
+
 func statusColorClass(code string) string {
-	n, _ := strconv.Atoi(code)
-	switch {
-	case n >= 500:
+	switch statusClass(code) {
+	case "5xx", "default":
 		return "status-error"
-	case n >= 400:
+	case "4xx":
 		return "status-warn"
 	}
 	return "status-ok"
@@ -283,18 +291,16 @@ func (c *contentRenderer) operationResponses(responses []*ppmodel.ResponseInfo, 
 			kept = append(kept, r)
 		}
 	}
+	// Three-digit codes sort before X/x in their range, then default.
 	sort.SliceStable(kept, func(i, j int) bool {
-		a, _ := strconv.Atoi(kept[i].StatusCode)
-		b, _ := strconv.Atoi(kept[j].StatusCode)
-		return a < b
+		return kept[i].StatusCode < kept[j].StatusCode
 	})
 	var success, redirect, errors []*ppmodel.ResponseInfo
 	for _, r := range kept {
-		code, _ := strconv.Atoi(r.StatusCode)
-		switch {
-		case code >= 400:
+		switch statusClass(r.StatusCode) {
+		case "4xx", "5xx", "default":
 			errors = append(errors, r)
-		case code >= 300:
+		case "3xx":
 			redirect = append(redirect, r)
 		default:
 			success = append(success, r)

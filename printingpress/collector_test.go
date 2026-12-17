@@ -955,10 +955,8 @@ paths:
 	require.NoError(t, json.Unmarshal([]byte(op.Parameters[0].SchemaJSON), &schema))
 	assert.Equal(t, "integer", schema["type"])
 
-	var paramsJSON []map[string]any
-	require.NoError(t, json.Unmarshal([]byte(op.ParametersJSON), &paramsJSON))
-	require.Len(t, paramsJSON, 1)
-	assert.Equal(t, "operation-level", paramsJSON[0]["description"])
+	assert.Empty(t, op.ParametersJSON)
+	assert.Contains(t, (&contentRenderer{}).operationContent(op).Parameters, "operation-level")
 }
 
 func TestResolveComponentLink_DecodesJSONPointerEscapes(t *testing.T) {
@@ -1660,4 +1658,47 @@ components:
 		assert.Equal(t, "custom", m.Extensions[0].Key)
 		assert.Equal(t, "param-ext-value", m.Extensions[0].Value)
 	})
+}
+
+func TestCollectMockJSON_DeclaredExamplesKeepNumericText(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: Measurements, version: '1'}
+paths:
+  /samples:
+    post:
+      parameters:
+        - in: query
+          name: readings
+          schema: {type: array, items: {type: number}}
+          example: [2.50]
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Readings'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {type: number}}
+              examples:
+                sample: {value: [1.0e+3]}
+components:
+  schemas:
+    Readings:
+      type: array
+      items: {type: number}
+      example: [0.1234567890123456789012345]
+`
+	site := pressFromSpec(t, spec)
+	op := site.Operations[0]
+	assert.Contains(t, op.Parameters[0].MockJSON, "2.50")
+	assert.Contains(t, op.RequestBody.Content[0].MockJSON, "0.1234567890123456789012345")
+	assert.Contains(t, op.Responses[0].Content[0].MockJSON, "1.0e+3")
+	assert.Contains(t, requireModelPage(t, site, "schemas", "Readings").MockJSON, "0.1234567890123456789012345")
+
+	limited := pressSiteFromSpecWithConfig(t, spec, func(cfg *pressEngineConfig) { cfg.MaxGeneratedMockBytes = 8 })
+	assert.Empty(t, limited.Operations[0].RequestBody.Content[0].MockJSON)
+	require.NotEmpty(t, limited.Warnings)
+	assert.Contains(t, limited.Warnings[0].Message, "generated mock exceeded byte limit")
 }
