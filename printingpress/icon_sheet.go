@@ -5,7 +5,9 @@
 package printingpress
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/sitefs"
 	"github.com/pb33f/doctor/printingpress/theme"
 )
 
@@ -91,7 +94,10 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 		if a.Name != b.Name {
 			return a.Name < b.Name
 		}
-		return a.Mode != theme.IconModeDark && b.Mode == theme.IconModeDark
+		if a.Mode == theme.IconModeAny || b.Mode == theme.IconModeAny {
+			return a.Mode < b.Mode
+		}
+		return a.Mode == theme.IconModeLight && b.Mode == theme.IconModeDark
 	})
 	var sheet strings.Builder
 	sheet.WriteString(iconSheetBase)
@@ -150,15 +156,20 @@ func copySiteIcons(outputDir, siteIcons string, byName map[string]iconSource) ([
 	if siteIcons == "" {
 		return nil, nil
 	}
-	entries, err := os.ReadDir(siteIcons)
+	icons, err := sitefs.Assets(siteIcons)
 	if err != nil {
-		if os.IsNotExist(err) {
+		return nil, err
+	}
+	entries, err := fs.ReadDir(icons, ".")
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("reading site icons: %w", err)
 	}
 	target := filepath.Join(outputDir, pppaths.DirStatic, siteIconsOutputDir)
 	var written []string
+	overridden := make(map[string]bool)
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -167,7 +178,7 @@ func copySiteIcons(outputDir, siteIcons string, byName map[string]iconSource) ([
 		if !ok {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(siteIcons, entry.Name()))
+		data, err := fs.ReadFile(icons, entry.Name())
 		if err != nil {
 			return nil, fmt.Errorf("reading site icon %s: %w", entry.Name(), err)
 		}
@@ -179,6 +190,10 @@ func copySiteIcons(outputDir, siteIcons string, byName map[string]iconSource) ([
 			return nil, err
 		}
 		written = append(written, out)
+		if !overridden[icon.Name] {
+			theme.ClearIcon(byName, icon.Name)
+			overridden[icon.Name] = true
+		}
 		byName[icon.Key()] = iconSource{icon: icon, href: path.Join(siteIconsOutputDir, icon.File)}
 	}
 	return written, nil

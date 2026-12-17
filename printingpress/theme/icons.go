@@ -73,8 +73,15 @@ func IconFromFile(file string) (icon Icon, ok bool) {
 	return Icon{Name: name, File: file, Color: color, Mode: mode}, true
 }
 
+// ClearIcon removes the inherited variants when a new layer defines name.
+func ClearIcon[T any](icons map[string]T, name string) {
+	for _, mode := range []IconMode{IconModeAny, IconModeLight, IconModeDark} {
+		delete(icons, Icon{Name: name, Mode: mode}.Key())
+	}
+}
+
 // Icons lists the icons of the theme and its parents, by name. A theme's
-// icon replaces its parent's icon of the same name and palette.
+// icon replaces every variant of its parent's icon of the same name.
 func (s *Stack) Icons() ([]Icon, error) {
 	byName := map[string]Icon{}
 	for _, assets := range s.assets {
@@ -85,11 +92,16 @@ func (s *Stack) Icons() ([]Icon, error) {
 			}
 			return nil, err
 		}
+		overridden := make(map[string]bool)
 		for _, entry := range entries {
 			if entry.IsDir() {
 				continue
 			}
 			if icon, ok := IconFromFile(entry.Name()); ok {
+				if !overridden[icon.Name] {
+					ClearIcon(byName, icon.Name)
+					overridden[icon.Name] = true
+				}
 				byName[icon.Key()] = icon
 			}
 		}

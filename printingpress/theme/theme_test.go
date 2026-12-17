@@ -196,3 +196,47 @@ func TestSiteOverridesReachEveryPageShell(t *testing.T) {
 		}
 	}
 }
+
+func TestFolderThemeInputs(t *testing.T) {
+	root := t.TempDir()
+	for _, tt := range []struct{ config, message string }{
+		{"name: 'a#b?c'", "single directory name"},
+		{"name: mine\nassets: dist", "dist"},
+		{"name: mine\ncss: [missing.css]", "missing.css"},
+		{"name: mine\njs: [missing.js]", "missing.js"},
+	} {
+		writeFile(t, root, "theme.yaml", tt.config+"\n")
+		_, err := render.LoadTheme(root, "")
+		assert.ErrorContains(t, err, tt.message)
+	}
+	writeFile(t, root, "theme.yaml", "name: simple\nextends: simple\n")
+	stack, err := render.LoadTheme(root, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"simple"}, stack.Parents())
+}
+
+func TestThemeAndSiteFilesStayWithinRoot(t *testing.T) {
+	other := t.TempDir()
+	writeFile(t, other, "outside.txt", "outside")
+	for _, rel := range []string{"assets/file.txt", "layouts/partials/footer.html", "shortcodes/intro.html"} {
+		t.Run(rel, func(t *testing.T) {
+			root := t.TempDir()
+			writeFile(t, root, "theme.yaml", "name: mine\n")
+			file := filepath.Join(root, rel)
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+			if err := os.Symlink(filepath.Join(other, "outside.txt"), file); err != nil {
+				t.Skip(err)
+			}
+			stack, err := render.LoadTheme(root, "")
+			if strings.HasPrefix(rel, "assets/") {
+				require.NoError(t, err)
+				_, err = stack.CopyAssets(t.TempDir())
+			} else {
+				require.Error(t, err)
+				_, err = render.LoadTheme("simple", filepath.Join(root, "layouts"))
+			}
+			require.Error(t, err)
+			assert.ErrorContains(t, err, filepath.Base(file))
+		})
+	}
+}

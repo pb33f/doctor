@@ -116,3 +116,14 @@ func TestLoadReturnsNilWhenConfigMissing(t *testing.T) {
 func TestResolveRelativePathLeavesURLsAlone(t *testing.T) {
 	require.Equal(t, "https://example.com/openapi.yaml", ResolveRelativePath("/tmp", "https://example.com/openapi.yaml"))
 }
+
+func TestSiteThemePathRelativeToFile(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "printing-press.yaml")
+	for name, want := range map[string]string{"custom": filepath.Join(dir, "custom"), "simple": "simple", "./simple": filepath.Join(dir, "simple")} {
+		require.NoError(t, os.WriteFile(file, []byte("site:\n  theme: "+name+"\n"), 0o644))
+		cfg, err := Load(file, "")
+		require.NoError(t, err)
+		assert.Equal(t, want, cfg.Site.Theme)
+	}
+}

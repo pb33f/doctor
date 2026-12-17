@@ -29,13 +29,15 @@ site:
 ```
 
 The built-in themes are `pb33f` (the default), `simple` and `corporate`.
+Built-in names take precedence. Use `./simple` to select a local folder named `simple`. A folder can extend the built-in theme of the same name. Other folders resolve from the configuration file. Declared asset directories, stylesheets and modules must exist. Local inputs must stay inside their source tree and fit within 100 MiB per file.
+
 `base` is the embedded layer under every theme. It cannot be selected.
 
 ### theme.yaml
 
 | Field | Meaning |
 | --- | --- |
-| `name` | The theme's name. One folder name: the theme's assets are written to `static/themes/<name>/`. Required. |
+| `name` | One folder name using ASCII letters, digits, dots, underscores and hyphens. The values `.` and `..` are reserved. The engine writes the theme assets to `static/themes/<name>/`. Required. |
 | `extends` | The parent theme: a built-in name, or a folder relative to this theme's folder. Optional. Up to 8 themes in a chain; a cycle is an error. |
 | `palettes` | The theme's colour palettes, each light or dark. A theme with none uses its parent's. See [Palettes](#palettes). |
 | `defaultPalette` | The palette a reader sees before choosing one. Empty follows the system. |
@@ -253,6 +255,19 @@ contract.
 
 ## Styles
 
+### Browser support and builds
+
+Component styles require [CSS @scope](https://developer.mozilla.org/docs/Web/CSS/Reference/At-rules/@scope#browser_compatibility).
+Support starts in Chromium 118, Firefox 146 and Safari 17.4. Safari 26.0
+through 26.3 have partial support for scoped form controls. Test form styling
+in Safari 26.4 or later.
+
+Run `make deps build-ui` from `printingpress/` to build both the full and lite
+bundles. The lockfile pins a checksummed source archive of the components.
+The UI commands run `npm run build:components` explicitly with the locked
+TypeScript compiler. Installation with `npm ci --ignore-scripts` is supported.
+
+
 ### Cascade layers
 
 The engine declares five layers:
@@ -416,7 +431,7 @@ A site adds to any theme without a theme of its own:
 | --- | --- |
 | `layouts/` | Replaces any layout or partial above. |
 | `shortcodes/` | Adds or replaces shortcodes. |
-| `assets/css/*.css` | Joined into `pp-site.css`, which loads after the theme in every theme. Style site shortcodes here. |
+| `assets/css/*.css` | Copied to `static/site-css/`. The generated `pp-site.css` imports each file in filename order after the theme. Relative `url()` and `@import` paths resolve from `static/site-css/`. |
 | `assets/icons/*.svg` | Site icons, by file name. `name.color.svg` keeps its own colours; `name.light.svg` and `name.dark.svg` are a pair: the dark file shows in every dark palette. |
 
 ## Stability

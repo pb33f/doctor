@@ -7,10 +7,8 @@
 // the selected theme, the embedded base. A site can override one partial,
 // one page body (api/operation.html, for example) or every page.
 //
-// Templates are laid out for people to read. Before a template is parsed, a
-// line break and the indentation after it are removed when they sit next to
-// a tag or an action, so the markup a page gets is compact. Other whitespace
-// stays, and text inside pre, script, style and textarea is not changed.
+// Parse original source so whitespace and error locations stay intact.
+// Authors can use Go template trim markers to control rendered spaces.
 //
 // Shortcodes are templates too, under shortcodes/ in the same three layers:
 // the site's shortcodes folder (beside its layouts folder), the theme, the
@@ -24,7 +22,9 @@ package theme
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -33,15 +33,20 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	ttemplate "text/template"
 
+	"github.com/pb33f/doctor/printingpress/internal/sitefs"
 	"github.com/pb33f/go-yaml"
 )
 
 //go:embed all:themes
 var builtins embed.FS
+
+var validName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 const (
 	// DefaultName is the theme used when none is selected.
@@ -88,7 +93,8 @@ type themeLayer struct {
 
 // Stack is a loaded theme: its templates, parsed once, and its assets.
 type Stack struct {
-	config Config
+	config      Config
+	fingerprint string
 	// chain is the theme and its parents, the furthest parent first.
 	chain     []themeLayer
 	templates *template.Template
@@ -209,31 +215,58 @@ func Load(selection, siteLayouts string, funcs template.FuncMap) (*Stack, error)
 		if err != nil {
 			return nil, fmt.Errorf("theme %q: assets %q: %w", layer.config.Name, dir, err)
 		}
+		if layer.config.Assets != "" {
+			info, err := fs.Stat(sub, ".")
+			if err != nil {
+				return nil, fmt.Errorf("theme %q: assets %q: %w", layer.config.Name, dir, err)
+			}
+			if !info.IsDir() {
+				return nil, fmt.Errorf("theme %q: assets %q is not a directory", layer.config.Name, dir)
+			}
+		}
 		assets = append(assets, sub)
+		for _, file := range slices.Concat(layer.config.CSS, layer.config.JS) {
+			if err := checkAsset(assets, file); err != nil {
+				return nil, fmt.Errorf("theme %q: asset %q: %w", layer.config.Name, file, err)
+			}
+		}
 	}
 	shortcodeLayers := append([]fs.FS(nil), layers...)
 	if siteLayouts = strings.TrimSpace(siteLayouts); siteLayouts != "" {
-		if info, err := os.Stat(siteLayouts); err == nil && info.IsDir() {
-			layers = append(layers, siteLayoutFS{os.DirFS(siteLayouts)})
+		siteLayouts = filepath.Clean(siteLayouts)
+		root := sitefs.Dir(filepath.Dir(siteLayouts))
+		dir, err := fs.Sub(root, filepath.Base(siteLayouts))
+		if err != nil {
+			return nil, err
 		}
-		siteShortcodes := filepath.Join(filepath.Dir(siteLayouts), shortcodesDir)
-		if info, err := os.Stat(siteShortcodes); err == nil && info.IsDir() {
-			shortcodeLayers = append(shortcodeLayers, prefixFS{prefix: shortcodesDir, FS: os.DirFS(siteShortcodes)})
+		layers = append(layers, prefixFS{prefix: layoutsDir, FS: dir})
+		shortcodeLayers = append(shortcodeLayers, root)
+	}
+	digest := sha256.New()
+	for _, layer := range chain {
+		if err := json.NewEncoder(digest).Encode(layer.config); err != nil {
+			return nil, err
 		}
 	}
-	templates, err := parseLayers(layers, funcs)
+	templates, err := parseLayers(layers, funcs, digest)
 	if err != nil {
+		if siteLayouts != "" {
+			return nil, fmt.Errorf("theme %q with site layouts %q: %w", config.Name, siteLayouts, err)
+		}
 		return nil, fmt.Errorf("theme %q: %w", config.Name, err)
 	}
 	if templates.Lookup(LayoutTemplate) == nil {
 		return nil, fmt.Errorf("theme %q has no %s", config.Name, LayoutTemplate)
 	}
-	shortcodeHTML, shortcodeMarkdown, err := parseShortcodes(shortcodeLayers, funcs)
+	shortcodeHTML, shortcodeMarkdown, err := parseShortcodes(shortcodeLayers, funcs, digest)
 	if err != nil {
 		return nil, fmt.Errorf("theme %q: %w", config.Name, err)
 	}
-	return &Stack{config: config, chain: chain, templates: templates, assets: assets, shortcodeHTML: shortcodeHTML, shortcodeMarkdown: shortcodeMarkdown}, nil
+	return &Stack{config: config, fingerprint: fmt.Sprintf("%x", digest.Sum(nil)), chain: chain, templates: templates, assets: assets, shortcodeHTML: shortcodeHTML, shortcodeMarkdown: shortcodeMarkdown}, nil
 }
+
+// Fingerprint identifies the configuration and template sources used to render pages.
+func (s *Stack) Fingerprint() string { return s.fingerprint }
 
 // resolveChain loads a theme and its parents, the furthest parent first.
 func resolveChain(selection string) ([]themeLayer, error) {
@@ -252,8 +285,8 @@ func resolveChain(selection string) ([]themeLayer, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, name := range names {
-			if name == config.Name {
+		for _, prev := range chain {
+			if prev.dir == dir && prev.config.Name == config.Name {
 				return nil, fmt.Errorf("theme %q extends itself: %s", config.Name, strings.Join(append(names, config.Name), " extends "))
 			}
 		}
@@ -295,7 +328,11 @@ func resolveTheme(selection, fromDir string) (fs.FS, string, error) {
 	if !info.IsDir() {
 		return nil, "", fmt.Errorf("theme %q is not a folder", selection)
 	}
-	return os.DirFS(dir), dir, nil
+	dir, err = filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, "", err
+	}
+	return sitefs.Dir(dir), dir, nil
 }
 
 func readConfig(themeFS fs.FS, selection string) (Config, error) {
@@ -316,37 +353,38 @@ func readConfig(themeFS fs.FS, selection string) (Config, error) {
 		return Config{}, fmt.Errorf("theme %q: %s: %w", selection, configFile, err)
 	}
 	// The name becomes a directory under static/themes on every platform.
-	if config.Name == "." || !filepath.IsLocal(config.Name) || strings.TrimSpace(config.Name) != config.Name ||
-		strings.ContainsAny(config.Name, "/\\:\x00") {
+	if config.Name == "." || !filepath.IsLocal(config.Name) || !validName.MatchString(config.Name) {
 		return Config{}, fmt.Errorf("theme %q: %s name must be a single directory name", selection, configFile)
 	}
 	return config, nil
 }
 
-// siteLayoutFS presents a site's layouts folder as a layer: its files are
-// the layer's layouts.
-type siteLayoutFS struct{ fs.FS }
-
-func (s siteLayoutFS) Open(name string) (fs.File, error) {
-	rel, ok := strings.CutPrefix(name, layoutsDir)
-	if !ok {
-		return nil, fs.ErrNotExist
+// A child may list an inherited stylesheet or module without copying it.
+func checkAsset(assets []fs.FS, file string) error {
+	for i := len(assets) - 1; i >= 0; i-- {
+		info, err := fs.Stat(assets[i], file)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("expected a file")
+		}
+		return nil
 	}
-	rel = strings.TrimPrefix(rel, "/")
-	if rel == "" {
-		rel = "."
-	}
-	return s.FS.Open(rel)
+	return fs.ErrNotExist
 }
 
 // parseLayers parses every template under layouts/ in each layer. A file in a
 // later layer replaces the file with the same path in an earlier one.
-func parseLayers(layers []fs.FS, funcs template.FuncMap) (*template.Template, error) {
+func parseLayers(layers []fs.FS, funcs template.FuncMap, digest io.Writer) (*template.Template, error) {
 	sources := make(map[string]string)
 	for _, layer := range layers {
 		err := fs.WalkDir(layer, layoutsDir, func(filePath string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
-				if errors.Is(walkErr, fs.ErrNotExist) {
+				if filePath == layoutsDir && errors.Is(walkErr, fs.ErrNotExist) {
 					return fs.SkipDir
 				}
 				return walkErr
@@ -361,7 +399,7 @@ func parseLayers(layers []fs.FS, funcs template.FuncMap) (*template.Template, er
 			sources[strings.TrimPrefix(filePath, layoutsDir+"/")] = string(raw)
 			return nil
 		})
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -372,6 +410,7 @@ func parseLayers(layers []fs.FS, funcs template.FuncMap) (*template.Template, er
 	sort.Strings(names)
 	root := template.New("").Funcs(funcs)
 	for _, name := range names {
+		fmt.Fprintf(digest, "layout %q %d\n%s", name, len(sources[name]), sources[name])
 		if _, err := root.New(name).Parse(sources[name]); err != nil {
 			return nil, err
 		}
@@ -420,7 +459,7 @@ func (s *Stack) CopyAssets(outputDir string) ([]string, error) {
 	for _, assets := range s.assets {
 		files, err := copyAssetLayer(assets, target)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("theme %q: %w", s.Name(), err)
 		}
 		for _, file := range files {
 			if !seen[file] {
@@ -436,7 +475,7 @@ func copyAssetLayer(assets fs.FS, target string) ([]string, error) {
 	var written []string
 	err := fs.WalkDir(assets, ".", func(filePath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			if errors.Is(walkErr, fs.ErrNotExist) {
+			if filePath == "." && errors.Is(walkErr, fs.ErrNotExist) {
 				return fs.SkipDir
 			}
 			return walkErr
@@ -446,7 +485,7 @@ func copyAssetLayer(assets fs.FS, target string) ([]string, error) {
 		}
 		data, err := fs.ReadFile(assets, filePath)
 		if err != nil {
-			return err
+			return fmt.Errorf("reading asset %q: %w", filePath, err)
 		}
 		out := filepath.Join(target, filepath.FromSlash(filePath))
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
@@ -458,7 +497,7 @@ func copyAssetLayer(assets fs.FS, target string) ([]string, error) {
 		written = append(written, out)
 		return nil
 	})
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err != nil {
 		return nil, err
 	}
 	return written, nil
@@ -484,13 +523,16 @@ func (p prefixFS) Open(name string) (fs.File, error) {
 
 // parseShortcodes parses shortcodes/name.html and shortcodes/name.md in each
 // layer. A later layer's file replaces an earlier one's of the same name.
-func parseShortcodes(layers []fs.FS, funcs template.FuncMap) (*template.Template, *ttemplate.Template, error) {
+func parseShortcodes(layers []fs.FS, funcs template.FuncMap, digest io.Writer) (*template.Template, *ttemplate.Template, error) {
 	htmlSources := map[string]string{}
 	markdownSources := map[string]string{}
 	for _, layer := range layers {
 		entries, err := fs.ReadDir(layer, shortcodesDir)
-		if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
+		}
+		if err != nil {
+			return nil, nil, err
 		}
 		for _, entry := range entries {
 			if entry.IsDir() {
@@ -505,6 +547,8 @@ func parseShortcodes(layers []fs.FS, funcs template.FuncMap) (*template.Template
 			if err != nil {
 				return nil, nil, err
 			}
+			fmt.Fprintf(digest, "shortcode %q %d\n", entry.Name(), len(raw))
+			_, _ = digest.Write(raw)
 			if ext == ".html" {
 				htmlSources[name] = string(raw)
 			} else {
