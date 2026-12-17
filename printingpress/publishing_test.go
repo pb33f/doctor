@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -121,7 +122,7 @@ func TestCatalogIgnoresUnrelatedLayoutsAndReportsDocsInputs(t *testing.T) {
 	ap.config.SiteKind = ppmodel.SiteKindDocs
 	_, err = ap.PrintHTML()
 	require.ErrorContains(t, err, "baseof.html")
-	require.ErrorContains(t, err, filepath.Join(root, "layouts"))
+	require.ErrorContains(t, err, strconv.Quote(filepath.Join(root, "layouts")))
 	require.NoError(t, os.Remove(filepath.Join(root, "layouts", "_default", "baseof.html")))
 	writeGoldenFile(t, root, "nav.yaml", "tabs: [")
 	ap.config.NavPath = filepath.Join(root, "nav.yaml")

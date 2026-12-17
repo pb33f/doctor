@@ -330,7 +330,7 @@ func TestGuideFolderTabsAndNavOmissions(t *testing.T) {
 	_, err := ap.buildNav(catalog)
 	require.NoError(t, err)
 	assert.Equal(t, 1, strings.Count(logs.String(), "missing from nav.yaml"))
-	assert.Contains(t, logs.String(), "b/_index.md")
+	assert.Contains(t, logs.String(), filepath.Join("b", "_index.md"))
 	assert.NotContains(t, logs.String(), "hidden.md")
 }
 
