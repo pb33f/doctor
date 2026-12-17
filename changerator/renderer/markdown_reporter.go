@@ -385,6 +385,10 @@ func (r *MarkdownReporter) generateTypeStatistics(report *strings.Builder) {
 		}
 
 		// Security scheme changes (use GetAllChanges to include OAuth flow and scope changes)
+		for _, example := range ComponentExamples(r.docChanges.ComponentsChanges) {
+			r.addTypeStats(typeStats, "example", example.GetAllChanges())
+		}
+
 		for _, ssc := range r.docChanges.ComponentsChanges.SecuritySchemeChanges {
 			if ssc != nil {
 				r.addTypeStats(typeStats, "securityScheme", ssc.GetAllChanges())
@@ -1888,6 +1892,17 @@ func (r *MarkdownReporter) renderNestedExtensions(report *strings.Builder, exten
 	}
 }
 
+// ComponentExamples returns changes owned by shared example declarations.
+// Older comparators record example edits inline at the point of use.
+func ComponentExamples(components *model.ComponentsChanges) map[string]*model.ExampleChanges {
+	if source, ok := any(components).(interface {
+		GetExampleChanges() map[string]*model.ExampleChanges
+	}); ok {
+		return source.GetExampleChanges()
+	}
+	return nil
+}
+
 // renderComponentsChanges renders changes to components
 func (r *MarkdownReporter) renderComponentsChanges(report *strings.Builder) {
 	componentsChanges := r.docChanges.ComponentsChanges
@@ -1931,6 +1946,15 @@ func (r *MarkdownReporter) renderComponentsChanges(report *strings.Builder) {
 
 			report.WriteString("\n")
 		}
+	}
+
+	examples := ComponentExamples(componentsChanges)
+	for _, name := range sortedMapKeys(examples) {
+		report.WriteString(fmt.Sprintf("---\n\n#### Example `%s`\n\n", name))
+		for _, change := range examples[name].GetAllChanges() {
+			r.renderChange(report, change)
+		}
+		report.WriteString("\n")
 	}
 
 	// Render security scheme changes
