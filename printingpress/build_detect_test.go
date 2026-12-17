@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -25,13 +26,16 @@ func TestDetectBuildTargetSpecFileWithoutDocsIsSingle(t *testing.T) {
 	assert.Equal(t, input, target.Input)
 }
 
-func TestDetectBuildTargetSpecFileWithDocsIsDocsSite(t *testing.T) {
+func TestDetectBuildTargetSpecFileNeedsExplicitDocsMode(t *testing.T) {
 	root := t.TempDir()
 	writeGoldenFile(t, root, "openapi.yaml", "openapi: 3.1.0\n")
 	writeGoldenFile(t, root, "other.yaml", "openapi: 3.1.0\n")
 	writeGoldenFile(t, root, "docs/guides/install.md", "# Install\n")
 
 	target, err := DetectBuildTarget(filepath.Join(root, "openapi.yaml"), BuildModeAuto)
+	require.NoError(t, err)
+	assert.False(t, target.Directory)
+	target, err = DetectBuildTarget(filepath.Join(root, "openapi.yaml"), BuildModeDocs)
 	require.NoError(t, err)
 	assert.True(t, target.Directory)
 	assert.Equal(t, root, target.Root)
@@ -119,7 +123,7 @@ func TestSpecFileWithDocsBuildsDocsSiteWithOneService(t *testing.T) {
 	writeGoldenFile(t, root, "burgers.yaml", readGoldenSource(t, "../test_specs/burgershop.openapi.yaml"))
 	writeGoldenFile(t, root, "docs/quickstart.md", "---\ntitle: Quickstart\n---\n# Quickstart\n")
 
-	target, err := DetectBuildTarget(filepath.Join(root, "openapi.yaml"), BuildModeAuto)
+	target, err := DetectBuildTarget(filepath.Join(root, "openapi.yaml"), BuildModeDocs)
 	require.NoError(t, err)
 	require.True(t, target.Directory)
 
@@ -131,4 +135,11 @@ func TestSpecFileWithDocsBuildsDocsSiteWithOneService(t *testing.T) {
 	require.Len(t, visibleCatalogServices(catalog), 1, "only the named spec is built")
 	assert.Contains(t, readOutput(t, outputDir, "llms.txt"), "## APIs")
 	assert.FileExists(t, filepath.Join(outputDir, "quickstart.html"))
+	require.NoError(t, filepath.WalkDir(filepath.Join(outputDir, "services"), func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		assert.NotEqual(t, "quickstart.html", entry.Name(), "duplicate guide at %s", path)
+		return nil
+	}))
 }

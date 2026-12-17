@@ -7,6 +7,7 @@ package printingpress
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -80,11 +81,7 @@ type ShortcodeOperationResponse struct {
 
 // Class is the status class for styling: 2xx, 4xx and so on, or default.
 func (r ShortcodeOperationResponse) Class() string {
-	status := strings.ToLower(strings.TrimSpace(r.Status))
-	if len(status) == 3 && status[0] >= '1' && status[0] <= '5' {
-		return status[:1] + "xx"
-	}
-	return "default"
+	return statusClass(strings.TrimSpace(r.Status))
 }
 
 // indexedOperation is one operation in the index. Its hrefs are from the
@@ -287,7 +284,7 @@ func firstNonNullType(types []string) string {
 // build. Content pages render before the API models are built, so the index
 // reads each API's latest spec on its own: only the paths and the parts they
 // refer to. It reads them only when a page embeds an operation.
-func newCatalogOperationIndex(scanRoot string, catalog *ppmodel.CatalogSite, warn func(message, context string, err error)) *operationIndex {
+func newCatalogOperationIndex(scanRoot string, catalog *ppmodel.CatalogSite, warn func(message, context string, err error), hashes map[string]string) *operationIndex {
 	services := visibleCatalogServices(catalog)
 	if len(services) == 0 {
 		return nil
@@ -299,15 +296,15 @@ func newCatalogOperationIndex(scanRoot string, catalog *ppmodel.CatalogSite, war
 			entry := &indexedService{title: service.DisplayName, names: []string{service.Slug, service.Key, service.DisplayName}}
 			indexed = append(indexed, entry)
 			for _, spec := range catalogServiceLatestOpenAPIEntries(service) {
-				data, err := os.ReadFile(filepath.Join(scanRoot, filepath.FromSlash(spec.RelativePath)))
+				file := filepath.Join(scanRoot, filepath.FromSlash(spec.RelativePath))
+				data, err := os.ReadFile(file)
 				if err != nil {
 					warn("operation index: spec could not be read", spec.RelativePath, err)
 					continue
 				}
-				found, err := indexOpenAPIOperations(data)
+				found, err := indexOperationsWithBundle(data, filepath.Dir(file), func(bundle []byte) { hashes[spec.RelativePath] = hashSpecBytes(bundle) })
 				if err != nil {
-					warn("operation index: spec could not be parsed", spec.RelativePath, err)
-					continue
+					warn("operation index: spec could not be fully indexed", spec.RelativePath, err)
 				}
 				for i := range found {
 					found[i].Service = service.DisplayName
@@ -362,22 +359,54 @@ var operationMethods = map[string]bool{
 	"head": true, "patch": true, "trace": true, "query": true,
 }
 
-// indexOpenAPIOperations reads the operations of an OpenAPI document without
-// building its model. Each operation's Href is its page slug. The slugs are
-// given in the order the model gives them (paths, then webhooks, each in
-// document order), so they match the operation pages. Only local $refs are
-// followed. A document that is not OpenAPI 3 has no operations.
-func indexOpenAPIOperations(data []byte) ([]ShortcodeOperation, error) {
+// indexOpenAPIOperations reads only the fields the embed shows. If one of
+// those fields refers to another file, use the same bundle as the API pages.
+// A failed bundle still leaves the local operations available to authors.
+func indexOpenAPIOperations(data []byte, basePath string) ([]ShortcodeOperation, error) {
+	return indexOperationsWithBundle(data, basePath, nil)
+}
+
+// Report a bundle only when an external reference required assembling it.
+// A fast build must update the API alongside the guide that names its routes.
+func indexOperationsWithBundle(data []byte, basePath string, record func([]byte)) ([]ShortcodeOperation, error) {
+	ops, ref, err := readOpenAPIOperations(data)
+	if err != nil || ref == "" {
+		return ops, err
+	}
+	cfg := newPrintingPressDocumentConfiguration(basePath, slog.Default())
+	result, err := bundleBytesWithOrigins(data, cfg, nil)
+	if err != nil {
+		return ops, fmt.Errorf("external $ref %q not followed: %w", ref, err)
+	}
+	if result == nil {
+		return ops, fmt.Errorf("external $ref %q not followed: empty bundle", ref)
+	}
+	if record != nil {
+		record(result.Bytes)
+	}
+	bundled, ref, err := readOpenAPIOperations(result.Bytes)
+	if err != nil {
+		return ops, err
+	}
+	if ref != "" {
+		return bundled, fmt.Errorf("external $ref %q not followed", ref)
+	}
+	return bundled, nil
+}
+
+// readOpenAPIOperations assigns slugs in model order (paths then webhooks)
+// and returns the first external reference that needs a bundle.
+func readOpenAPIOperations(data []byte) ([]ShortcodeOperation, string, error) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if root.Kind != yaml.DocumentNode || len(root.Content) == 0 {
-		return nil, nil
+		return nil, "", nil
 	}
 	doc := &openAPIDocument{root: root.Content[0]}
 	if doc.root.Kind != yaml.MappingNode || mappingValue(doc.root, "openapi") == nil {
-		return nil, nil
+		return nil, "", nil
 	}
 	slugs := slugpkg.NewSlugRegistry()
 	var ops []ShortcodeOperation
@@ -419,12 +448,13 @@ func indexOpenAPIOperations(data []byte) ([]ShortcodeOperation, error) {
 			}
 		}
 	}
-	return ops, nil
+	return ops, doc.externalRef, nil
 }
 
 // openAPIDocument is a parsed OpenAPI document, for reading operations.
 type openAPIDocument struct {
-	root *yaml.Node
+	root        *yaml.Node
+	externalRef string
 }
 
 // resolve follows local $refs (#/…) to the node they name. It returns nil
@@ -440,6 +470,9 @@ func (d *openAPIDocument) resolve(node *yaml.Node) *yaml.Node {
 		}
 		pointer, ok := strings.CutPrefix(ref, "#/")
 		if !ok {
+			if d.externalRef == "" && !strings.HasPrefix(ref, "#") {
+				d.externalRef = ref
+			}
 			return nil
 		}
 		node = d.root
@@ -600,8 +633,8 @@ func (e *shortcodeExpander) operation(sc *content.Shortcode, data *ShortcodeData
 	}
 	op := found.op
 	target := op.Href
-	op.Href = relativeContentHref(e.page.Href, target)
-	op.MarkdownHref = relativeContentHref(e.page.Href, strings.TrimSuffix(target, ".html")+".md")
+	op.Href = relativeContentHref(contentOutputPath(e.page), target)
+	op.MarkdownHref = relativeContentHref(contentOutputPath(e.page), strings.TrimSuffix(target, ".html")+".md")
 	e.ctx.markEmbedLink(e.page, op.MarkdownHref)
 	data.Operation = &op
 }

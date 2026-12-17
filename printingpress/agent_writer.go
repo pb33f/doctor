@@ -124,6 +124,28 @@ func newLLMWritePlan(site *Site) llmWritePlan {
 }
 
 func writeLLMSiteDetailed(site *Site, outputDir string, progress writeProgressFunc) ([]string, error) {
+	written, err := writeLLMSite(site, outputDir, progress, false)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := resolveWriterOutputDir(site, outputDir)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, page := range agentContentPages(site.ContentPages) {
+		paths = append(paths, page.MarkdownHref)
+		for _, asset := range page.Assets {
+			if asset != nil {
+				paths = append(paths, asset.Href)
+			}
+		}
+	}
+	return written, updateContentState(dir, pppaths.FileCatalogAgentContentStateJSON, paths)
+}
+
+// A combined directory build has already copied the guides' assets in HTML.
+func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html bool) ([]string, error) {
 	if site == nil {
 		return nil, ErrNilSite
 	}
@@ -228,7 +250,7 @@ func writeLLMSiteDetailed(site *Site, outputDir string, progress writeProgressFu
 		progress("writing llm operation markdown", step, total)
 	}
 
-	guideFiles, err := writeLLMContentPages(site, resolvedOutputDir)
+	guideFiles, err := writeLLMContentPages(site, resolvedOutputDir, html)
 	if err != nil {
 		return nil, fmt.Errorf("writing guide page.md files: %w", err)
 	}
@@ -3264,7 +3286,9 @@ func lookupOperationByID(site *Site, operationID string) *OperationPage {
 
 func parseJSONMap(schemaJSON string) map[string]any {
 	var data map[string]any
-	if err := json.Unmarshal([]byte(schemaJSON), &data); err != nil {
+	decoder := json.NewDecoder(strings.NewReader(schemaJSON))
+	decoder.UseNumber()
+	if err := decoder.Decode(&data); err != nil || strings.TrimSpace(schemaJSON[decoder.InputOffset():]) != "" {
 		return nil
 	}
 	return data
@@ -3422,7 +3446,7 @@ func renderInlineValue(value any) string {
 	switch v := value.(type) {
 	case string:
 		return "`" + v + "`"
-	case float64, bool, int, int32, int64:
+	case json.Number, float64, bool, int, int32, int64:
 		return fmt.Sprintf("`%v`", v)
 	case map[string]any, []any:
 		raw, err := json.Marshal(v)

@@ -5,8 +5,11 @@
 package printingpress
 
 import (
+	"fmt"
 	htmlstd "html"
 	"html/template"
+	"io/fs"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -14,12 +17,12 @@ import (
 	"strings"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/sitefs"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
 	"github.com/pb33f/doctor/printingpress/theme"
 )
 
-// themeStack loads the directory build's theme once.
 // pageHeading is the page title without the site title the browser title
 // ends with, for a breadcrumb or a page bar.
 func pageHeading(title, siteTitle string) string {
@@ -29,6 +32,7 @@ func pageHeading(title, siteTitle string) string {
 	return title
 }
 
+// themeStack loads the directory build's theme once.
 func (ap *AggregatePrintingPress) themeStack() (*theme.Stack, error) {
 	if ap.theme != nil {
 		return ap.theme, nil
@@ -47,34 +51,23 @@ func (ap *AggregatePrintingPress) siteLayoutsDir() string {
 	if dir := strings.TrimSpace(ap.config.SiteLayouts); dir != "" {
 		return dir
 	}
-	if root := strings.TrimSpace(ap.config.ScanRoot); root != "" {
+	if root := ap.siteRoot; root != "" {
 		return filepath.Join(root, "layouts")
 	}
 	return ""
 }
 
-// writeCatalogPage draws one directory-build page through the theme. A theme
-// template that fails is logged with the page, and the page is skipped.
+// writeCatalogPage draws one directory-build page through the theme.
 func (ap *AggregatePrintingPress) writeCatalogPage(filePath string, page catalogPageData) error {
 	stack, err := ap.themeStack()
 	if err != nil {
 		return err
 	}
 	view, err := ap.catalogPageView(page, stack)
-	var html string
-	if err == nil {
-		html, err = stack.RenderString(view)
-	}
 	if err != nil {
-		if ap.config.Logger != nil {
-			ap.config.Logger.Warn("printingpress: theme template failed; skipping page", "page", filePath, "theme", stack.Name(), "error", err)
-		}
-		return nil
+		return failedPage(filePath, stack, err)
 	}
-	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(filePath, []byte(html), 0o644)
+	return writeThemePage(filePath, stack, view)
 }
 
 // catalogPageView builds the theme view of a directory-build page, drawing
@@ -158,6 +151,7 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 // navigation. relPath is the page from the site root, and hrefs are relative
 // to fromDir. Agents-only items are left out.
 func siteNavView(siteNav *ppmodel.SiteNav, relPath, fromDir string) *theme.NavView {
+	siteNav = humanSiteNav(siteNav)
 	if siteNav == nil {
 		return nil
 	}
@@ -235,4 +229,47 @@ func pageHeadings(body string) []theme.HeadingView {
 		headings = append(headings, theme.HeadingView{Level: level, ID: htmlstd.UnescapeString(match[2]), Text: text})
 	}
 	return headings
+}
+
+// Local brand images keep their root-relative path. Hosted images and URLs
+// beginning with / already belong to the host.
+func (ap *AggregatePrintingPress) copyBrandAssets(brand *ppmodel.SiteBrand) ([]string, error) {
+	if brand == nil {
+		return nil, nil
+	}
+	var written []string
+	for _, src := range []string{brand.Logo, brand.Favicon} {
+		if src == "" || strings.HasPrefix(src, "/") {
+			continue
+		}
+		u, err := url.Parse(src)
+		if err != nil {
+			return nil, fmt.Errorf("reading brand image %q: %w", src, err)
+		}
+		if u.IsAbs() {
+			continue
+		}
+		name := path.Clean(u.Path)
+		if !fs.ValidPath(name) || !filepath.IsLocal(name) {
+			return nil, fmt.Errorf("invalid brand image path %q", src)
+		}
+		switch strings.ToLower(path.Ext(name)) {
+		case ".svg", ".ico", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif":
+		default:
+			return nil, fmt.Errorf("unsupported brand image %q", src)
+		}
+		image, err := fs.ReadFile(sitefs.Dir(ap.config.ScanRoot), name)
+		if err != nil {
+			return nil, fmt.Errorf("reading brand image %q: %w", src, err)
+		}
+		out := filepath.Join(ap.config.OutputDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(out, image, 0o644); err != nil {
+			return nil, err
+		}
+		written = append(written, out)
+	}
+	return written, nil
 }

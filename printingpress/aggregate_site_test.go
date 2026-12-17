@@ -25,9 +25,7 @@ func buildDocsSiteFixture(t *testing.T, scanRoot string, config *AggregatePrinti
 	config.StateSQLitePath = filepath.Join(t.TempDir(), "state.db")
 	ap, err := CreateAggregatePrintingPressFromPath(scanRoot, config)
 	require.NoError(t, err)
-	_, err = ap.PrintHTML()
-	require.NoError(t, err)
-	_, err = ap.PrintLLM()
+	_, err = ap.PrintSelectedOutputs(AggregateRenderOptions{HTML: true, LLM: true})
 	require.NoError(t, err)
 	catalog, err := ap.PressModel()
 	require.NoError(t, err)
@@ -78,6 +76,7 @@ func TestDocsSiteWithoutSpecsIsNotACatalog(t *testing.T) {
 
 func TestDocsSiteUsesConfiguredTitleAndBrand(t *testing.T) {
 	root := t.TempDir()
+	writeGoldenFile(t, root, "logo.svg", `<svg xmlns="http://www.w3.org/2000/svg"><circle r="4" /></svg>`)
 	writeGoldenFile(t, root, "docs/welcome.md", "---\ntitle: Welcome\n---\n# Welcome\n")
 
 	catalog, outputDir := buildDocsSiteFixture(t, root, &AggregatePrintingPressConfig{

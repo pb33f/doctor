@@ -45,7 +45,7 @@ func docsNavHTML(catalog *ppmodel.CatalogSite, relPath string) string {
 	var builder strings.Builder
 	builder.WriteString(`<div class="pp-nav-preview">`)
 	builder.WriteString(catalogNavHomeHTML(siteHomeLabel(catalog), relativeCatalogHref(fromDir, pppaths.FileIndexHTML), relPath == pppaths.FileIndexHTML))
-	for _, tab := range catalog.Nav.Tabs {
+	for _, tab := range humanSiteNav(catalog.Nav).Tabs {
 		if !isHomeTab(tab) && tab.Href != "" {
 			builder.WriteString(catalogNavHomeHTML(tab.Title, relativeCatalogHref(fromDir, tab.Href), relPath == tab.Href))
 		}
@@ -91,7 +91,7 @@ func siteNavHasItems(nav *ppmodel.SiteNav) bool {
 	if nav == nil {
 		return false
 	}
-	for _, tab := range nav.Tabs {
+	for _, tab := range humanSiteNav(nav).Tabs {
 		for _, section := range tab.Sections {
 			if len(section.Items) > 0 || section.Href != "" {
 				return true
@@ -109,14 +109,14 @@ func docsHomeCardItems(nav *ppmodel.SiteNav) []*ppmodel.SiteNavItem {
 		return nil
 	}
 	var items []*ppmodel.SiteNavItem
-	for _, tab := range nav.Tabs {
+	for _, tab := range humanSiteNav(nav).Tabs {
 		if isHomeTab(tab) {
 			for _, section := range tab.Sections {
 				items = append(items, section.Items...)
 			}
 			continue
 		}
-		if tab.Slug == docsAPIsTabSlug || tab.Href == "" {
+		if tab.GeneratedAPIs || tab.Href == "" {
 			continue
 		}
 		items = append(items, &ppmodel.SiteNavItem{Kind: ppmodel.SiteNavItemPage, Title: tab.Title, Href: tab.Href, Description: docsTabDescription(tab)})
@@ -146,7 +146,7 @@ func (ap *AggregatePrintingPress) entryDocsContext(spec *aggregateDiscoveredSpec
 		Title:     catalog.Title,
 		HomeLabel: siteHomeLabel(catalog),
 		Brand:     catalog.Brand,
-		Nav:       catalog.Nav,
+		Nav:       humanSiteNav(catalog.Nav),
 		SpecPath:  spec.OutputSubdir,
 	}
 }

@@ -7,7 +7,6 @@ package printingpress
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,7 +50,7 @@ type BuildTarget struct {
 	// Root is the absolute scan root of a directory build.
 	Root string
 	// Include limits a directory build's discovery to these root-relative
-	// specification paths. A spec file with a docs folder sets it to that
+	// specification paths. A spec file in docs mode sets it to that
 	// one file.
 	Include []string
 	// SiteKind is the directory build's kind. Empty lets the build decide
@@ -62,9 +61,7 @@ type BuildTarget struct {
 // DetectBuildTarget decides what an input builds:
 //   - a URL builds one specification;
 //   - a directory builds a docs site or a catalog;
-//   - a specification file with a docs folder of Markdown beside it builds a
-//     docs site, with that one specification as its API reference;
-//   - any other specification file builds one specification.
+//   - a specification file keeps its API URLs unless docs mode is explicit.
 //
 // mode overrides the decision where it can. An input that does not exist is
 // returned as a single-spec build, so the caller reports the load error as it
@@ -92,14 +89,10 @@ func DetectBuildTarget(input string, mode BuildMode) (BuildTarget, error) {
 		return BuildTarget{Directory: true, Root: absPath, SiteKind: siteKindForMode(mode)}, nil
 	}
 	switch mode {
-	case BuildModeAPI:
+	case BuildModeAPI, BuildModeAuto:
 		return single, nil
 	case BuildModeCatalog:
 		return BuildTarget{}, errors.New("--mode catalog needs a directory of specifications, not a file")
-	case BuildModeAuto:
-		if !hasMarkdownContent(filepath.Join(filepath.Dir(absPath), "docs")) {
-			return single, nil
-		}
 	}
 	return BuildTarget{
 		Directory: true,
@@ -118,27 +111,4 @@ func siteKindForMode(mode BuildMode) ppmodel.SiteKind {
 	default:
 		return ""
 	}
-}
-
-// hasMarkdownContent reports whether dir holds at least one Markdown content
-// page, skipping the folders content discovery skips.
-func hasMarkdownContent(dir string) bool {
-	found := false
-	_ = filepath.WalkDir(dir, func(walkPath string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return filepath.SkipDir
-		}
-		if entry.IsDir() {
-			if walkPath != dir && isContentPageSkipDir(entry.Name()) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if isContentMarkdownFile(entry) {
-			found = true
-			return fs.SkipAll
-		}
-		return nil
-	})
-	return found
 }

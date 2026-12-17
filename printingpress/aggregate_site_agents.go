@@ -27,7 +27,9 @@ func newSiteAgentPages(catalog *ppmodel.CatalogSite) *siteAgentPages {
 		if page == nil || page.MarkdownHref == "" || page.Markdown == "" {
 			return
 		}
-		pages.byHref[page.Href] = page
+		if page.Href != "" {
+			pages.byHref[page.Href] = page
+		}
 		pages.byHref[page.MarkdownHref] = page
 		pages.order = append(pages.order, page)
 	}
@@ -56,14 +58,14 @@ func (p *siteAgentPages) readingOrder(catalog *ppmodel.CatalogSite) []*ppmodel.C
 		if page == nil {
 			return
 		}
-		if _, ok := seen[page.Href]; ok {
+		if _, ok := seen[page.MarkdownHref]; ok {
 			return
 		}
-		seen[page.Href] = struct{}{}
+		seen[page.MarkdownHref] = struct{}{}
 		order = append(order, page)
 	}
 	if catalog.HomePage != nil {
-		add(catalog.HomePage.Href)
+		add(catalog.HomePage.MarkdownHref)
 	}
 	var walk func(items []*ppmodel.SiteNavItem)
 	walk = func(items []*ppmodel.SiteNavItem) {
@@ -83,7 +85,7 @@ func (p *siteAgentPages) readingOrder(catalog *ppmodel.CatalogSite) []*ppmodel.C
 		}
 	}
 	for _, page := range p.order {
-		add(page.Href)
+		add(page.MarkdownHref)
 	}
 	return order
 }
@@ -96,9 +98,14 @@ func writeSiteAgentPagesMarkdown(builder *strings.Builder, catalog *ppmodel.Cata
 		return
 	}
 	listed := make(map[string]struct{})
+	if home := catalog.HomePage; home != nil && !home.Hidden && home.MarkdownHref != "" {
+		writeAgentPageLine(builder, "", home.Title, home.MarkdownHref, home.Description)
+		builder.WriteString("\n")
+		listed[home.MarkdownHref] = struct{}{}
+	}
 	if catalog.Kind.IsDocs() && catalog.Nav != nil {
 		for _, tab := range catalog.Nav.Tabs {
-			if tab.Slug == docsAPIsTabSlug {
+			if tab.GeneratedAPIs {
 				continue
 			}
 			var tabBody strings.Builder
@@ -127,9 +134,9 @@ func writeSiteAgentPagesMarkdown(builder *strings.Builder, catalog *ppmodel.Cata
 	} else {
 		var guides strings.Builder
 		for _, page := range catalog.ContentPages {
-			if agentPage := pages.page(page.Href); agentPage != nil {
+			if agentPage := pages.page(page.MarkdownHref); agentPage != nil && !page.Hidden {
 				writeAgentPageLine(&guides, "", agentPage.Title, agentPage.MarkdownHref, agentPage.Description)
-				listed[agentPage.Href] = struct{}{}
+				listed[agentPage.MarkdownHref] = struct{}{}
 			}
 		}
 		if guides.Len() > 0 {
@@ -140,10 +147,10 @@ func writeSiteAgentPagesMarkdown(builder *strings.Builder, catalog *ppmodel.Cata
 	}
 	var more strings.Builder
 	for _, page := range pages.order {
-		if page == catalog.HomePage {
+		if page == catalog.HomePage || page.Hidden {
 			continue
 		}
-		if _, ok := listed[page.Href]; ok {
+		if _, ok := listed[page.MarkdownHref]; ok {
 			continue
 		}
 		writeAgentPageLine(&more, "", page.Title, page.MarkdownHref, page.Description)
@@ -159,11 +166,11 @@ func writeAgentNavItems(builder *strings.Builder, items []*ppmodel.SiteNavItem, 
 	for _, item := range items {
 		switch item.Kind {
 		case ppmodel.SiteNavItemPage:
-			page := pages.page(item.Href)
+			page := pages.page(cmp.Or(item.MarkdownHref, item.Href))
 			if page == nil {
 				continue
 			}
-			listed[page.Href] = struct{}{}
+			listed[page.MarkdownHref] = struct{}{}
 			writeAgentPageLine(builder, indent, item.Title, page.MarkdownHref, page.Description)
 		case ppmodel.SiteNavItemLink:
 			writeAgentPageLine(builder, indent, item.Title, item.Href, "")
@@ -187,8 +194,8 @@ func agentHeadingLink(title string, landing *ppmodel.ContentPage, listed map[str
 	if landing == nil {
 		return title
 	}
-	listed[landing.Href] = struct{}{}
-	return "[" + title + "](" + landing.MarkdownHref + ")"
+	listed[landing.MarkdownHref] = struct{}{}
+	return "[" + title + "](" + escapeContentPath(landing.MarkdownHref) + ")"
 }
 
 func writeAgentPageLine(builder *strings.Builder, indent, title, href, description string) {
@@ -196,7 +203,7 @@ func writeAgentPageLine(builder *strings.Builder, indent, title, href, descripti
 	builder.WriteString("- [")
 	builder.WriteString(title)
 	builder.WriteString("](")
-	builder.WriteString(href)
+	builder.WriteString(escapeContentPath(href))
 	builder.WriteString(")")
 	if description != "" {
 		builder.WriteString(" — ")
@@ -210,7 +217,7 @@ func writeAgentPageLine(builder *strings.Builder, indent, title, href, descripti
 func writeSiteAgentStartHere(builder *strings.Builder, catalog *ppmodel.CatalogSite, pages *siteAgentPages) {
 	var start strings.Builder
 	for _, page := range pages.readingOrder(catalog) {
-		if page.Audience == ppmodel.ContentAudienceAgents {
+		if !page.Hidden && page.Audience == ppmodel.ContentAudienceAgents {
 			writeAgentPageLine(&start, "", page.Title, page.MarkdownHref, page.Description)
 		}
 	}
@@ -252,18 +259,20 @@ func buildSiteLLMFull(catalog *ppmodel.CatalogSite, pages *siteAgentPages) strin
 // writeSiteAgentPages writes each page.md and llms-full.txt, removes the ones
 // an earlier build wrote that this build no longer has, and returns what it
 // wrote.
-func (ap *AggregatePrintingPress) writeSiteAgentPages(catalog *ppmodel.CatalogSite, pages *siteAgentPages) ([]string, error) {
+func (ap *AggregatePrintingPress) writeSiteAgentPages(catalog *ppmodel.CatalogSite, pages *siteAgentPages, html bool) ([]string, error) {
 	var written, statePaths []string
 	for _, page := range pages.order {
-		target := filepath.Join(ap.config.OutputDir, filepath.FromSlash(page.MarkdownHref))
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		paths, err := writeGuideMarkdown(ap.config.OutputDir, page, html)
+		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(target, []byte(page.Markdown), 0o644); err != nil {
-			return nil, err
-		}
-		written = append(written, target)
+		written = append(written, paths...)
 		statePaths = append(statePaths, page.MarkdownHref)
+		for _, asset := range page.Assets {
+			if asset != nil {
+				statePaths = append(statePaths, asset.Href)
+			}
+		}
 	}
 	if !pages.empty() {
 		fullPath := filepath.Join(ap.config.OutputDir, pppaths.FileLLMFull)
@@ -273,10 +282,7 @@ func (ap *AggregatePrintingPress) writeSiteAgentPages(catalog *ppmodel.CatalogSi
 		written = append(written, fullPath)
 		statePaths = append(statePaths, pppaths.FileLLMFull)
 	}
-	if err := ap.removePreviousContentArtifacts(pppaths.FileCatalogAgentContentStateJSON, statePaths); err != nil {
-		return nil, err
-	}
-	if err := ap.writeContentState(pppaths.FileCatalogAgentContentStateJSON, statePaths); err != nil {
+	if err := updateContentState(ap.config.OutputDir, pppaths.FileCatalogAgentContentStateJSON, statePaths); err != nil {
 		return nil, err
 	}
 	return written, nil

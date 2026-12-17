@@ -48,6 +48,12 @@ func (ap *AggregatePrintingPress) refreshPlanLocked(intent aggregatePlanIntent) 
 	return plan, nil
 }
 
+// The site already publishes its own guides. Only nested APIs discover
+// additional guides beside their specs.
+func (ap *AggregatePrintingPress) entryOwnsContent(specPath string) bool {
+	return filepath.Clean(filepath.Dir(specPath)) != filepath.Clean(ap.config.ScanRoot)
+}
+
 func (ap *AggregatePrintingPress) buildEntrySite(spec *aggregateDiscoveredSpec, entry *ppmodel.CatalogSpecEntry) (*ppmodel.Site, error) {
 	specBytes, err := os.ReadFile(spec.AbsolutePath)
 	if err != nil {
@@ -75,7 +81,7 @@ func (ap *AggregatePrintingPress) buildEntrySite(spec *aggregateDiscoveredSpec, 
 		LLMGenerateMonoliths:               ap.config.LLMGenerateMonoliths,
 		DeveloperMode:                      ap.developerMode,
 		LintResults:                        ap.specLintResults[spec.RelativePath],
-		EnableContentPages:                 true,
+		EnableContentPages:                 ap.entryOwnsContent(spec.AbsolutePath),
 		mockSeed:                           ap.config.mockSeed,
 		Theme:                              ap.config.Theme,
 		SiteLayouts:                        ap.siteLayoutsDir(),
@@ -624,6 +630,10 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 				return nil
 			}
 			return os.MkdirAll(targetPath, info.Mode().Perm())
+		}
+		// A regenerated guide must never share an inode with the live output.
+		if selection.llm && (filepath.Ext(relPath) == ".md" || filepath.Ext(relPath) == ".txt") && !strings.HasPrefix(filepath.ToSlash(relPath), "assets/") {
+			return nil
 		}
 		if selection.html && !aggregateEntryArtifactPreservedForSelection(relPath, selection) {
 			return nil
@@ -1192,13 +1202,16 @@ func joinBaseURLPath(baseURL, relPath string) (string, error) {
 	return resolveExplicitBaseURL(baseURL + cleanRel)
 }
 
-func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite) ([]string, error) {
+func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite, markdown bool) ([]string, error) {
 	var written []string
 	if err := ap.removeObsoleteCatalogHTML(catalog); err != nil {
 		return nil, err
 	}
 	contentStatePaths := make([]string, 0, len(catalog.ContentPages)+1)
-	for _, page := range catalog.ContentPages {
+	for _, page := range append([]*ppmodel.ContentPage{catalog.HomePage}, catalog.ContentPages...) {
+		if page == nil || (!page.Audience.ForHumans() && !markdown) {
+			continue
+		}
 		assetPaths, err := writeContentPageAssets(ap.config.OutputDir, page)
 		if err != nil {
 			return nil, err
@@ -1213,8 +1226,10 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite)
 	rootPath := filepath.Join(ap.config.OutputDir, pppaths.FileIndexHTML)
 	rootPage := ap.catalogPageData(pppaths.FileIndexHTML, catalog.Title, catalog.Description, nil, false, catalogRootContent(catalog, ap.config.DisableSkippedRendering))
 	rootPage = withCatalogContentNav(rootPage, catalog, "catalog")
-	if home := catalog.HomePage; catalog.Kind.IsDocs() && home != nil {
-		rootPage.MarkdownHref = home.MarkdownHref
+	if home := catalog.HomePage; catalog.Kind.IsDocs() && home != nil && home.Audience.ForHumans() {
+		if markdown {
+			rootPage.MarkdownHref = home.MarkdownHref
+		}
 		rootPage.MetaDescription = home.Description
 		// The home page writes its own title and description.
 		rootPage.Subtitle = ""
@@ -1247,7 +1262,9 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite)
 		}
 		page := ap.catalogPageData(contentPage.Href, fmt.Sprintf("%s - %s", contentPage.Title, catalog.Title), "", nil, false, content)
 		page = withCatalogContentNav(page, catalog, "content/"+contentPage.Slug)
-		page.MarkdownHref = contentPage.MarkdownHref
+		if markdown {
+			page.MarkdownHref = contentPage.MarkdownHref
+		}
 		page.MetaDescription = contentPage.Description
 		if catalog.Kind.IsDocs() {
 			kind := theme.PageKindPage
@@ -1278,10 +1295,7 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite)
 			written = append(written, versionPath)
 		}
 	}
-	if err := ap.removePreviousContentArtifacts(pppaths.FileCatalogContentStateJSON, contentStatePaths); err != nil {
-		return nil, err
-	}
-	if err := ap.writeContentState(pppaths.FileCatalogContentStateJSON, contentStatePaths); err != nil {
+	if err := updateContentState(ap.config.OutputDir, pppaths.FileCatalogContentStateJSON, contentStatePaths); err != nil {
 		return nil, err
 	}
 	return written, nil
@@ -1328,16 +1342,28 @@ type catalogContentState struct {
 	Paths []string `json:"paths"`
 }
 
-// removePreviousContentArtifacts removes the files an earlier build listed in
-// stateFile that this build no longer writes.
-func (ap *AggregatePrintingPress) removePreviousContentArtifacts(stateFile string, currentPaths []string) error {
-	paths, err := ap.readContentState(stateFile)
+// updateContentState removes only pages from the previous build of this
+// output family. A shared image survives until both families stop using it.
+func updateContentState(outputDir, stateFile string, paths []string) error {
+	previous, err := readContentState(outputDir, stateFile)
 	if err != nil {
-		if ap != nil && ap.config != nil && ap.config.Logger != nil {
-			ap.config.Logger.Warn("printingpress: unable to read previous catalog content state", "error", err)
-		}
-		return nil
+		return err
 	}
+	if len(previous) == 0 {
+		if len(paths) == 0 {
+			return nil
+		}
+		return writeContentState(outputDir, stateFile, paths)
+	}
+	other := pppaths.FileCatalogAgentContentStateJSON
+	if stateFile == other {
+		other = pppaths.FileCatalogContentStateJSON
+	}
+	shared, err := readContentState(outputDir, other)
+	if err != nil {
+		return err
+	}
+	currentPaths := append(shared, paths...)
 	current := make(map[string]struct{}, len(currentPaths))
 	for _, relPath := range currentPaths {
 		clean, ok := cleanCatalogContentStatePath(relPath)
@@ -1345,7 +1371,7 @@ func (ap *AggregatePrintingPress) removePreviousContentArtifacts(stateFile strin
 			current[clean] = struct{}{}
 		}
 	}
-	for _, relPath := range paths {
+	for _, relPath := range previous {
 		clean, ok := cleanCatalogContentStatePath(relPath)
 		if !ok {
 			continue
@@ -1353,16 +1379,16 @@ func (ap *AggregatePrintingPress) removePreviousContentArtifacts(stateFile strin
 		if _, keep := current[clean]; keep {
 			continue
 		}
-		err := os.Remove(filepath.Join(ap.config.OutputDir, filepath.FromSlash(clean)))
+		err := os.Remove(filepath.Join(outputDir, filepath.FromSlash(clean)))
 		if err != nil && !os.IsNotExist(err) {
 			return err
 		}
 	}
-	return nil
+	return writeContentState(outputDir, stateFile, paths)
 }
 
-func (ap *AggregatePrintingPress) readContentState(stateFile string) ([]string, error) {
-	statePath := filepath.Join(ap.config.OutputDir, stateFile)
+func readContentState(outputDir, stateFile string) ([]string, error) {
+	statePath := filepath.Join(outputDir, stateFile)
 	data, err := os.ReadFile(statePath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -1377,8 +1403,8 @@ func (ap *AggregatePrintingPress) readContentState(stateFile string) ([]string, 
 	return state.Paths, nil
 }
 
-func (ap *AggregatePrintingPress) writeContentState(stateFile string, paths []string) error {
-	statePath := filepath.Join(ap.config.OutputDir, stateFile)
+func writeContentState(outputDir, stateFile string, paths []string) error {
+	statePath := filepath.Join(outputDir, stateFile)
 	if len(paths) == 0 {
 		err := os.Remove(statePath)
 		if err != nil && !os.IsNotExist(err) {
@@ -1511,9 +1537,9 @@ func (ap *AggregatePrintingPress) writeCatalogJSON(catalog *ppmodel.CatalogSite)
 	return written, nil
 }
 
-func (ap *AggregatePrintingPress) writeCatalogLLM(catalog *ppmodel.CatalogSite) ([]string, error) {
+func (ap *AggregatePrintingPress) writeCatalogLLM(catalog *ppmodel.CatalogSite, html bool) ([]string, error) {
 	pages := newSiteAgentPages(catalog)
-	written, err := ap.writeSiteAgentPages(catalog, pages)
+	written, err := ap.writeSiteAgentPages(catalog, pages, html)
 	if err != nil {
 		return nil, err
 	}

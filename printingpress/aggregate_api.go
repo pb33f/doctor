@@ -212,6 +212,10 @@ type AggregatePrintingPress struct {
 	removeStagedOutput      func(string) error
 	// theme is the loaded site theme.
 	theme *theme.Stack
+	// siteRoot owns implicit layouts and assets only for a docs site.
+	siteRoot string
+	// embedHashes captures the resolved multi-file specs consulted by guide embeds.
+	embedHashes map[string]string
 }
 
 // CreateAggregatePrintingPressFromPath creates a multi-spec printing press rooted at scanRoot.
