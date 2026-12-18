@@ -164,6 +164,9 @@ paths:
 	require.Len(t, annotations.GetAllChanges(), 2)
 	require.Equal(t, "query=amount", c.ResolveParameterName(path+"[0]"))
 	require.Equal(t, "header=amount", c.ResolveParameterName(path+"[1]"))
+	withLiteral := strings.Replace(both, "      responses:", "        - {in: query, name: 'header=amount', description: original, schema: {type: string}}\n      responses:", 1)
+	c, _ = buildComparisonGraph(t, withLiteral, strings.ReplaceAll(withLiteral, "original", "new"))
+	require.Equal(t, "query=header=amount", c.ResolveParameterName(path+"[2]"))
 
 	_, changes := buildComparisonGraph(t, before, strings.NewReplacer("maximum: 10", "maximum: 8", "maximum: 11", "maximum: 9").Replace(before))
 	rows := changes.GetAllChanges()
