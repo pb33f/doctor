@@ -5,6 +5,8 @@ package changerator
 
 import (
 	"context"
+	"strings"
+
 	"github.com/pb33f/doctor/model/high/v3"
 	"github.com/pb33f/libopenapi/what-changed/model"
 )
@@ -28,8 +30,13 @@ func (t *Changerator) VisitParameter(ctx context.Context, obj *v3.Parameter) {
 			case *v3.PathItem:
 				siblings = parent.Parameters
 			}
+			location, bare, qualified := strings.Cut(name, "=")
 			for _, other := range siblings {
-				if other != obj && parameterName(other) == name && parameterIn(other) != parameterIn(obj) {
+				if other == obj {
+					continue
+				}
+				if parameterName(other) == name && parameterIn(other) != parameterIn(obj) ||
+					qualified && parameterName(other) == bare && parameterIn(other) == location {
 					name = parameterIn(obj) + "=" + name
 					break
 				}
