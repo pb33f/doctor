@@ -25,6 +25,7 @@ func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.Ca
 	pp := &PrintingPress{
 		engineConfig: &pressEngineConfig{
 			ContentDiscoveryEnabled: true,
+			GuidesFromDocsOnly:      ap.config.GuidesFromDocsOnly,
 			ContentBasePath:         root,
 			Logger:                  ap.config.Logger,
 		},

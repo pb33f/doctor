@@ -157,6 +157,7 @@ type contentPageContext struct {
 	assetAudience ppmodel.ContentAudience
 	root          string
 	docsRoot      string
+	docsOnly      bool
 	loader        *contentLoader
 	bodyLine      map[string]int
 	linkByPath    map[string]string
@@ -276,6 +277,22 @@ func (pp *PrintingPress) newContentPageContext() *contentPageContext {
 	} else {
 		docsRoot = filepath.Join(root, "docs")
 	}
+	if pp.engineConfig.GuidesFromDocsOnly {
+		info, err := os.Lstat(docsRoot)
+		if err != nil || !info.IsDir() {
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				pp.warnContentPage("custom page directory could not be read; skipping", docsRoot, err)
+			}
+			return nil
+		}
+		return &contentPageContext{
+			root:     docsRoot,
+			docsRoot: docsRoot,
+			docsOnly: true,
+			loader:   newContentLoader(docsRoot),
+			bodyLine: make(map[string]int),
+		}
+	}
 	loader := newContentLoader(root, docsRoot)
 	if resolved, err := loader.Resolve(root, "docs"); err == nil {
 		docsRoot = resolved
@@ -293,8 +310,10 @@ func (pp *PrintingPress) newContentPageContext() *contentPageContext {
 func (pp *PrintingPress) discoverContentPageDrafts(ctx *contentPageContext) []*contentPageDraft {
 	sourcesByName := make(map[string]contentPageSource)
 	aliasesByName := make(map[string][]string)
-	for _, source := range pp.discoverContentPageSources(ctx, ctx.root, false, false) {
-		sourcesByName[contentPageSourceKey(source.relPath)] = source
+	if !ctx.docsOnly {
+		for _, source := range pp.discoverContentPageSources(ctx, ctx.root, false, false) {
+			sourcesByName[contentPageSourceKey(source.relPath)] = source
+		}
 	}
 	if ctx.docsRoot != "" {
 		for _, source := range pp.discoverContentPageSources(ctx, ctx.docsRoot, true, true) {
@@ -789,7 +808,11 @@ func (pp *PrintingPress) readContentPartial(ctx *contentPageContext, name string
 	name = filepath.FromSlash(name)
 	var data []byte
 	var source string
-	for _, dir := range []string{"_partials", filepath.Join("docs", "_partials")} {
+	dirs := []string{"_partials"}
+	if !ctx.docsOnly && ctx.docsRoot != "" {
+		dirs = append(dirs, filepath.Join("docs", "_partials"))
+	}
+	for _, dir := range dirs {
 		file, err := openContentPartial(root, dir, name)
 		if source != "" {
 			if err == nil {
@@ -810,9 +833,6 @@ func (pp *PrintingPress) readContentPartial(ctx *contentPageContext, name string
 			return nil, "", err
 		}
 		source = filepath.Join(ctx.root, dir, name)
-		if ctx.docsRoot == "" {
-			break
-		}
 	}
 	if source == "" {
 		return nil, "", errContentNotFound

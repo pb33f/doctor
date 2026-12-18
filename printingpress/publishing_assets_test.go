@@ -96,6 +96,56 @@ func TestSharedRuntimePreservesLocalFiles(t *testing.T) {
 	}
 }
 
+func TestGuidesFromDocsOnlyForCatalogAndAPI(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "services/notes/openapi.yaml", minimalContentPageSpec())
+	for _, dir := range []string{"", "services/notes/"} {
+		writeGoldenFile(t, root, dir+"loose.md", "# Unrelated notes")
+		writeGoldenFile(t, root, dir+"_partials/intro.md", "Root text")
+		writeGoldenFile(t, root, dir+"docs/_partials/intro.md", "Guide text")
+		writeGoldenFile(t, root, dir+"docs/start.md", "# Start\n\n{{<partial \"intro.md\">}}")
+	}
+	cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
+	cfg.GuidesFromDocsOnly = true
+	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
+	require.NoError(t, err)
+	_, err = ap.PrintSelectedOutputs(AggregateRenderOptions{HTML: true, LLM: true})
+	require.NoError(t, err)
+	require.Len(t, ap.plan.discovered, 1)
+	for _, dir := range []string{"", ap.plan.discovered[0].OutputSubdir} {
+		for _, ext := range []string{".html", ".md"} {
+			text := readOutput(t, cfg.OutputDir, path.Join(dir, "start"+ext))
+			assert.Contains(t, text, "Guide text")
+			assert.NotContains(t, text, "Root text")
+			assert.NoFileExists(t, filepath.Join(cfg.OutputDir, dir, "loose"+ext))
+		}
+	}
+}
+
+func TestGuidesFromDocsOnlyRequiresLocalDirectory(t *testing.T) {
+	root := t.TempDir()
+	writeGoldenFile(t, root, "loose.md", "# Unrelated notes")
+	spec := minimalContentPageSpec()
+	cfg := &PrintingPressConfig{BasePath: root, SpecPath: filepath.Join(root, "openapi.yaml"), EnableContentPages: true, GuidesFromDocsOnly: true}
+	check := func(t *testing.T) {
+		t.Helper()
+		pp, err := CreatePrintingPressFromBytes([]byte(spec), cfg)
+		require.NoError(t, err)
+		site, err := pp.PressModel()
+		require.NoError(t, err)
+		assert.Empty(t, site.ContentPages)
+	}
+	check(t)
+	t.Run("linked directory", func(t *testing.T) {
+		other := t.TempDir()
+		writeGoldenFile(t, other, "unrelated.md", "# Another project's notes")
+		if err := os.Symlink(other, filepath.Join(root, "docs")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		check(t)
+	})
+}
+
 func TestAgentGuideMediaFollowsMarkdown(t *testing.T) {
 	for _, combined := range []bool{false, true} {
 		t.Run(map[bool]string{false: "markdown", true: "combined"}[combined], func(t *testing.T) {

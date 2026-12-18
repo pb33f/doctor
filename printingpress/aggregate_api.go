@@ -118,6 +118,8 @@ type AggregatePrintingPressConfig struct {
 	// SiteKind forces the directory build to be a docs site or a catalog. Empty
 	// lets the build decide: a directory with no specs is a docs site.
 	SiteKind ppmodel.SiteKind
+	// GuidesFromDocsOnly limits the catalog and each API to guides under its docs/ directory.
+	GuidesFromDocsOnly bool
 	// Brand is the site's brand content (logo, favicon, header links).
 	Brand *ppmodel.SiteBrand
 	// Theme is the site theme: a built-in theme name or a theme folder.

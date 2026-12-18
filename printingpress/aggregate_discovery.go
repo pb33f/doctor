@@ -1847,6 +1847,7 @@ func aggregateEntryConfigHash(config *AggregatePrintingPressConfig) string {
 		BaseURL                            string `json:"baseURL,omitempty"`
 		AssetMode                          string `json:"assetMode,omitempty"`
 		IncludeSpec                        bool   `json:"includeSpec,omitempty"`
+		GuidesFromDocsOnly                 bool   `json:"guidesFromDocsOnly,omitempty"`
 		TryIt                              bool   `json:"tryIt,omitempty"`
 		Theme, SiteLayouts, AppURL         string
 		EntryConfigFingerprint             string                         `json:"entryConfigFingerprint,omitempty"`
@@ -1873,6 +1874,7 @@ func aggregateEntryConfigHash(config *AggregatePrintingPressConfig) string {
 		BaseURL:                 config.BaseURL,
 		AssetMode:               config.AssetMode,
 		IncludeSpec:             config.IncludeSpec,
+		GuidesFromDocsOnly:      config.GuidesFromDocsOnly,
 		TryIt:                   config.TryIt,
 		Theme:                   config.Theme, SiteLayouts: config.SiteLayouts, AppURL: config.AppURL,
 		EntryConfigFingerprint: config.EntryConfigFingerprint,
@@ -2016,6 +2018,7 @@ func (ap *AggregatePrintingPress) entryGuidePress(specPath string, recordBundle 
 	pp := &PrintingPress{
 		engineConfig: &pressEngineConfig{
 			ContentDiscoveryEnabled: true,
+			GuidesFromDocsOnly:      ap.config.GuidesFromDocsOnly,
 			ContentBasePath:         filepath.Dir(specPath),
 			ContentSpecPath:         specPath,
 			Logger:                  ap.config.Logger,
