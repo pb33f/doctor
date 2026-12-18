@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pb33f/doctor/model"
@@ -116,5 +117,29 @@ components:
 		require.False(t, edits[0].Breaking)
 		require.Len(t, edits[0].GetUses(), 1)
 		require.Equal(t, "widened", edits[0].GetUses()[0].Effect)
+	}
+}
+
+func TestRetargetedSchemaOwnsSyntheticReference(t *testing.T) {
+	for _, sibling := range []string{"", " , description: note", ", allOf: [{multipleOf: 2}, {minimum: 1}]"} {
+		src := fmt.Sprintf(`openapi: 3.1.0
+info: {title: Items, version: '1'}
+paths:
+  /orders:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/A'%s}
+      responses: {'204': {description: saved}}
+components:
+  schemas:
+    A: {type: integer, maximum: 10}
+    B: {type: integer, maximum: 9}`, sibling)
+		_, changes := buildComparisonGraph(t, src, strings.Replace(src, "schemas/A", "schemas/B", 1))
+		require.Len(t, changes.GetAllChanges(), 2)
+		for _, ch := range changes.GetAllChanges() {
+			require.Equal(t, "$.paths['/orders'].post.requestBody.content['application/json'].schema", ch.Path, sibling)
+		}
 	}
 }

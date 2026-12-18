@@ -11,14 +11,10 @@ import (
 
 	"github.com/pb33f/doctor/model"
 	"github.com/pb33f/libopenapi"
-	wc "github.com/pb33f/libopenapi/what-changed/model"
 	"github.com/pb33f/testify/require"
 )
 
 func TestComposedSchemaPlacement(t *testing.T) {
-	if _, ok := any(new(wc.SchemaChanges)).(interface{ CompositionIndex() (int, bool) }); !ok {
-		t.Skip("the pinned libopenapi release does not retain branch positions")
-	}
 	const spec = `{"openapi":"3.1.0","info":{"title":"Billing","version":"1"},"paths":{"/events":{"get":{"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"type":"string"}}}}}}},"/subscriptions":{"post":{"requestBody":{"content":{"application/json":{"schema":{"type":"object","properties":{"methods":{"anyOf":[%s]}}}}}},"responses":{"204":{"description":"ok"}}}}}}`
 	const card = `{"type":"array","items":{"type":"string","enum":["card"]}}`
 	const both = `{"type":"array","items":{"type":"string","enum":["card","bank"]}}`

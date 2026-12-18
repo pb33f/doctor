@@ -40,7 +40,8 @@ type Changerator struct {
 	Deduplicator *ChangeDeduplicator
 
 	// ParameterNames maps a parameter's full JSONPath (e.g., "$.paths['/pets'].get.parameters[0]")
-	// to its semantic name (e.g., "petId"). Populated during VisitParameter.
+	// to its stable key. Unique names use the display name. A name shared
+	// across locations includes its location, for example "header=id".
 	ParameterNames map[string]string
 
 	// For context extraction
@@ -377,8 +378,9 @@ func (t *Changerator) DeduplicateChanges() []*whatChangedModel.Change {
 	return renderer.DeduplicateChanges(allChanges)
 }
 
-// ResolveParameterName returns the semantic name for a parameter at the given
-// JSONPath (e.g., "$.paths['/pets'].get.parameters[0]"), or empty string if unknown.
+// ResolveParameterName returns the parameter key at a JSONPath or an empty
+// string if unknown. A name used at multiple locations on the same parent
+// returns "in=name". Use the parameter model for the display label.
 func (t *Changerator) ResolveParameterName(paramPath string) string {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()

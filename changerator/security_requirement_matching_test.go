@@ -1,6 +1,7 @@
 package changerator
 
 import (
+	"strings"
 	"testing"
 
 	drModel "github.com/pb33f/doctor/model"
@@ -164,4 +165,15 @@ func hasChangedNode(nodes []*drV3.Node, id string) bool {
 		}
 	}
 	return false
+}
+
+func TestSingleLineSecurityScopeKeepsItsArraySlot(t *testing.T) {
+	for _, left := range []string{
+		`{"openapi":"3.1.0","info":{"title":"Auth","version":"1"},"paths":{},"security":[{"apiKey":[]},{"oauth":["read"]}]}`,
+		`{"openapi":"3.1.0","info":{"title":"Auth","version":"1"},"paths":{},"security":[{"oauth":["other"]},{"oauth":["read"]}]}`,
+	} {
+		_, changes := buildComparisonGraph(t, left, strings.Replace(left, `"read"`, `"read","write"`, 1))
+		require.Len(t, changes.SecurityRequirementChanges, 1)
+		assertSecurityRequirementPaths(t, changes.SecurityRequirementChanges[0], "$.security[1]")
+	}
 }
