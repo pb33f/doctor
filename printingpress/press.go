@@ -46,6 +46,7 @@ type pressEngineConfig struct {
 	SpecLocation                       string // display path of the root spec file relative to SpecRoot when possible
 	SpecURL                            string // optional published source URL for the root spec file
 	ContentDiscoveryEnabled            bool
+	GuidesFromDocsOnly                 bool
 	ContentBasePath                    string
 	ContentSpecPath                    string
 	SourceSizeBytes                    int64 // size of the root source bytes when known

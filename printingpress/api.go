@@ -49,6 +49,8 @@ type PrintingPressConfig struct {
 	// and docs/guide.md keep built-in defaults, and front matter can override
 	// title, label, slug, order, description, and hidden.
 	EnableContentPages bool
+	// GuidesFromDocsOnly limits enabled guide discovery to the docs/ directory.
+	GuidesFromDocsOnly bool
 
 	// MaxPatternRepeatBudget limits regex repeat work for generated mock strings.
 	// A zero or negative value uses DefaultMaxPatternRepeatBudget.
@@ -416,6 +418,7 @@ func (pp *PrintingPress) prepareEngineConfig(job *activityJob) (*pressEngineConf
 		Title:                              pp.config.Title,
 		SpecURL:                            pp.config.SpecURL,
 		ContentDiscoveryEnabled:            pp.config.contentDiscoveryEnabled,
+		GuidesFromDocsOnly:                 pp.config.GuidesFromDocsOnly,
 		ContentBasePath:                    pp.config.contentBasePath,
 		ContentSpecPath:                    pp.config.contentSpecPath,
 		Logger:                             slog.Default(),
