@@ -88,10 +88,8 @@ func (sr *SemanticTreeRenderer) Render() string {
 		sr.renderNode(&sb, sr.root, "", true)
 		return sb.String()
 	}
-	children := sr.visibleChildren(sr.root)
-	for i, child := range children {
-		sr.renderNode(&sb, child, "", i == len(children)-1)
-	}
+	// Hide the document wrapper, but keep its own changes alongside its children.
+	sr.renderItems(&sb, "", sr.visibleLeaves(sr.root), sr.visibleChildren(sr.root))
 	return sb.String()
 }
 
@@ -155,7 +153,7 @@ func buildSemanticRenderModel(root *v3.Node, allChanges []*wcModel.Change) *sema
 		return model
 	}
 
-	for _, change := range sortedSemanticChanges(allChanges) {
+	for _, change := range sortedSemanticChanges(DeduplicateChanges(allChanges)) {
 		key := semanticChangeKey(change)
 		if key == "" {
 			continue
@@ -269,9 +267,13 @@ func computeSemanticStats(node *v3.Node, model *semanticRenderModel) semanticNod
 
 	stats := semanticNodeStats{}
 	for _, key := range model.ownedKeysByNode[node] {
-		stats.total++
-		if leaf := model.leavesByKey[key]; leaf != nil && leaf.breaking {
-			stats.breaking++
+		// A display group can contain several distinct edits, including
+		// a mix of compatible and breaking members.
+		for _, change := range model.rawByKey[key] {
+			stats.total++
+			if change.Breaking {
+				stats.breaking++
+			}
 		}
 	}
 	for _, child := range node.Children {
@@ -318,7 +320,12 @@ func semanticChangeKey(change *wcModel.Change) string {
 	if change == nil {
 		return ""
 	}
-	if change.SchemaResource != "" {
+	if compositionMember(change) || change.ParameterIn != "" {
+		return IdentityOf(change).Hash()
+	}
+	// Keep typed enum members separate. A removal and an addition can
+	// display the same scalar text but have different types and locations.
+	if change.SchemaResource != "" || change.Property == "enum" && (change.OriginalEncoded != "" || change.NewEncoded != "") {
 		return fmt.Sprintf("%q/%q/%q/%d/%q/%q/%q/%q/%q/%t",
 			change.SchemaResource, change.Path, change.Property, change.ChangeType,
 			change.Original, change.New, change.OriginalEncoded, change.NewEncoded, change.Reference, change.Breaking)
@@ -416,7 +423,7 @@ func semanticChangeFingerprint(change *wcModel.Change) string {
 	if change == nil {
 		return ""
 	}
-	if change.SchemaResource != "" {
+	if change.SchemaResource != "" || compositionMember(change) || change.ParameterIn != "" {
 		return semanticChangeKey(change)
 	}
 	var originalObject, newObject string
@@ -449,6 +456,10 @@ func semanticPropertyLabel(node *v3.Node, change *wcModel.Change, rawChanges []*
 	}
 
 	switch {
+	case change.ParameterIn != "":
+		return change.ParameterIn + " " + firstNonEmpty(change.New, change.Original)
+	case change.TupleIndex != nil:
+		return fmt.Sprintf("%s[%d]", change.Property, *change.TupleIndex)
 	case node != nil && node.Type == "responses" && change.Property == "codes":
 		if label := firstNonEmpty(change.New, change.Original); label != "" {
 			return label
@@ -562,9 +573,14 @@ func formatSemanticLeafText(label string, representative *wcModel.Change, rawCha
 		}
 	}
 
+	if representative != nil && representative.Property == "enum" {
+		if encoded := firstNonEmpty(representative.NewEncoded, representative.OriginalEncoded); encoded != "" && changeType != wcModel.Modified {
+			return fmt.Sprintf("%s: %s", label, formatSemanticValue(encoded))
+		}
+	}
 	if representative != nil && changeType == wcModel.Modified {
-		original := formatSemanticValue(representative.Original)
-		newValue := formatSemanticValue(representative.New)
+		original := formatSemanticValue(firstNonEmpty(representative.Original, representative.OriginalEncoded))
+		newValue := formatSemanticValue(firstNonEmpty(representative.New, representative.NewEncoded))
 		if original != "" && newValue != "" {
 			return fmt.Sprintf("%s: %s -> %s", label, original, newValue)
 		}
@@ -902,6 +918,10 @@ func (sr *SemanticTreeRenderer) renderNode(sb *strings.Builder, node *v3.Node, p
 		childPrefix = prefix + sr.colors.TreeBranch(TreeVertical)
 	}
 
+	sr.renderItems(sb, childPrefix, leaves, children)
+}
+
+func (sr *SemanticTreeRenderer) renderItems(sb *strings.Builder, childPrefix string, leaves []*SemanticLeaf, children []*v3.Node) {
 	for i, leaf := range leaves {
 		isLastItem := i == len(leaves)-1 && len(children) == 0
 		sr.renderLeaf(sb, leaf, childPrefix, isLastItem)
@@ -929,6 +949,9 @@ func (sr *SemanticTreeRenderer) renderLeaf(sb *strings.Builder, leaf *SemanticLe
 		sb.WriteString(leaf.text)
 	}
 
+	if leaf.change != nil && leaf.change.SchemaResource != "" {
+		sb.WriteString(sr.colors.LocationInfo(" [" + leaf.change.SchemaResource + "]"))
+	}
 	if sr.config.ShowLineNumbers && leaf.line > 0 {
 		sb.WriteString(sr.colors.LocationInfo(fmt.Sprintf(" (%d:%d)", leaf.line, leaf.column)))
 	}
@@ -1005,6 +1028,9 @@ func (sr *SemanticTreeRenderer) highlightText(leaf *SemanticLeaf) string {
 		}
 	}
 	parts = append(parts, leaf.text)
+	if leaf.change != nil && leaf.change.SchemaResource != "" {
+		parts = append(parts, "["+leaf.change.SchemaResource+"]")
+	}
 	return strings.Join(parts, " ")
 }
 

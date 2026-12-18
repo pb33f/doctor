@@ -55,6 +55,25 @@ func TestGoldenSingleSpecOutput(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, PrintJSONArtifacts(site, ""))
 
+	// Schema examples are a list of values. Only examples authored on
+	// the header itself belong in the map of named examples.
+	for _, tc := range []struct {
+		name          string
+		values, named int
+	}{{"cache-control", 5, 0}, {"rate-limit", 1, 0}, {"retry-after", 0, 2}} {
+		data, err := os.ReadFile(filepath.Join(outputDir, "models", "headers", tc.name+".schema.json"))
+		require.NoError(t, err)
+		var header struct {
+			Examples map[string]json.RawMessage
+			Schema   struct{ Examples []string }
+		}
+		require.NoError(t, json.Unmarshal(data, &header))
+		require.Len(t, header.Schema.Examples, tc.values, tc.name)
+		require.Len(t, header.Examples, tc.named, tc.name)
+		if tc.named == 0 {
+			require.Nil(t, header.Examples, tc.name)
+		}
+	}
 	assertGoldenTree(t, "single-spec-train-travel", outputDir, outputDir)
 }
 

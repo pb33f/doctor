@@ -1,6 +1,7 @@
 package changerator
 
 import (
+	"strings"
 	"testing"
 
 	drModel "github.com/pb33f/doctor/model"
@@ -50,7 +51,7 @@ components:
             write: Write access
             admin: Admin access`
 
-	cd, docChanges := buildSecurityRequirementChangerator(t, ymlLeft, ymlRight)
+	cd, docChanges := buildComparisonGraph(t, ymlLeft, ymlRight)
 
 	require.Len(t, docChanges.SecurityRequirementChanges, 1)
 	assertSecurityRequirementPaths(t, docChanges.SecurityRequirementChanges[0], "$.security[1]")
@@ -106,7 +107,7 @@ components:
             write: Write access
             admin: Admin access`
 
-	cd, docChanges := buildSecurityRequirementChangerator(t, ymlLeft, ymlRight)
+	cd, docChanges := buildComparisonGraph(t, ymlLeft, ymlRight)
 
 	require.NotNil(t, docChanges.PathsChanges)
 	require.Contains(t, docChanges.PathsChanges.PathItemsChanges, "/burgers")
@@ -118,7 +119,7 @@ components:
 	assert.True(t, hasChangedNode(cd.ChangedNodes, "$.paths['/burgers'].get.security[1]"))
 }
 
-func buildSecurityRequirementChangerator(t *testing.T, ymlLeft, ymlRight string) (*Changerator, *whatChangedModel.DocumentChanges) {
+func buildComparisonGraph(t *testing.T, ymlLeft, ymlRight string) (*Changerator, *whatChangedModel.DocumentChanges) {
 	t.Helper()
 
 	l, err := libopenapi.NewDocument([]byte(ymlLeft))
@@ -164,4 +165,38 @@ func hasChangedNode(nodes []*drV3.Node, id string) bool {
 		}
 	}
 	return false
+}
+
+func TestSingleLineSecurityScopeKeepsItsArraySlot(t *testing.T) {
+	for _, left := range []string{
+		`{"openapi":"3.1.0","info":{"title":"Auth","version":"1"},"paths":{},"security":[{"apiKey":[]},{"oauth":["read"]}]}`,
+		`{"openapi":"3.1.0","info":{"title":"Auth","version":"1"},"paths":{},"security":[{"oauth":["other"]},{"oauth":["read"]}]}`,
+	} {
+		_, changes := buildComparisonGraph(t, left, strings.Replace(left, `"read"`, `"read","write"`, 1))
+		require.Len(t, changes.SecurityRequirementChanges, 1)
+		assertSecurityRequirementPaths(t, changes.SecurityRequirementChanges[0], "$.security[1]")
+		_, removed := buildComparisonGraph(t, strings.Replace(left, `"read"`, `"read","write"`, 1), left)
+		require.Len(t, removed.SecurityRequirementChanges, 1)
+		assertSecurityRequirementPaths(t, removed.SecurityRequirementChanges[0], "$.security[1]")
+	}
+}
+
+func TestRemovedRequirementsBelongToOriginalSlots(t *testing.T) {
+	const document = `{"openapi":"3.1.0","info":{"title":"Auth","version":"1"},"paths":{},"security":`
+	for _, remaining := range []string{`{"apiKey":[]}`, ""} {
+		survivor := remaining
+		if survivor != "" {
+			survivor += ","
+		}
+		before := document + `[{"oauth":["read"]},` + survivor + `{"oauth":["write"]}]}`
+		c, report := buildComparisonGraph(t, before, document+"["+remaining+"]}")
+		require.Len(t, c.Changes, 2)
+		require.Len(t, report.SecurityRequirementChanges, 2)
+		assertSecurityRequirementPaths(t, report.SecurityRequirementChanges[0], "$.security[0]")
+		end := "$.security[1]"
+		if survivor != "" {
+			end = "$.security[2]"
+		}
+		assertSecurityRequirementPaths(t, report.SecurityRequirementChanges[1], end)
+	}
 }

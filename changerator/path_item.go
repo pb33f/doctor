@@ -27,9 +27,7 @@ func (t *Changerator) VisitPathItem(ctx context.Context, obj *v3.PathItem) {
 			}
 		}
 		if len(changes.ParameterChanges) > 0 {
-			for _, ch := range changes.ParameterChanges {
-				ProcessSlice(ctx, ch, t)
-			}
+			t.visitParameters(ctx, obj.Parameters, changes.ParameterChanges)
 		}
 
 		if changes.ExtensionChanges != nil {

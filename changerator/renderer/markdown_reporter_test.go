@@ -102,3 +102,19 @@ func TestNormalizeChangeType(t *testing.T) {
 	assert.Equal(t, "schema", normalizeChangeType("schema"))
 	assert.Equal(t, "", normalizeChangeType(""))
 }
+
+func TestMarkdownEnumLiterals(t *testing.T) {
+	r := &MarkdownReporter{}
+	for _, tc := range []struct{ value, encoded, expected string }{
+		{"west", `"west"`, "west"},
+		{"true", `"true"`, `"true"`},
+		{"true", "true", "true"},
+		{"1", `"1"`, `"1"`},
+		{"1", "1", "1"},
+	} {
+		ch := &model.Change{Property: "enum", New: tc.value, NewEncoded: tc.encoded}
+		text, block := r.formatValueChangeFromChange("enum", ch, false, "added", true)
+		assert.False(t, block)
+		assert.Equal(t, "enum added *'"+tc.expected+"'*", text)
+	}
+}

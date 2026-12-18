@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -383,7 +384,11 @@ func (r *MarkdownReporter) generateTypeStatistics(report *strings.Builder) {
 			}
 		}
 
-		// Security scheme changes (use GetAllChanges to include OAuth flow and scope changes)
+		for _, example := range ComponentExamples(r.docChanges.ComponentsChanges) {
+			r.addTypeStats(typeStats, "example", example.GetAllChanges())
+		}
+
+		// Include OAuth flow and scope changes in the security scheme total.
 		for _, ssc := range r.docChanges.ComponentsChanges.SecuritySchemeChanges {
 			if ssc != nil {
 				r.addTypeStats(typeStats, "securityScheme", ssc.GetAllChanges())
@@ -1887,6 +1892,11 @@ func (r *MarkdownReporter) renderNestedExtensions(report *strings.Builder, exten
 	}
 }
 
+// ComponentExamples returns changes owned by shared example declarations.
+func ComponentExamples(components *model.ComponentsChanges) map[string]*model.ExampleChanges {
+	return components.GetExampleChanges()
+}
+
 // renderComponentsChanges renders changes to components
 func (r *MarkdownReporter) renderComponentsChanges(report *strings.Builder) {
 	componentsChanges := r.docChanges.ComponentsChanges
@@ -1930,6 +1940,15 @@ func (r *MarkdownReporter) renderComponentsChanges(report *strings.Builder) {
 
 			report.WriteString("\n")
 		}
+	}
+
+	examples := ComponentExamples(componentsChanges)
+	for _, name := range sortedMapKeys(examples) {
+		report.WriteString(fmt.Sprintf("---\n\n#### Example `%s`\n\n", name))
+		for _, change := range examples[name].GetAllChanges() {
+			r.renderChange(report, change)
+		}
+		report.WriteString("\n")
 	}
 
 	// Render security scheme changes
@@ -2158,8 +2177,11 @@ func (r *MarkdownReporter) formatValueChangeFromChange(property string, change *
 		value = change.Original
 	}
 
-	// If we have an encoded value, this is a complex type (object/array)
-	// Render as YAML code block for readability
+	// Typed enum evidence also includes JSON strings. Keep ordinary text
+	// readable, but distinguish "true", "null" and "1" from non-string values.
+	if change.Property == "enum" && strings.HasPrefix(encodedValue, `"`) && value != "" && !json.Valid([]byte(value)) {
+		return fmt.Sprintf("%s %s *'%s'*", property, verb, FormatValue(value)), false
+	}
 	if encodedValue != "" {
 		// Use target format matching the source document (YAML or JSON)
 		formattedValue, isCodeBlock := FormatExtensionValueWithTargetFormat(encodedValue, r.sourceFormat)

@@ -26,10 +26,10 @@ func renderAsyncAPIReport(input *RenderInput, doc *async.DocumentChanges) string
 		r.deduplicatedChanges = DeduplicateChanges(doc.GetAllChanges())
 	}
 	changes := r.deduplicatedChanges
-	w := asyncReportWriter{reporter: r, remaining: make(map[changeIdentity]*model.Change, len(changes))}
+	w := asyncReportWriter{reporter: r, remaining: make(map[EditIdentity]*model.Change, len(changes))}
 	for _, ch := range changes {
 		if ch != nil {
-			w.remaining[changeKey(ch)] = ch
+			w.remaining[IdentityOf(ch)] = ch
 		}
 	}
 	w.output.WriteString("# What Changed Report\n\n")
@@ -108,81 +108,10 @@ func renderAsyncAPIReport(input *RenderInput, doc *async.DocumentChanges) string
 	return w.output.String()
 }
 
-// changeIdentity keeps distinct edits to one property (an enum add and remove)
-// separate; only repeated comparisons through a shared reference collapse.
-type changeIdentity struct {
-	resource, path, property, original, modified string
-	originalEncoded, newEncoded, reference       string
-	changeType                                   int
-	breaking                                     bool
-	// Changes without a semantic path are identified by their source position, or
-	// by the change itself when that is unknown too.
-	position  sourcePosition
-	unlocated *model.Change
-}
-
-type sourcePosition struct {
-	document                                         string
-	originalLine, originalColumn, newLine, newColumn int
-}
-
-// DeduplicateChanges collapses repeated comparisons of one edit.
-func DeduplicateChanges(changes []*model.Change) []*model.Change {
-	seen := make(map[changeIdentity]bool, len(changes))
-	deduplicated := make([]*model.Change, 0, len(changes))
-	for _, ch := range changes {
-		if ch == nil {
-			continue
-		}
-		key := changeKey(ch)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		deduplicated = append(deduplicated, ch)
-	}
-	return deduplicated
-}
-
-func changeKey(ch *model.Change) changeIdentity {
-	key := changeIdentity{
-		resource: ch.SchemaResource, path: ch.Path, property: ch.Property, original: ch.Original, modified: ch.New,
-		originalEncoded: ch.OriginalEncoded, newEncoded: ch.NewEncoded,
-		reference: ch.Reference, changeType: ch.ChangeType, breaking: ch.Breaking,
-	}
-	if ch.Path == "" {
-		if position, ok := changePosition(ch.Context); ok {
-			key.position = position
-		} else {
-			key.unlocated = ch
-		}
-	}
-	return key
-}
-
-func changePosition(context *model.ChangeContext) (sourcePosition, bool) {
-	if context == nil || (context.OriginalLine == nil && context.NewLine == nil) {
-		return sourcePosition{}, false
-	}
-	value := func(number *int) int {
-		if number == nil {
-			return -1
-		}
-		return *number
-	}
-	return sourcePosition{
-		document:       context.DocumentLocation,
-		originalLine:   value(context.OriginalLine),
-		originalColumn: value(context.OriginalColumn),
-		newLine:        value(context.NewLine),
-		newColumn:      value(context.NewColumn),
-	}, true
-}
-
 type asyncReportWriter struct {
 	reporter  *MarkdownReporter
 	output    strings.Builder
-	remaining map[changeIdentity]*model.Change
+	remaining map[EditIdentity]*model.Change
 }
 
 type asyncReportGroup struct {
@@ -223,7 +152,7 @@ func (g *asyncReportGroup) eligible(ch *model.Change) *model.Change {
 		!strings.HasPrefix(ch.Path, g.scope+".") && !strings.HasPrefix(ch.Path, g.scope+"[")) {
 		return nil
 	}
-	return g.writer.remaining[changeKey(ch)]
+	return g.writer.remaining[IdentityOf(ch)]
 }
 
 func (g *asyncReportGroup) write(changes []*model.Change) {
@@ -237,7 +166,7 @@ func (g *asyncReportGroup) write(changes []*model.Change) {
 		if ch = g.eligible(ch); ch != nil {
 			g.start()
 			g.writer.reporter.renderChange(&g.writer.output, ch)
-			delete(g.writer.remaining, changeKey(ch))
+			delete(g.writer.remaining, IdentityOf(ch))
 			wrote = true
 		}
 	}

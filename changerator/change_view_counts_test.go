@@ -344,5 +344,27 @@ func TestChangeViewPetstoreCountsMatchReports(t *testing.T) {
 
 	total, breaking := changeViewRootCounts(t, left, right)
 	assert.Equal(t, 45, total)
-	assert.Equal(t, 19, breaking)
+	// Clients can now receive two new enum values for Pet.status and Order.status.
+	assert.Equal(t, 21, breaking)
+}
+
+func TestGraphKeepsSemanticEditIdentity(t *testing.T) {
+	const parent = "$.paths['/ledger'].post"
+	left := &whatChangedModel.Change{Path: parent, Property: "parameters", ChangeType: whatChangedModel.ObjectRemoved, Original: "amount", ParameterIn: "query", Breaking: true}
+	right := *left
+	right.ParameterIn = "header"
+	copyLeft := *left
+	require.NotEqual(t, GetChangeHash(left), GetChangeHash(&right))
+	require.Equal(t, GetChangeHash(left), GetChangeHash(&copyLeft))
+	slot1, slot2 := 0, 1
+	first := &whatChangedModel.Change{Path: parent, Property: "prefixItems", ChangeType: whatChangedModel.ObjectAdded, TupleIndex: &slot1}
+	second := *first
+	second.TupleIndex = &slot2
+	other := *first
+	other.Path = "$.components.schemas['Pair']"
+	root := &v3.Node{Id: "$", Changes: makeChanges([]*whatChangedModel.Change{left, &right, &copyLeft, first, &second, &other})}
+	c := NewChangerator(&ChangeratorConfig{})
+	c.PrepareChangeViewGraph(root)
+	require.Equal(t, 5, root.SubtreeChanges.Total)
+	require.Equal(t, 2, root.SubtreeChanges.Breaking)
 }

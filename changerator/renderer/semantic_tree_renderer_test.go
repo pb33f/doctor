@@ -82,8 +82,8 @@ func TestBuildSemanticRenderModel_GroupsBreakingStatusAcrossSortedChanges(t *tes
 	require.NotNil(t, leaf)
 	require.False(t, leaf.change.Breaking, "sorted representative should be the non-breaking change")
 	require.True(t, leaf.breaking)
-	assert.Equal(t, semanticNodeStats{total: 1, breaking: 1}, model.statsByNode[schema])
-	assert.Equal(t, semanticNodeStats{total: 1, breaking: 1}, model.statsByNode[root])
+	assert.Equal(t, semanticNodeStats{total: 2, breaking: 1}, model.statsByNode[schema])
+	assert.Equal(t, semanticNodeStats{total: 2, breaking: 1}, model.statsByNode[root])
 
 	tree := NewSemanticTreeRenderer(root, []*wcModel.Change{removed, added}, &TreeConfig{
 		UseEmojis:       false,
@@ -186,5 +186,93 @@ func TestIsSecurityScopeChange_UsesPositiveSecurityContext(t *testing.T) {
 			}
 			assert.False(t, isSecurityScopeChange(change))
 		})
+	}
+}
+
+func TestSemanticEnumChangesRetainTypesAndLocations(t *testing.T) {
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	s := &v3.Node{Id: "$.components.schemas['State']", ParentId: root.Id, Label: "State", Type: "schema"}
+	root.Children = []*v3.Node{s}
+	old := &wcModel.Change{Path: s.Id, Property: "enum", ChangeType: wcModel.PropertyRemoved, Original: "true", OriginalEncoded: `"true"`, Breaking: true, Context: &wcModel.ChangeContext{OriginalLine: new(8), OriginalColumn: new(9)}}
+	add := &wcModel.Change{Path: s.Id, Property: "enum", ChangeType: wcModel.PropertyAdded, New: "true", NewEncoded: "true", Context: &wcModel.ChangeContext{NewLine: new(10), NewColumn: new(5)}}
+	rows := []*wcModel.Change{old, add}
+	s.AppendChange(&mockChanged{changes: rows})
+	m := buildSemanticRenderModel(root, rows)
+	require.Len(t, m.leavesByKey, 2)
+	before, after := m.leavesByKey[semanticChangeKey(old)], m.leavesByKey[semanticChangeKey(add)]
+	require.Equal(t, `enum: "true"`, before.text)
+	require.Equal(t, "enum: true", after.text)
+	require.Equal(t, []int{8, 9, 10, 5}, []int{before.line, before.column, after.line, after.column})
+	require.True(t, before.breaking)
+	require.False(t, after.breaking)
+}
+
+func TestSemanticTreeRendererIncludesRootChanges(t *testing.T) {
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	version := &wcModel.Change{
+		Path: "$", Property: "openapi", ChangeType: wcModel.Modified, Breaking: true,
+		Original: "3.0.3", New: "3.1.0",
+		Context: &wcModel.ChangeContext{NewLine: new(2), NewColumn: new(14)},
+	}
+	rows := []*wcModel.Change{version}
+	root.AppendChange(&mockChanged{changes: rows})
+	output := NewSemanticTreeRenderer(root, rows, &TreeConfig{ShowLineNumbers: true}).Render()
+	require.Contains(t, output, "openapi: 3.0.3 -> 3.1.0 (2:14)")
+	require.NotContains(t, output, "Document")
+
+	info := &v3.Node{Id: "$.info", ParentId: root.Id, Label: "Info", Type: "info"}
+	title := &wcModel.Change{Path: info.Id, Property: "title", ChangeType: wcModel.Modified, Original: "Booking", New: "Rail"}
+	info.AppendChange(&mockChanged{changes: []*wcModel.Change{title}})
+	root.Children = []*v3.Node{info}
+	output = NewSemanticTreeRenderer(root, append(rows, title), &TreeConfig{}).Render()
+	require.Equal(t, 1, strings.Count(output, "openapi:"))
+	require.Contains(t, output, "title: Booking -> Rail")
+	require.NotContains(t, output, "(2:14)")
+}
+
+func TestCompositionBranchCounts(t *testing.T) {
+	line, first, second := 1, 40, 80
+	change := &wcModel.Change{Path: "$.components.schemas['Choice']", Property: "anyOf", ChangeType: wcModel.ObjectRemoved, Breaking: true, Context: &wcModel.ChangeContext{OriginalLine: &line, OriginalColumn: &first}}
+	other, repeat := *change, *change
+	other.Context = &wcModel.ChangeContext{OriginalLine: &line, OriginalColumn: &second}
+	changes := []*wcModel.Change{change, &other, &repeat}
+	require.Len(t, DeduplicateChanges(changes), 2)
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	root.AppendChange(&mockChanged{changes: changes})
+	tree := buildSemanticRenderModel(root, changes)
+	require.Len(t, tree.leavesByKey, 2)
+	require.Equal(t, 2, tree.statsByNode[root].total)
+	require.Equal(t, 2, tree.statsByNode[root].breaking)
+}
+
+func TestGroupedStatisticsCountEdits(t *testing.T) {
+	root := &v3.Node{Id: "root", Label: "Document", Type: "document"}
+	changes := []*wcModel.Change{
+		{Path: "$.components", Property: "schemas", ChangeType: wcModel.ObjectAdded, New: "A"},
+		{Path: "$.components", Property: "schemas", ChangeType: wcModel.ObjectRemoved, Original: "B", Breaking: true},
+	}
+	root.AppendChange(&mockChanged{changes: changes})
+	tree := buildSemanticRenderModel(root, changes)
+	require.Len(t, tree.leavesByKey, 1)
+	require.Equal(t, 2, tree.statsByNode[root].total)
+	require.Equal(t, 1, tree.statsByNode[root].breaking)
+}
+
+func TestExternalLeavesIdentifySourcesAtEqualPositions(t *testing.T) {
+	root := &v3.Node{Id: "$", Label: "Document", Type: "document"}
+	one := &wcModel.Change{Path: "$", SchemaResource: "first.yaml", Breaking: true, Property: "maximum", ChangeType: wcModel.Modified, Original: "10", New: "9", Context: &wcModel.ChangeContext{NewLine: new(5), NewColumn: new(10)}}
+	two := *one
+	two.SchemaResource = "other.yaml"
+	rows := []*wcModel.Change{one, &two}
+	root.AppendChange(&mockChanged{changes: rows})
+	for _, lines := range []bool{true, false} {
+		renderer := NewSemanticTreeRenderer(root, rows, &TreeConfig{ShowLineNumbers: lines})
+		view := renderer.Render()
+		highlights := strings.Join(renderer.Highlights(8), " ")
+		require.Contains(t, highlights, "first.yaml")
+		require.Contains(t, highlights, "other.yaml")
+		require.Contains(t, view, "first.yaml")
+		require.Contains(t, view, "other.yaml")
+		require.Equal(t, 2, strings.Count(view, "maximum"))
 	}
 }

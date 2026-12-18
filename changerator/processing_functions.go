@@ -5,14 +5,17 @@ package changerator
 
 import (
 	"context"
+	"reflect"
+
+	"github.com/pb33f/doctor/changerator/renderer"
 	"github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/high"
 	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/orderedmap"
 	"github.com/pb33f/libopenapi/utils"
 	"github.com/pb33f/libopenapi/what-changed"
 	wcModel "github.com/pb33f/libopenapi/what-changed/model"
-	"reflect"
 )
 
 type nodePropertyChanges struct {
@@ -120,33 +123,30 @@ func handleChanges[N v3.Foundational](node *v3.Node, ch what_changed.Changed, mo
 	}
 
 	if aux != nil {
-		// check if this node already has this change (seen when used as a reference)
-		addChange := true
-		for _, nch := range node.GetChanges() {
-			for _, existing := range nch.GetPropertyChanges() {
-				for _, candidate := range aux.GetPropertyChanges() {
-					if existing.Path == candidate.Path &&
-						existing.Type == candidate.Type &&
-						existing.Property == candidate.Property &&
-						existing.ChangeType == candidate.ChangeType {
-						// found a match, so we can skip this change
-						addChange = false
-						break
-					}
-				}
-				if !addChange {
-					break
+		// Only the overlapping edits can be omitted. A repeated declaration
+		// may be delivered with a new sibling in the same change set.
+		if existing := node.GetChanges(); len(existing) > 0 {
+			seen := make(map[renderer.EditIdentity]bool)
+			for _, group := range existing {
+				for _, row := range group.GetPropertyChanges() {
+					seen[renderer.IdentityOf(row)] = true
 				}
 			}
-			if !addChange {
-				break
+			var remaining []*wcModel.Change
+			for _, row := range aux.GetPropertyChanges() {
+				if !seen[renderer.IdentityOf(row)] {
+					remaining = append(remaining, row)
+				}
+			}
+			if len(remaining) == 0 {
+				return nil
+			}
+			if len(remaining) != len(aux.GetPropertyChanges()) {
+				aux.SetChanges(&nodePropertyChanges{changes: remaining})
 			}
 		}
-
-		if addChange {
-			node.AppendChange(aux.Changes)
-			mo.AddChange(aux)
-		}
+		node.AppendChange(aux.Changes)
+		mo.AddChange(aux)
 	}
 	var m interface{}
 	m = mo
@@ -317,6 +317,20 @@ func PushChangesFromSlice[N v3.Foundational, T what_changed.Changed](ctx context
 }
 
 func ProcessSlice[C what_changed.Changed](ctx context.Context, ch C, t v3.Tardis) {
+	// Older Doctor implementations only expose the line-based lookup.
+	doc := t.GetDoctor()
+	locate := func(node *yaml.Node) []v3.Foundational {
+		if exact, ok := doc.(interface {
+			ModelsForNode(*yaml.Node) []v3.Foundational
+		}); ok {
+			return exact.ModelsForNode(node)
+		}
+		models, err := doc.LocateModel(node)
+		if err != nil {
+			return nil
+		}
+		return models
+	}
 	travel := func(located []v3.Foundational, ch C) {
 		for _, z := range located {
 			nCtx := context.WithValue(ctx, v3.Context, ch)
@@ -332,16 +346,10 @@ func ProcessSlice[C what_changed.Changed](ctx context.Context, ch C, t v3.Tardis
 		for _, x := range ch.GetAllChanges() {
 			if x.NewObject != nil {
 				if hrn, kk := x.NewObject.(low.HasRootNode); kk {
-					located, err := t.GetDoctor().LocateModel(hrn.GetRootNode())
-					if located != nil && err == nil {
-						travel(located, ch)
-					}
+					travel(locate(hrn.GetRootNode()), ch)
 				}
 				if hrn, kk := x.NewObject.(low.HasKeyNode); kk {
-					located, err := t.GetDoctor().LocateModel(hrn.GetKeyNode())
-					if located != nil && err == nil {
-						travel(located, ch)
-					}
+					travel(locate(hrn.GetKeyNode()), ch)
 				}
 			}
 		}

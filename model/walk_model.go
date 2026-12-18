@@ -50,6 +50,8 @@ type DrDocument struct {
 	index          *index.SpecIndex
 	lineObjects    map[int][]any
 	lineObjectPtrs map[int]map[uintptr]struct{}
+	linePaths      map[int]map[string]struct{}
+	denseOwners    map[int]func() nodeOwners
 }
 
 // Release nils all fields that can pin YAML node trees, SpecIndex maps, or
@@ -63,6 +65,8 @@ func (d *DrDocument) Release() {
 	d.index = nil
 	d.lineObjects = nil
 	d.lineObjectPtrs = nil
+	d.linePaths = nil
+	d.denseOwners = nil
 	d.BuildErrors = nil
 	d.Schemas = nil
 	d.SkippedSchemas = nil
@@ -579,6 +583,62 @@ func mappingHasPair(mapping, key, value *yaml.Node) bool {
 	return false
 }
 
+// Most lines have one or two models. Avoid allocating a path set for them.
+const denseLineSize = 32
+
+type nodeOwners map[*yaml.Node][]drV3.Foundational
+
+// Discard the write-side path sets once the walk ends. A large line only
+// needs an ownership index if a caller looks up a model by its source node.
+func (w *DrDocument) finishLineIndex() {
+	if len(w.linePaths) == 0 {
+		return
+	}
+	w.denseOwners = make(map[int]func() nodeOwners, len(w.linePaths))
+	for line := range w.linePaths {
+		objects := w.lineObjects[line]
+		w.denseOwners[line] = sync.OnceValue(func() nodeOwners {
+			owners := make(nodeOwners, len(objects))
+			for _, obj := range objects {
+				model, ok := obj.(drV3.Foundational)
+				if !ok {
+					continue
+				}
+				nodes := [3]*yaml.Node{model.GetKeyNode(), model.GetValueNode(), lowRootNode(model)}
+				for i, n := range nodes {
+					if n != nil && n.Line == line && !slices.Contains(nodes[:i], n) {
+						owners[n] = append(owners[n], model)
+					}
+				}
+			}
+			return owners
+		})
+	}
+	w.linePaths = nil
+}
+
+// ModelsForNode returns only the models that own this exact key, value or
+// root. Unlike LocateModelByLine, it cannot cross files or sibling fields.
+func (w *DrDocument) ModelsForNode(node *yaml.Node) []drV3.Foundational {
+	if w == nil || node == nil || node.Line == 0 {
+		return nil
+	}
+	if owners := w.denseOwners[node.Line]; owners != nil {
+		return stableLocatedModels(slices.Clone(owners()[node]))
+	}
+	var matches []drV3.Foundational
+	for _, object := range w.lineObjects[node.Line] {
+		m, ok := object.(drV3.Foundational)
+		if !ok {
+			continue
+		}
+		if m.GetKeyNode() == node || m.GetValueNode() == node || lowRootNode(m) == node {
+			matches = append(matches, m)
+		}
+	}
+	return stableLocatedModels(matches)
+}
+
 // LocateModel finds the model represented by the line number of the supplied node.
 func (w *DrDocument) LocateModel(node *yaml.Node) ([]drV3.Foundational, error) {
 	if node == nil {
@@ -852,19 +912,13 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	var nodes []*drV3.Node
 	var edges []*drV3.Edge
 	var refEdges []*drV3.Edge
-	var nodeValueMap = make(map[int]*drV3.Node)
-	var nodeYamlMap = make(map[*yaml.Node]*drV3.Node)
-	var nodeIdMap = make(map[string]*drV3.Node)
-
-	const estimatedSchemas = 5000
 	w.lineObjects = make(map[int][]any)
+	w.linePaths = nil
+	w.denseOwners = nil
 	w.lineObjectPtrs = make(map[int]map[uintptr]struct{})
 
 	done := make(chan bool)
 	complete := make(chan bool)
-
-	targets := make(map[string]*drV3.Edge)
-	sources := make(map[string]*drV3.Edge)
 
 	// ln is part of debug code, it is not used when not initialized
 	//ln := make([]any, doc.Rolodex.GetFullLineCount()+1)
@@ -876,9 +930,12 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 		done chan bool,
 		rootSource *index.SpecIndex,
 	) {
-		// root objects keep the compact packed-position map used by the hot single-source path,
-		// pre-allocated for large specs. external source maps allocate only when one is encountered,
-		// so a single file document never pays for them.
+		// Scale the five position maps with the indexed document. The hint only
+		// affects initial capacity. External sources still allocate on first use.
+		estimatedSchemas := 0
+		if rootSource != nil {
+			estimatedSchemas = min(5000, len(rootSource.GetAllInlineSchemas())+len(rootSource.GetAllReferenceSchemas()))
+		}
 		states := foundationalCollectionStates{
 			skippedSchemas: newFoundationalCollectionState(rootSource, estimatedSchemas),
 			schemas:        newFoundationalCollectionState(rootSource, estimatedSchemas),
@@ -932,20 +989,7 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 				}
 			case nt := <-dctx.NodeChan:
 				if nt != nil {
-					// check if a node is a reference node
-					isRef := isReferenceInstance(nt.GetInstance())
-					if !isRef {
-						if _, ok := nodeValueMap[nt.ValueLine]; !ok {
-							nodeValueMap[nt.ValueLine] = nt
-						}
-						if nt.Value != nil {
-							if _, ok := nodeYamlMap[nt.Value]; !ok {
-								nodeYamlMap[nt.Value] = nt
-							}
-						}
-					}
 					nodes = append(nodes, nt)
-					nodeIdMap[nt.Id] = nt
 				}
 
 			case nt := <-dctx.EdgeChan:
@@ -1124,6 +1168,7 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	}
 	// the dedupe sets only guard writes during the walk; addLineObject rebuilds them if a later write arrives.
 	w.lineObjectPtrs = nil
+	w.finishLineIndex()
 
 	// safe line comparator that handles nil references
 	safeCmp := func(left, right *yaml.Node) bool {
@@ -1177,85 +1222,51 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	w.Nodes = nodes
 	w.BuildErrors = buildErrors
 
-	roughEdges := edges
-	var cleanedEdges []*drV3.Edge
-
 	if config.BuildGraph {
+		nodeIdMap, byValue, byLine := indexGraphTargets(nodes, refEdges)
 		for _, edge := range refEdges {
 			if edge.TargetLine > 0 {
-				// Line-targeted edge - resolve the line to a node ID
-				// Lines repeat across the files of a multi-file document, so an
-				// edge that knows its target YAML node only resolves to the graph
-				// node built from that node. Anything else (a whole-file $ref has
-				// no graph node of its own) stays unresolved and is dropped below.
-				var targetNode *drV3.Node
-				var ok bool
+				// The same line in a different file must never claim a YAML target.
+				var target *drV3.Node
 				if edge.TargetNode != nil {
-					targetNode, ok = nodeYamlMap[edge.TargetNode]
+					target = byValue[edge.TargetNode]
 				} else {
-					targetNode, ok = nodeValueMap[edge.TargetLine]
+					target = byLine[edge.TargetLine]
 				}
-				if ok {
-					edge.Targets[0] = targetNode.Id
+				if target != nil {
+					edge.Targets[0] = target.Id
 					edge.TargetLine = 0
 					edge.TargetNode = nil
-					// Skip self-referencing edges (source == target after conversion)
 					if edge.Sources[0] == edge.Targets[0] {
 						continue
 					}
-					targets[edge.Targets[0]] = edge
-					sources[edge.Sources[0]] = edge
 				}
-			} else if _, ok := nodeIdMap[edge.Targets[0]]; ok {
-				// Target is already a node ID
-				// Skip self-referencing edges (source == target)
-				if edge.Sources[0] == edge.Targets[0] {
-					continue
-				}
-				targets[edge.Targets[0]] = edge
-				sources[edge.Sources[0]] = edge
+			} else if nodeIdMap[edge.Targets[0]] != nil && edge.Sources[0] == edge.Targets[0] {
+				continue
 			}
-			roughEdges = append(roughEdges, edge)
+			edges = append(edges, edge)
 		}
 
-		// run through edges and make sure no stragglers exist
-		for _, re := range roughEdges {
-			var l, r bool
-			for _, t := range re.Sources {
-				if _, ok := nodeIdMap[t]; !ok {
-					l = true
+		// Filter in place and release the rejected pointers in the spare capacity.
+		valid := func(ids []string) bool {
+			for _, id := range ids {
+				if nodeIdMap[id] == nil {
+					return false
 				}
 			}
-			for _, t := range re.Targets {
-				if _, ok := nodeIdMap[t]; !ok {
-					r = true
-				}
-			}
-			if !l && !r {
-				cleanedEdges = append(cleanedEdges, re)
-			}
+			return true
+		}
+		w.Edges = slices.DeleteFunc(edges, func(e *drV3.Edge) bool {
+			return !valid(e.Sources) || !valid(e.Targets)
+		})
+		if len(w.Edges) == 0 {
+			w.Edges = nil
 		}
 
-		w.Edges = cleanedEdges
-
-		// build node tree
 		childrenByParent := make(map[string]map[string]struct{})
 		for _, n := range w.Nodes {
-			if p, ok := nodeIdMap[n.ParentId]; ok {
-				seenChildren := childrenByParent[p.Id]
-				if seenChildren == nil {
-					seenChildren = make(map[string]struct{}, len(p.Children)+1)
-					for _, c := range p.Children {
-						if c != nil {
-							seenChildren[c.Id] = struct{}{}
-						}
-					}
-					childrenByParent[p.Id] = seenChildren
-				}
-				if _, exists := seenChildren[n.Id]; !exists {
-					p.Children = append(p.Children, n)
-					seenChildren[n.Id] = struct{}{}
-				}
+			if p := nodeIdMap[n.ParentId]; p != nil {
+				appendGraphChild(p, n, childrenByParent)
 
 				if n.Origin == nil {
 					origin := doc.Index.GetRolodex().FindNodeOrigin(n.Value)
@@ -1423,30 +1434,43 @@ func prePopulateMediaTypeSchemas(
 		if mediaType.Schema != nil {
 			populateSchemaProxyPath(cache, mediaType.Schema, mediaPath+".schema", visited, followRefs)
 		}
-		if mediaType.Encoding != nil {
-			for encPair := mediaType.Encoding.First(); encPair != nil; encPair = encPair.Next() {
-				encoding := encPair.Value()
-				if encoding == nil || encoding.Headers == nil {
-					continue
-				}
-				// headers under an encoding carry a key segment only (no
-				// 'headers' path segment), matching the walked model's paths.
-				encodingPath := drV3.AppendKeySegment(mediaPath+".encoding", encPair.Key())
-				for headerPair := encoding.Headers.First(); headerPair != nil; headerPair = headerPair.Next() {
-					header := headerPair.Value()
-					if header == nil {
-						continue
-					}
-					headerPath := drV3.AppendKeySegment(encodingPath, headerPair.Key())
-					if header.Schema != nil {
-						populateSchemaProxyPath(cache, header.Schema, headerPath+".schema", visited, followRefs)
-					}
-					if header.Content != nil {
-						prePopulateMediaTypeSchemas(cache, header.Content, headerPath, visited, followRefs)
-					}
-				}
+		if mediaType.ItemSchema != nil {
+			populateSchemaProxyPath(cache, mediaType.ItemSchema, mediaPath+".itemSchema", visited, followRefs)
+		}
+		prePopulateEncodingSchemas(cache, mediaPath, visited, followRefs, mediaType.Encoding, mediaType.PrefixEncoding, mediaType.ItemEncoding)
+	}
+}
+
+func prePopulateEncodingSchemas(cache *sync.Map, path string, visited map[*yaml.Node]bool, followRefs bool,
+	named *orderedmap.Map[string, *v3.Encoding], prefix []*v3.Encoding, item *v3.Encoding,
+) {
+	visit := func(enc *v3.Encoding, base string) {
+		if enc == nil {
+			return
+		}
+		// The walker puts the header key directly under the part, without ".headers".
+		for key, header := range enc.Headers.FromOldest() {
+			if header == nil {
+				continue
+			}
+			headerPath := drV3.AppendKeySegment(base, key)
+			if header.Schema != nil {
+				populateSchemaProxyPath(cache, header.Schema, headerPath+".schema", visited, followRefs)
+			}
+			if header.Content != nil {
+				prePopulateMediaTypeSchemas(cache, header.Content, headerPath, visited, followRefs)
 			}
 		}
+		prePopulateEncodingSchemas(cache, base, visited, followRefs, enc.Encoding, enc.PrefixEncoding, enc.ItemEncoding)
+	}
+	for key, part := range named.FromOldest() {
+		visit(part, drV3.AppendKeySegment(path+".encoding", key))
+	}
+	for i, part := range prefix {
+		visit(part, path+".prefixEncoding["+strconv.Itoa(i)+"]")
+	}
+	if item != nil {
+		visit(item, path+".itemEncoding")
 	}
 }
 
@@ -1616,6 +1640,69 @@ func isLibopenapiType(value any) bool {
 	return strings.HasPrefix(t.PkgPath(), "github.com/pb33f/libopenapi/")
 }
 
+// A graph can have many more nodes than reference targets. Reserve entries
+// only for requested positions. The first non-reference owner wins.
+func indexGraphTargets(nodes []*drV3.Node, refs []*drV3.Edge) (map[string]*drV3.Node, map[*yaml.Node]*drV3.Node, map[int]*drV3.Node) {
+	ids := make(map[string]*drV3.Node, len(nodes))
+	values := make(map[*yaml.Node]*drV3.Node)
+	lines := make(map[int]*drV3.Node)
+	for _, edge := range refs {
+		if edge.TargetLine > 0 {
+			if edge.TargetNode != nil {
+				values[edge.TargetNode] = nil
+			} else {
+				lines[edge.TargetLine] = nil
+			}
+		}
+	}
+	for _, n := range nodes {
+		ids[n.Id] = n
+		value, needValue := values[n.Value]
+		line, needLine := lines[n.ValueLine]
+		if (!needValue || value != nil) && (!needLine || line != nil) {
+			continue
+		}
+		if isReferenceInstance(n.GetInstance()) {
+			continue
+		}
+		if needValue && value == nil {
+			values[n.Value] = n
+		}
+		if needLine && line == nil {
+			lines[n.ValueLine] = n
+		}
+	}
+	return ids, values, lines
+}
+
+// Scan short sibling lists directly. Promote only high fan-out parents to a set.
+func appendGraphChild(parent, child *drV3.Node, sets map[string]map[string]struct{}) {
+	const linearLimit = 8
+	if len(parent.Children) < linearLimit {
+		for _, existing := range parent.Children {
+			if existing != nil && existing.Id == child.Id {
+				return
+			}
+		}
+	} else {
+		seen := sets[parent.Id]
+		if seen == nil {
+			seen = make(map[string]struct{}, len(parent.Children)+1)
+			for _, existing := range parent.Children {
+				if existing != nil {
+					seen[existing.Id] = struct{}{}
+				}
+			}
+			sets[parent.Id] = seen
+		}
+		if _, exists := seen[child.Id]; exists {
+			return
+		}
+		seen[child.Id] = struct{}{}
+	}
+	parent.Children = append(parent.Children, child)
+}
+
 func isReferenceInstance(instance any) bool {
 	goesLow, ok := instance.(high.GoesLowUntyped)
 	return ok && isReferencedValue(goesLow.GoLowUntyped())
@@ -1685,20 +1772,36 @@ func (w *DrDocument) addLineObject(line int, obj any, ln []any) {
 	}
 
 	path := obj.(drV3.Foundational).GenerateJSONPath()
-	for _, existing := range objects {
-		foundational, ok := existing.(drV3.Foundational)
-		if ok && foundational.GenerateJSONPath() == path {
-			if ptr != 0 {
-				w.lineObjectPtrs[line][ptr] = struct{}{}
-			}
-			return
-		}
-	}
-
-	w.lineObjects[line] = append(objects, obj)
 	if ptr != 0 {
 		w.lineObjectPtrs[line][ptr] = struct{}{}
 	}
+	if len(objects) < denseLineSize {
+		for _, existing := range objects {
+			if f, ok := existing.(drV3.Foundational); ok && f.GenerateJSONPath() == path {
+				return
+			}
+		}
+	} else {
+		// A single JSON line can contain every model in the document.
+		paths := w.linePaths[line]
+		if paths == nil {
+			if w.linePaths == nil {
+				w.linePaths = make(map[int]map[string]struct{})
+			}
+			paths = make(map[string]struct{}, len(objects)+1)
+			for _, existing := range objects {
+				if f, ok := existing.(drV3.Foundational); ok {
+					paths[f.GenerateJSONPath()] = struct{}{}
+				}
+			}
+			w.linePaths[line] = paths
+		}
+		if _, ok := paths[path]; ok {
+			return
+		}
+		paths[path] = struct{}{}
+	}
+	w.lineObjects[line] = append(objects, obj)
 }
 
 func objectIdentity(obj any) uintptr {

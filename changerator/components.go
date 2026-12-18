@@ -5,6 +5,8 @@ package changerator
 
 import (
 	"context"
+
+	"github.com/pb33f/doctor/changerator/renderer"
 	"github.com/pb33f/doctor/model/high/v3"
 	"github.com/pb33f/libopenapi/what-changed/model"
 )
@@ -34,6 +36,14 @@ func (t *Changerator) VisitComponents(ctx context.Context, obj *v3.Components) {
 					if !obj.SecuritySchemes.GetOrZero(k).Value.GoLow().IsReference() {
 						obj.SecuritySchemes.GetOrZero(k).Travel(nCtx, t)
 					}
+				}
+			}
+		}
+
+		if obj.Examples != nil {
+			for name, example := range renderer.ComponentExamples(changes) {
+				if entry := obj.Examples.GetOrZero(name); entry != nil {
+					entry.Travel(context.WithValue(ctx, v3.Context, example), t)
 				}
 			}
 		}

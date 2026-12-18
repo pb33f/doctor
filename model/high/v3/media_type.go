@@ -5,15 +5,20 @@ package v3
 
 import (
 	"context"
+
+	"github.com/pb33f/libopenapi/datamodel/high/base"
 	v3 "github.com/pb33f/libopenapi/datamodel/high/v3"
 	"github.com/pb33f/libopenapi/orderedmap"
 )
 
 type MediaType struct {
-	Value       *v3.MediaType
-	SchemaProxy *SchemaProxy
-	Examples    *orderedmap.Map[string, *Example]
-	Encoding    *orderedmap.Map[string, *Encoding]
+	Value          *v3.MediaType
+	SchemaProxy    *SchemaProxy
+	ItemSchema     *SchemaProxy
+	ItemEncoding   *Encoding
+	PrefixEncoding []*Encoding
+	Examples       *orderedmap.Map[string, *Example]
+	Encoding       *orderedmap.Map[string, *Encoding]
 	Foundation
 }
 
@@ -24,19 +29,21 @@ func (m *MediaType) Walk(ctx context.Context, mediaType *v3.MediaType) {
 	m.Value = mediaType
 	m.BuildNodesAndEdges(ctx, m.Key, "mediaType", mediaType, m)
 
-	if mediaType.Schema != nil {
-		s := &SchemaProxy{}
-		s.ValueNode = mediaType.Schema.GoLow().GetValueNode()
-		s.KeyNode = mediaType.Schema.GetSchemaKeyNode()
+	walkSchema := func(segment string, value *base.SchemaProxy) *SchemaProxy {
+		if value == nil {
+			return nil
+		}
+		s := &SchemaProxy{Value: value}
+		s.ValueNode = value.GoLow().GetValueNode()
+		s.KeyNode = value.GetSchemaKeyNode()
 		s.Parent = m
-		s.SetPathSegment("schema")
-		s.Value = mediaType.Schema
+		s.SetPathSegment(segment)
 		s.NodeParent = m
-		m.SchemaProxy = s
-		drCtx.RunWalk(func() {
-			s.Walk(ctx, mediaType.Schema, 0)
-		})
+		drCtx.RunWalk(func() { s.Walk(ctx, value, 0) })
+		return s
 	}
+	m.SchemaProxy = walkSchema("schema", mediaType.Schema)
+	m.ItemSchema = walkSchema("itemSchema", mediaType.ItemSchema)
 
 	if mediaType.Examples != nil && mediaType.Examples.Len() > 0 {
 		examples := orderedmap.New[string, *Example]()
@@ -73,24 +80,7 @@ func (m *MediaType) Walk(ctx context.Context, mediaType *v3.MediaType) {
 		m.Examples = examples
 	}
 
-	if mediaType.Encoding != nil && mediaType.Encoding.Len() > 0 {
-		encoding := orderedmap.New[string, *Encoding]()
-		lowEncFinder := newLowNodeFinder(mediaType.GoLow().Encoding.Value)
-		for encodingPairs := mediaType.Encoding.First(); encodingPairs != nil; encodingPairs = encodingPairs.Next() {
-			e := &Encoding{}
-			e.Parent = m
-			e.SetPathSegment("encoding")
-			e.Key = encodingPairs.Key()
-			v := encodingPairs.Value()
-			if keyNode, valueNode, ok := lowEncFinder.find(e.Key); ok {
-				e.KeyNode = keyNode
-				e.ValueNode = valueNode
-			}
-			e.NodeParent = m
-			drCtx.RunWalk(func() { e.Walk(ctx, v) })
-			encoding.Set(encodingPairs.Key(), e)
-		}
-	}
+	m.Encoding, m.PrefixEncoding, m.ItemEncoding = walkEncodings(ctx, m, mediaType.Encoding, mediaType.PrefixEncoding, mediaType.ItemEncoding)
 
 	if mediaType.GoLow().IsReference() {
 		BuildReference(drCtx, mediaType.GoLow())

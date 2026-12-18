@@ -5,7 +5,10 @@ package changerator
 
 import (
 	"context"
+	"strings"
+
 	"github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/what-changed/model"
 )
 
@@ -86,15 +89,7 @@ func (t *Changerator) VisitOperation(ctx context.Context, obj *v3.Operation) {
 
 		if len(changes.ParameterChanges) > 0 {
 			if len(obj.Parameters) > 0 {
-				usedParameters := make([]bool, len(obj.Parameters))
-				for i := range changes.ParameterChanges {
-					parameter := matchOperationParameterChange(obj.Parameters, changes.ParameterChanges[i], usedParameters, i)
-					if parameter == nil {
-						continue
-					}
-					nCtx = context.WithValue(ctx, v3.Context, changes.ParameterChanges[i])
-					parameter.Travel(nCtx, t)
-				}
+				t.visitParameters(ctx, obj.Parameters, changes.ParameterChanges)
 			} else {
 				nCtx = context.WithValue(ctx, v3.Context, changes.ParameterChanges)
 				PushChangesFromSlice(nCtx, obj, []*model.ParameterChanges{}, "", "")
@@ -113,24 +108,7 @@ func (t *Changerator) VisitOperation(ctx context.Context, obj *v3.Operation) {
 			}
 		}
 
-		if len(changes.SecurityRequirementChanges) > 0 {
-			if len(obj.Security) > 0 {
-				for i := range changes.SecurityRequirementChanges {
-					requirement := matchSecurityRequirementChange(obj.Security, changes.SecurityRequirementChanges[i], i)
-					if requirement == nil {
-						if i >= len(obj.Security) || obj.Security[i] == nil {
-							continue
-						}
-						requirement = obj.Security[i]
-					}
-					nCtx = context.WithValue(ctx, v3.Context, changes.SecurityRequirementChanges[i])
-					requirement.Travel(nCtx, t)
-				}
-			} else {
-				nCtx = context.WithValue(ctx, v3.Context, changes.SecurityRequirementChanges)
-				PushChangesFromSlice(nCtx, obj, []*model.SecurityRequirementChanges{}, "", "")
-			}
-		}
+		t.visitRequirements(ctx, obj, obj.Security, changes.SecurityRequirementChanges)
 
 		if changes.ExternalDocChanges != nil && obj.ExternalDocs != nil {
 			nCtx = context.WithValue(ctx, v3.Context, changes.ExternalDocChanges)
@@ -164,6 +142,17 @@ func (t *Changerator) VisitOperation(ctx context.Context, obj *v3.Operation) {
 	}
 }
 
+// Match against the revised owner before visiting nested schema and content
+// changes. A child node alone cannot identify its containing parameter.
+func (t *Changerator) visitParameters(ctx context.Context, params []*v3.Parameter, changes []*model.ParameterChanges) {
+	used := make([]bool, len(params))
+	for i, change := range changes {
+		if param := matchOperationParameterChange(params, change, used, i); param != nil {
+			param.Travel(context.WithValue(ctx, v3.Context, change), t)
+		}
+	}
+}
+
 func matchOperationParameterChange(
 	parameters []*v3.Parameter,
 	change *model.ParameterChanges,
@@ -187,11 +176,22 @@ func matchOperationParameterChange(
 	}
 
 	if changeName != "" {
-		if idx := findUnmatchedParameterIndex(parameters, used, func(parameter *v3.Parameter) bool {
-			return parameterName(parameter) == changeName
-		}); idx >= 0 {
-			used[idx] = true
-			return parameters[idx]
+		first := -1
+		for i, p := range parameters {
+			if used[i] || parameterName(p) != changeName {
+				continue
+			}
+			if first >= 0 {
+				if owner := sameNameParameterIndex(parameters, used, change); owner >= 0 {
+					first = owner
+				}
+				break
+			}
+			first = i
+		}
+		if first >= 0 {
+			used[first] = true
+			return parameters[first]
 		}
 	}
 
@@ -219,6 +219,71 @@ func matchOperationParameterChange(
 	return nil
 }
 
+// A query and a header can share a name. Use the edited parameter's
+// identity even when the edited keyword was removed. Annotation edits
+// have no contract use, so match their revised source position instead.
+func sameNameParameterIndex(parameters []*v3.Parameter, used []bool, change *model.ParameterChanges) int {
+	if change.PropertyChanges == nil {
+		return -1
+	}
+	for _, edit := range change.GetAllChanges() {
+		if edit == nil {
+			continue
+		}
+		// The comparator retains the right-hand field even when an
+		// annotation is removed and has no revised source coordinates.
+		if edit.NewObject != nil {
+			if idx := findUnmatchedParameterIndex(parameters, used, func(p *v3.Parameter) bool {
+				if parameterName(p) != change.Name || p.Value.GoLow() == nil {
+					return false
+				}
+				param := p.Value.GoLow()
+				switch edit.NewObject {
+				case param.GetDescription(), param.GetRequired(), param.GetDeprecated(), param.GetStyle(),
+					param.GetExplode(), param.GetAllowEmptyValue(), param.GetAllowReserved(), param.GetExample():
+					return true
+				}
+				return false
+			}); idx >= 0 {
+				return idx
+			}
+		}
+		for _, use := range edit.GetUses() {
+			if i := strings.LastIndex(use.Identity, "/parameters/"); i >= 0 {
+				location, _, ok := strings.Cut(use.Identity[i+len("/parameters/"):], "=")
+				if ok {
+					return findUnmatchedParameterIndex(parameters, used, func(p *v3.Parameter) bool {
+						return parameterName(p) == change.Name && parameterIn(p) == location
+					})
+				}
+			}
+		}
+		c := edit.Context
+		if c != nil && c.NewLine != nil && c.NewColumn != nil {
+			return findUnmatchedParameterIndex(parameters, used, func(p *v3.Parameter) bool {
+				return parameterName(p) == change.Name && p.Value.GoLow() != nil &&
+					containsParameterPosition(p.Value.GoLow().RootNode, *c.NewLine, *c.NewColumn)
+			})
+		}
+	}
+	return -1
+}
+
+func containsParameterPosition(n *yaml.Node, line, column int) bool {
+	if n == nil {
+		return false
+	}
+	if n.Line == line && n.Column == column {
+		return true
+	}
+	for _, child := range n.Content {
+		if containsParameterPosition(child, line, column) {
+			return true
+		}
+	}
+	return false
+}
+
 func findUnmatchedParameterIndex(parameters []*v3.Parameter, used []bool, match func(*v3.Parameter) bool) int {
 	for i := range parameters {
 		if used[i] || parameters[i] == nil {
@@ -239,6 +304,9 @@ func parameterChangeName(change *model.ParameterChanges) string {
 }
 
 func parameterChangeIn(change *model.ParameterChanges) string {
+	if change != nil && change.In != "" {
+		return change.In
+	}
 	if change == nil || change.PropertyChanges == nil {
 		return ""
 	}
