@@ -198,3 +198,37 @@ components:
 	require.Equal(t, owners[0], owners[1])
 	require.Equal(t, owners[0], owners[2])
 }
+
+func TestCallbackExtensionBesideSharedExample(t *testing.T) {
+	const before = `openapi: 3.1.0
+info: {title: Ledger, version: '1'}
+paths:
+  /subscribe:
+    post:
+      callbacks:
+        refresh:
+          '{$request.body#/url}':
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    examples: {sample: {$ref: '#/components/examples/Box'}}
+              responses: {'204': {description: done}}
+          x-color: green
+      responses: {'204': {description: accepted}}
+components:
+  examples:
+    Box: {value: 1}
+`
+	after := strings.NewReplacer("green", "blue", "value: 1", "value: 2").Replace(before)
+	_, changes := buildComparisonGraph(t, before, after)
+	require.Len(t, changes.GetAllChanges(), 2)
+	owners := map[string]string{}
+	for _, ch := range changes.GetAllChanges() {
+		owners[ch.Property] = ch.Path
+	}
+	require.Equal(t, map[string]string{
+		"x-color": "$.paths['/subscribe'].post.callbacks['refresh']",
+		"value":   "$.components.examples['Box']",
+	}, owners)
+}
