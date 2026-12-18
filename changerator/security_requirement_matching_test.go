@@ -175,5 +175,28 @@ func TestSingleLineSecurityScopeKeepsItsArraySlot(t *testing.T) {
 		_, changes := buildComparisonGraph(t, left, strings.Replace(left, `"read"`, `"read","write"`, 1))
 		require.Len(t, changes.SecurityRequirementChanges, 1)
 		assertSecurityRequirementPaths(t, changes.SecurityRequirementChanges[0], "$.security[1]")
+		_, removed := buildComparisonGraph(t, strings.Replace(left, `"read"`, `"read","write"`, 1), left)
+		require.Len(t, removed.SecurityRequirementChanges, 1)
+		assertSecurityRequirementPaths(t, removed.SecurityRequirementChanges[0], "$.security[1]")
+	}
+}
+
+func TestRemovedRequirementsBelongToOriginalSlots(t *testing.T) {
+	const document = `{"openapi":"3.1.0","info":{"title":"Auth","version":"1"},"paths":{},"security":`
+	for _, remaining := range []string{`{"apiKey":[]}`, ""} {
+		survivor := remaining
+		if survivor != "" {
+			survivor += ","
+		}
+		before := document + `[{"oauth":["read"]},` + survivor + `{"oauth":["write"]}]}`
+		c, report := buildComparisonGraph(t, before, document+"["+remaining+"]}")
+		require.Len(t, c.Changes, 2)
+		require.Len(t, report.SecurityRequirementChanges, 2)
+		assertSecurityRequirementPaths(t, report.SecurityRequirementChanges[0], "$.security[0]")
+		end := "$.security[1]"
+		if survivor != "" {
+			end = "$.security[2]"
+		}
+		assertSecurityRequirementPaths(t, report.SecurityRequirementChanges[1], end)
 	}
 }
