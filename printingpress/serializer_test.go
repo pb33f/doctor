@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/pb33f/doctor/model"
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi"
 	highbase "github.com/pb33f/libopenapi/datamodel/high/base"
 	"github.com/pb33f/libopenapi/orderedmap"
@@ -210,4 +211,18 @@ components:
 	artifact, ok := pp.schemaArtifacts.getByIdentity(schema)
 	require.True(t, ok)
 	assert.True(t, pp.schemaArtifacts.snapshot(artifact).highlighted)
+}
+
+func TestYamlToJSONPreservesNumbersInNestedExamples(t *testing.T) {
+	raw, err := yamlToJSON([]byte(`amounts: &values [2.50, 1.0e+3, 0x10, .5, "2.50", !!str 1.0, 18446744073709551616, 1e400, "1e400", !!str 1e400]
+copy: *values
+`))
+	require.NoError(t, err)
+	const values = `[2.50,1.0e+3,16,0.5,"2.50","1.0",18446744073709551616,1e400,"1e400","1e400"]`
+	assert.Equal(t, `{"amounts":`+values+`,"copy":`+values+`}`, raw)
+}
+
+func TestYAMLNodeToJSONPreservesNumericLookingStrings(t *testing.T) {
+	node := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "1.20"}
+	assert.Equal(t, `"1.20"`, yamlNodeToJSON(node))
 }

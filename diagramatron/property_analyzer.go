@@ -5,6 +5,7 @@ package diagramatron
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/pb33f/libopenapi/datamodel/high/base"
 )
@@ -104,28 +105,79 @@ func (pa *PropertyAnalyzer) DetermineVisibility(propertyName string, schema *bas
 
 // GenerateTypeString creates a type string with cardinality and optionality markers
 func (pa *PropertyAnalyzer) GenerateTypeString(schema *base.Schema, propertyName string, requiredMap map[string]bool) string {
+	baseType := pa.BaseTypeString(schema)
+	if pa.marksOptional(schema, requiredMap[propertyName]) {
+		baseType += "?"
+	}
+	return baseType
+}
+
+// primaryType selects the first non-null type in an OpenAPI 3.1 type list.
+// A null-only schema still describes null. Nullability is recorded separately.
+func primaryType(types []string) string {
+	for _, typ := range types {
+		if typ != "null" {
+			return typ
+		}
+	}
+	if len(types) > 0 {
+		return "null"
+	}
+	return ""
+}
+
+// BaseTypeString is the type GenerateTypeString writes, with no "?" mark.
+func (pa *PropertyAnalyzer) BaseTypeString(schema *base.Schema) string {
 	if schema == nil {
 		return "any"
 	}
-
-	baseType := "any"
-	if len(schema.Type) > 0 {
-		baseType = schema.Type[0]
-	}
-
-	if baseType == "array" {
+	if primaryType(schema.Type) == "array" {
 		itemType := pa.extractItemType(schema)
 		cardinality := pa.extractArrayCardinality(schema)
 		return fmt.Sprintf("%s%s[]", itemType, cardinality)
 	}
+	if len(schema.Type) > 0 {
+		return primaryType(schema.Type)
+	}
+	return "any"
+}
 
-	if !requiredMap[propertyName] {
-		if schema.Nullable == nil || !*schema.Nullable {
-			baseType += "?"
+// marksOptional says if GenerateTypeString adds "?". It does for an optional
+// scalar, but not for an array, and not when nullable: true is set. So "?"
+// is not a full record of optional. MermaidMember.Presence is.
+func (pa *PropertyAnalyzer) marksOptional(schema *base.Schema, required bool) bool {
+	if schema == nil || required {
+		return false
+	}
+	if primaryType(schema.Type) == "array" {
+		return false
+	}
+	return schema.Nullable == nil || !*schema.Nullable
+}
+
+// schemaNullable recognizes nullable: true (OpenAPI 3.0) and explicit
+// null types in a type list or an inline union branch (OpenAPI 3.1).
+func schemaNullable(schema *base.Schema) bool {
+	if schema == nil {
+		return false
+	}
+	if schema.Nullable != nil && *schema.Nullable {
+		return true
+	}
+	if len(schema.Type) > 0 {
+		return slices.Contains(schema.Type, "null")
+	}
+	for _, variants := range [][]*base.SchemaProxy{schema.AnyOf, schema.OneOf} {
+		for _, variant := range variants {
+			if variant == nil || variant.IsReference() {
+				continue
+			}
+			if branch := variant.Schema(); branch != nil && slices.Contains(branch.Type, "null") {
+				return true
+			}
 		}
 	}
-
-	return baseType
+	return false
 }
 
 func (pa *PropertyAnalyzer) extractItemType(schema *base.Schema) string {
@@ -138,7 +190,7 @@ func (pa *PropertyAnalyzer) extractItemType(schema *base.Schema) string {
 		if itemSchema != nil && itemSchema.Schema() != nil {
 			itemSchemaObj := itemSchema.Schema()
 			if len(itemSchemaObj.Type) > 0 {
-				return itemSchemaObj.Type[0]
+				return primaryType(itemSchemaObj.Type)
 			}
 			if itemSchema.IsReference() {
 				ref := itemSchema.GetReference()

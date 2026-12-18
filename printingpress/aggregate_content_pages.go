@@ -10,22 +10,32 @@ import (
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 )
 
-func (ap *AggregatePrintingPress) collectCatalogContentPages() []*ppmodel.ContentPage {
+// collectCatalogContentPages returns the guides of a directory build and its
+// home content (the docs folder top-level _index.md), when there is one.
+// Pages render before the API models are built. An operation embed finds its
+// operation in an index read from the catalog specs, only when a page has one.
+func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.CatalogSite) ([]*ppmodel.ContentPage, *ppmodel.ContentPage) {
 	if ap == nil || ap.config == nil {
-		return nil
+		return nil, nil
 	}
 	root := strings.TrimSpace(ap.config.ScanRoot)
 	if root == "" {
-		return nil
+		return nil, nil
 	}
 	pp := &PrintingPress{
 		engineConfig: &pressEngineConfig{
 			ContentDiscoveryEnabled: true,
+			GuidesFromDocsOnly:      ap.config.GuidesFromDocsOnly,
 			ContentBasePath:         root,
 			Logger:                  ap.config.Logger,
 		},
-		site: &ppmodel.Site{},
+		site: &ppmodel.Site{AppURL: ap.config.AppURL},
 	}
-	pp.collectContentPages()
-	return pp.site.ContentPages
+	if stack, err := ap.themeStack(); err == nil {
+		pp.contentTheme = stack
+	}
+	ap.embedHashes = make(map[string]string)
+	pp.operations = newCatalogOperationIndex(root, catalog, pp.warnContentPage, ap.embedHashes)
+	pages, _ := pp.resolveContentPagesForSite(ap.resolveSiteKind(catalog).IsDocs())
+	return splitContentHome(pages)
 }

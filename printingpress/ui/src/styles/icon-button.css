@@ -1,0 +1,27 @@
+/*
+ * icon-button.css. Rules outside every component scope, in the lowest layer
+ * (pp-base), so they reach icon buttons inside components and in dialogs on
+ * the body, and every page, theme or component rule wins over them.
+ *
+ * An icon button is a plain wa-button that holds one wa-icon (class
+ * pp-icon-button). It is as big as its icon and padding, not a form control:
+ * the icon takes the font size around it, and the button takes the colour
+ * around it, so a component or theme colours the button itself.
+ */
+@layer pp-base {
+    wa-button.pp-icon-button::part(base) {
+        width: auto;
+        height: auto;
+        aspect-ratio: auto;
+        padding: 0.5rem;
+        border: none;
+        background: none;
+        color: inherit;
+        font-size: inherit;
+    }
+
+    wa-button.pp-icon-button::part(base):hover {
+        background: none;
+        color: var(--pp-color-primary);
+    }
+}

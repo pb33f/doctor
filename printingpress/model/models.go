@@ -49,6 +49,18 @@ type Site struct {
 	Source             *SourceRef                      `json:"source,omitempty"`
 	IncludedSpecs      []*IncludedSpecAsset            `json:"-"`
 	HeaderContext      *SiteHeaderContext              `json:"headerContext,omitempty"`
+	// DocsSite is the docs site the reference is part of, in a docs build.
+	DocsSite *SiteDocsContext `json:"-"`
+	// Theme is the theme selection: a built-in theme name or a theme folder.
+	// Empty selects the default theme.
+	Theme string `json:"-"`
+	// SiteLayouts is the site's own layouts folder, which wins over the theme.
+	SiteLayouts string `json:"-"`
+	// AppURL is the address of the product the docs describe, for
+	// shortcodes that link into it.
+	AppURL string `json:"-"`
+	// TryIt enables the live editor only on generated operation pages.
+	TryIt bool `json:"-"`
 }
 
 // IncludedSpecAsset is a source specification file emitted with HTML docs.
@@ -73,13 +85,69 @@ type ContentPage struct {
 	Order       int                 `json:"order,omitempty"`
 	Hidden      bool                `json:"hidden,omitempty"`
 	Assets      []*ContentPageAsset `json:"-"`
+	// Section is the folder the page sits in, relative to the docs folder.
+	// Empty for a top-level page.
+	Section string `json:"section,omitempty"`
+	// SectionIndex marks a folder's _index.md: the landing page of Section.
+	SectionIndex bool `json:"sectionIndex,omitempty"`
+	// Tab names the top-level tab a section joins (from _index.md).
+	Tab string `json:"tab,omitempty"`
+	// Icon is a short icon name a theme may draw.
+	Icon string `json:"icon,omitempty"`
+	// SourceRelPath is the source file relative to its content folder.
+	SourceRelPath string `json:"-"`
+	// Audience says who the page is for: everyone, agents only or humans only.
+	Audience ContentAudience `json:"audience,omitempty"`
+	// MarkdownHref is the page.md file agents read. Empty for a humans-only page.
+	MarkdownHref string `json:"markdownHref,omitempty"`
+	// Markdown is the page.md text: the page as clean Markdown for agents.
+	Markdown string `json:"-"`
+	// Action is the one thing to do after reading the page, from front
+	// matter. Nil when the page names none.
+	Action *ContentPageAction `json:"action,omitempty"`
+	// Params are the page's values for the theme, from front matter. The
+	// engine reads none of them.
+	Params map[string]string `json:"-"`
+}
+
+// ContentPageAction is a page's action: a label and a link, as written. Href
+// is a URL, or a route of the product the docs describe.
+type ContentPageAction struct {
+	Label string `json:"label"`
+	Href  string `json:"href"`
+	Icon  string `json:"icon,omitempty"`
+}
+
+// ContentAudience says who a content page or block is for. Audience controls
+// presentation, not secrecy: every output is public.
+type ContentAudience string
+
+const (
+	// ContentAudienceAll is the default: HTML for humans and page.md for agents.
+	ContentAudienceAll ContentAudience = ""
+	// ContentAudienceAgents writes only page.md and llms entries. No HTML.
+	ContentAudienceAgents ContentAudience = "agents"
+	// ContentAudienceHumans writes only HTML. No page.md.
+	ContentAudienceHumans ContentAudience = "humans"
+)
+
+// ForAgents reports whether agents read it.
+func (a ContentAudience) ForAgents() bool {
+	return a != ContentAudienceHumans
+}
+
+// ForHumans reports whether humans read it.
+func (a ContentAudience) ForHumans() bool {
+	return a != ContentAudienceAgents
 }
 
 // ContentPageAsset is a local or remote image copied into the generated docs.
 type ContentPageAsset struct {
-	Href       string `json:"href"`
-	SourcePath string `json:"-"`
-	Data       []byte `json:"-"`
+	// Audience records which rendered variants actually use the file.
+	Audience   ContentAudience `json:"-"`
+	Href       string          `json:"href"`
+	SourcePath string          `json:"-"`
+	Data       []byte          `json:"-"`
 }
 
 // LLMOutputConfig controls LLM-oriented aggregate text artifacts for a site.
@@ -269,9 +337,12 @@ type NavOperation struct {
 
 // NavModelGroup is a group of models of the same component type for navigation.
 type NavModelGroup struct {
-	Name         string           `json:"name"`
-	TypeSlug     string           `json:"typeSlug"`
-	Models       []*NavModel      `json:"models"`
+	Name     string      `json:"name"`
+	TypeSlug string      `json:"typeSlug"`
+	Models   []*NavModel `json:"models"`
+	// Tags groups Models by the tags of the operations that use them, in the
+	// operation tag tree's order. It is empty when the API has no tags.
+	Tags         []*NavModelTag   `json:"tags,omitempty"`
 	CardMinWidth int              `json:"cardMinWidth,omitempty"`
 	Counts       *ViolationCounts `json:"counts,omitempty"`
 }
@@ -281,6 +352,24 @@ func (g *NavModelGroup) CardGridStyle() string {
 		return ""
 	}
 	return fmt.Sprintf("--pp-model-card-min: %dpx;", g.CardMinWidth)
+}
+
+// NavModelTag is one tag in a model group's tag tree: the models that sit
+// under that tag, and the child tags that hold models.
+type NavModelTag struct {
+	Name     string         `json:"name"`
+	Summary  string         `json:"summary,omitempty"`
+	Slug     string         `json:"slug"`
+	Children []*NavModelTag `json:"children,omitempty"`
+	Models   []*NavModel    `json:"models,omitempty"`
+}
+
+// DisplayName returns Summary if set, otherwise Name.
+func (t *NavModelTag) DisplayName() string {
+	if t.Summary != "" {
+		return t.Summary
+	}
+	return t.Name
 }
 
 // NavModel is a lightweight reference to a model for navigation.
@@ -311,12 +400,12 @@ type OperationPage struct {
 	Deprecated            bool
 	Slug                  string
 	Parameters            []*ParameterInfo
-	ParametersJSON        string `json:"-"` // pre-serialized for Lit component; excluded from JSON writer
+	ParametersJSON        string `json:"-"` // Deprecated: Use Parameters directly. This field is no longer populated.
 	RequestBody           *RequestBodyInfo
 	Responses             []*ResponseInfo
-	ResponsesJSON         string `json:"-"` // pre-serialized for Lit component; excluded from JSON writer
+	ResponsesJSON         string `json:"-"` // Deprecated: Use Responses directly. This field is no longer populated.
 	CommonHeaders         []*HeaderInfo
-	CommonHeadersJSON     string `json:"-"` // pre-serialized for templ rendering
+	CommonHeadersJSON     string `json:"-"` // Deprecated: Use CommonHeaders directly. This field is no longer populated.
 	Security              []*SecurityRequirement
 	SecurityGroups        []*SecurityRequirementGroup `json:"securityGroups,omitempty"`
 	HasSecurityOverride   bool                        `json:"-"`
@@ -329,9 +418,9 @@ type OperationPage struct {
 	PathExtensions        []*ExtensionEntry `json:"pathExtensions,omitempty"`
 	PathExtensionsJSON    string            `json:"-"`
 	Callbacks             []*CallbackInfo   `json:"callbacks,omitempty"`
-	CallbacksJSON         string            `json:"-"` // pre-serialized for Lit component
+	CallbacksJSON         string            `json:"-"` // Deprecated: Use Callbacks directly. This field is no longer populated.
 	SchemaJSON            string            // full operation rendered as JSON for cowboy-components
-	SchemaHighlightedHTML string            `json:"-"` // chroma output, templ only
+	SchemaHighlightedHTML string            `json:"-"` // chroma output, for the page template
 	RawYAML               string            `json:"-"` // re-rendered YAML from Render(), for raw viewer
 	SourceLine            int               `json:"-"` // 1-based YAML line number of the operation
 	Location              string            `json:"-"` // source file path for multi-file specs
@@ -341,6 +430,22 @@ type OperationPage struct {
 	Problems              []*PageProblem
 	Slices                map[string]*YamlSlice
 	AsyncAPI              *AsyncAPIOperationInfo `json:"asyncapi,omitempty"`
+	Content               *OperationContent      `json:"-"` // server-written content sections, for the page template
+}
+
+// OperationContent is the markup the server writes for the content sections
+// of an operation page. An empty field means the section draws nothing.
+type OperationContent struct {
+	// TryItJSON contains request inputs for the opt-in editor.
+	TryItJSON             string
+	RequestBody           string
+	RequestBodyExtensions string
+	Responses             string
+	Parameters            string
+	Curl                  string
+	Callbacks             string
+	Extensions            string
+	PathExtensions        string
 }
 
 // OperationCrossRefs holds cross-reference information for an operation.
@@ -395,6 +500,7 @@ type AsyncAPIModelInfo struct {
 	Messages    []*AsyncAPIMessageRef     `json:"messages,omitempty"`
 	Channel     *AsyncAPIChannelRef       `json:"channel,omitempty"`
 	Content     []*MediaTypeInfo          `json:"content,omitempty"`
+	ContentHTML string                    `json:"-"` // the server-written pp-media-type-selector of a message
 	Schemas     []*AsyncAPISchemaSurface  `json:"schemas,omitempty"`
 	Bindings    []string                  `json:"bindings,omitempty"`
 	Examples    []*AsyncAPIMessageExample `json:"examples,omitempty"`
@@ -419,6 +525,9 @@ type AsyncAPIMessageExample struct {
 
 // ParameterInfo holds operation parameter data.
 type ParameterInfo struct {
+	// Style and Explode retain the resolved OpenAPI serialization settings.
+	Style            string            `json:"-"`
+	Explode          *bool             `json:"-"`
 	Name             string            `json:"name"`
 	In               string            `json:"in"`
 	Description      string            `json:"description"`
@@ -454,12 +563,20 @@ type RequestBodyInfo struct {
 	ExtensionsJSON string            `json:"-"`
 }
 
+// MediaTypeName returns the lowercase media type without parameters for
+// comparison. Keep the original spelling and parameters in HTTP headers.
+func MediaTypeName(mediaType string) string {
+	kind, _, _ := strings.Cut(mediaType, ";")
+	return strings.ToLower(strings.TrimSpace(kind))
+}
+
 // MediaTypeInfo holds a single media type entry.
 type MediaTypeInfo struct {
 	MediaType             string            `json:"mediaType"`
 	SchemaJSON            string            `json:"schemaJson"`
-	SchemaHighlightedHTML string            `json:"-"` // chroma output, templ only
+	SchemaHighlightedHTML string            `json:"-"` // chroma output, for the page template
 	MermaidDiagram        string            `json:"mermaidDiagram,omitempty"`
+	ClassDiagram          *ClassDiagram     `json:"classDiagram,omitempty"` // the same diagram as data, for the card renderer
 	SchemaFormat          string            `json:"schemaFormat,omitempty"`
 	RawSchemaJSON         string            `json:"rawSchemaJson,omitempty"`
 	RawSchemaYAML         string            `json:"rawSchemaYaml,omitempty"`
@@ -546,7 +663,12 @@ type ModelPage struct {
 	Description              string
 	DescHTML                 string
 	SchemaJSON               string // JSON representation for cowboy-components rendering
-	SchemaHighlightedHTML    string `json:"-"` // chroma output, templ only
+	SchemaHighlightedHTML    string `json:"-"` // chroma output, for the page template
+	ContentHTML              string `json:"-"` // the server-written content of pp-model-page, when it writes this shape
+	ContentWritten           bool   `json:"-"` // the server wrote the content (it may draw nothing)
+	SecuritySchemeHTML       string `json:"-"` // the server-written pp-security-scheme, for a security scheme page
+	ExtensionsHTML           string `json:"-"` // the server-written pp-extensions of the model
+	CrossRefsHTML            string `json:"-"` // the server-written pp-cross-refs
 	RawYAML                  string `json:"-"` // re-rendered YAML from Render(), for raw viewer
 	SchemaRawYAML            string `json:"-"` // schema-only YAML for inline viewer (parameters, headers)
 	SchemaRawJSON            string `json:"-"` // schema-only JSON for inline viewer (parameters, headers)
@@ -559,17 +681,18 @@ type ModelPage struct {
 	Extensions               []*ExtensionEntry
 	ExtensionsJSON           string `json:"-"`
 	CrossRefs                *ModelCrossRefs
-	CrossRefsJSON            string `json:"-"`
-	MermaidDiagram           string `json:"-"` // mermaid class diagram DSL; empty if no relationships
-	GraphJSON                string `json:"-"` // pre-filtered dependency subgraph for explorer
-	GraphNodeID              string `json:"-"` // exact JSONPath node ID for POV focus
-	LayoutMode               string `json:"-"` // simple, stacked, or split
-	EstimatedBodyHeight      int    `json:"-"`
-	EstimatedSplitHeight     int    `json:"-"`
-	EstimatedCrossRefsHeight int    `json:"-"`
-	PropertyCount            int    `json:"-"`
-	RequiredCount            int    `json:"-"`
-	HasExamplePayload        bool   `json:"-"`
+	CrossRefsJSON            string        `json:"-"`
+	MermaidDiagram           string        `json:"-"` // mermaid class diagram DSL; empty if no relationships
+	ClassDiagram             *ClassDiagram `json:"-"` // the same diagram as data, for the card renderer
+	GraphJSON                string        `json:"-"` // pre-filtered dependency subgraph for explorer
+	GraphNodeID              string        `json:"-"` // exact JSONPath node ID for POV focus
+	LayoutMode               string        `json:"-"` // simple, stacked, or split
+	EstimatedBodyHeight      int           `json:"-"`
+	EstimatedSplitHeight     int           `json:"-"`
+	EstimatedCrossRefsHeight int           `json:"-"`
+	PropertyCount            int           `json:"-"`
+	RequiredCount            int           `json:"-"`
+	HasExamplePayload        bool          `json:"-"`
 	Counts                   ViolationCounts
 	Problems                 []*PageProblem
 	Slices                   map[string]*YamlSlice

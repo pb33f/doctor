@@ -1,35 +1,42 @@
-import {LitElement, html, nothing} from 'lit';
+import {html, nothing, type PropertyValues} from 'lit';
 import {customElement, property, state, query} from 'lit/decorators.js';
-import {ExplorerComponent} from '@pb33f/cowboy-components/components/visualizer/explorer.js';
-import {ExplorerNodeClicked} from '@pb33f/cowboy-components/events/doctor.js';
-import {createElkLayoutWorker} from '../../elk-layout-worker-inline.js';
+// The explorer imports the method tags and paths its nodes draw.
+import {ExplorerComponent, ExplorerNodeClicked} from '@pb33f/printing-press-components/explorer/explorer.js';
 import {createGraphDependentWorker} from '../../graph-dependent-worker-inline.js';
+import {readPreference, savePreference} from '../../utils/preferences.js';
 import {ensureModelGraphVisualization} from '../../utils/model-visualization.js';
 import {docHref} from '../../utils/doc-links.js';
-import styles from './focused-explorer.css.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
+import {elementID, iconButton} from '../../utils/icon-button.js';
+import {openExpandedDialog} from '../../utils/expanded-dialog.js';
 
-// Set worker factories before any explorer element is created
-ExplorerComponent.elkWorkerFactory = createElkLayoutWorker;
+/** True when a mutation adds or removes a data script. */
+function touchesDataScript(record: MutationRecord): boolean {
+    return [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof HTMLScriptElement && node.matches('script.pp-graph-data'));
+}
+
+// The component library supplies its own in-process ELK layout worker.
 ExplorerComponent.graphDependentWorkerFactory = createGraphDependentWorker;
 
 @customElement('pp-focused-explorer')
-export class PpFocusedExplorer extends LitElement {
-    static styles = styles;
+export class PpFocusedExplorer extends LightElement {
+    protected static keepChildren = true;
 
     @property({attribute: 'node-id'}) nodeId = '';
     @property() name = '';
-    @query('pb33f-explorer') private explorer!: ExplorerComponent;
+    @query('pp-explorer') private explorer!: ExplorerComponent;
     @query('.explorer-container') private explorerContainer!: HTMLDivElement;
     @state() private graphData: any = null;
-    @state() private explorerHidden = localStorage.getItem('pp-explorer-hidden') === 'true';
+    @state() private explorerHidden = readPreference('pp-explorer-hidden') ?? false;
 
     private _readyPoll = 0;
     private _readyTimeout = 0;
     private expandedDialog: HTMLElement | null = null;
+    private readonly ids = elementID('pp-focused-explorer');
     private _initializedExplorer: ExplorerComponent | null = null;
     private _fitRaf = 0;
     private _visibilityResizeObserver: ResizeObserver | null = null;
-    private _tabShowHandler: ((event: Event) => void) | null = null;
+    private tabEvents?: AbortController;
     private embeddedDataObserver: MutationObserver | null = null;
     private visualizationLoaded = false;
     private readonly _handleExplorerNodeClick = (event: Event) => {
@@ -42,7 +49,7 @@ export class PpFocusedExplorer extends LitElement {
     };
 
     private hydrateEmbeddedData() {
-        const scriptEl = this.querySelector('script.pp-graph-data');
+        const scriptEl = this.querySelector(':scope > script.pp-graph-data');
         if (!scriptEl?.textContent) {
             this.graphData = null;
             return;
@@ -57,11 +64,16 @@ export class PpFocusedExplorer extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         setTimeout(() => {
-            this.embeddedDataObserver = new MutationObserver(() => {
-                this.hydrateEmbeddedData();
+            if (!this.isConnected || this.embeddedDataObserver) return;
+            // The component renders into itself, so only a change to its
+            // data script is a reason to read the data again.
+            this.embeddedDataObserver = new MutationObserver((records) => {
+                if (records.some(touchesDataScript)) {
+                    this.hydrateEmbeddedData();
+                }
             });
             this.embeddedDataObserver.observe(this, {childList: true});
-            if (!this.closest('sl-tab-group')) {
+            if (!this.closest('wa-tab-group')) {
                 void this.loadVisualizationData();
             }
         }, 0);
@@ -77,10 +89,8 @@ export class PpFocusedExplorer extends LitElement {
         this.embeddedDataObserver = null;
         this._visibilityResizeObserver?.disconnect();
         this._visibilityResizeObserver = null;
-        if (this._tabShowHandler) {
-            this.closest('sl-tab-group')?.removeEventListener('sl-tab-show', this._tabShowHandler);
-            this._tabShowHandler = null;
-        }
+        this.tabEvents?.abort();
+        this.tabEvents = undefined;
         this.expandedDialog?.remove();
         this.expandedDialog = null;
     }
@@ -103,18 +113,18 @@ export class PpFocusedExplorer extends LitElement {
             this._visibilityResizeObserver.observe(this);
         }
 
-        if (!this._tabShowHandler) {
-            const panel = this.closest('sl-tab-panel');
+        if (!this.tabEvents) {
+            const panel = this.closest('wa-tab-panel');
             const panelName = panel?.getAttribute('name');
-            this._tabShowHandler = (event: Event) => {
+            this.tabEvents = new AbortController();
+            this.closest('wa-tab-group')?.addEventListener('wa-tab-show', (event: Event) => {
                 const detail = (event as CustomEvent<{ name?: string }>).detail;
                 if (!panelName || detail?.name !== panelName) return;
                 void this.loadVisualizationData().then(() => {
                     this._ensureExplorerReady();
                     this._scheduleViewportRefresh();
                 });
-            };
-            this.closest('sl-tab-group')?.addEventListener('sl-tab-show', this._tabShowHandler);
+            }, {signal: this.tabEvents.signal});
         }
     }
 
@@ -287,7 +297,7 @@ export class PpFocusedExplorer extends LitElement {
 
     private toggleExplorer() {
         this.explorerHidden = !this.explorerHidden;
-        localStorage.setItem('pp-explorer-hidden', String(this.explorerHidden));
+        savePreference('pp-explorer-hidden', this.explorerHidden);
         if (this.explorerHidden) {
             this._initializedExplorer = null;
             return;
@@ -318,41 +328,7 @@ export class PpFocusedExplorer extends LitElement {
             this.expandedDialog.remove();
         }
 
-        const dialog = document.createElement('sl-dialog');
-        dialog.label = 'DEPENDENCY EXPLORER';
-        if (this.name) {
-            dialog.addEventListener('sl-after-show', () => {
-                const titleEl = dialog.shadowRoot?.querySelector('[part="title"]');
-                if (titleEl) {
-                    titleEl.textContent = 'DEPENDENCY EXPLORER: ';
-                    const span = document.createElement('span');
-                    span.style.color = 'var(--primary-color)';
-                    span.style.textTransform = 'none';
-                    span.textContent = this.name;
-                    titleEl.appendChild(span);
-                }
-            });
-        }
-        dialog.classList.add('pp-expanded-diagram-dialog');
-        this.expandedDialog = dialog;
-
-        const toolbar = document.createElement('div');
-        toolbar.className = 'expanded-toolbar';
-
-        const wrapTooltip = (el: HTMLElement, tip: string) => {
-            const tooltip = document.createElement('sl-tooltip');
-            tooltip.setAttribute('content', tip);
-            tooltip.appendChild(el);
-            return tooltip;
-        };
-        const makeIconBtn = (iconName: string, label: string, tip: string, handler: () => void) => {
-            const btn = document.createElement('sl-icon-button');
-            btn.setAttribute('name', iconName);
-            btn.setAttribute('label', label);
-            btn.addEventListener('click', handler);
-            return wrapTooltip(btn, tip);
-        };
-        const modalExplorer = document.createElement('pb33f-explorer') as ExplorerComponent;
+        const modalExplorer = document.createElement('pp-explorer');
         modalExplorer.embeddedMode = true;
         modalExplorer.renderEqualizer = false;
         modalExplorer.hideExamples = true;
@@ -364,72 +340,64 @@ export class PpFocusedExplorer extends LitElement {
             modalExplorer.disablePovMode = false;
         }
 
-        toolbar.appendChild(makeIconBtn('zoom-in', 'Zoom In', 'zoom in', () => modalExplorer.zoomIn()));
-        toolbar.appendChild(makeIconBtn('zoom-out', 'Zoom Out', 'zoom out', () => modalExplorer.zoomOut()));
-        toolbar.appendChild(makeIconBtn('arrow-clockwise', 'Rotate', 'rotate layout', () => modalExplorer.rotate()));
-        toolbar.appendChild(makeIconBtn('x-diamond', 'Reset View', 'reset view', () => {
-            (modalExplorer as any).direction = 'RIGHT';
-            const graphData = this._cloneGraphData();
-            if (!graphData) return;
-            modalExplorer.updateGraphResponse(graphData);
-        }));
-        const diagramArea = document.createElement('div');
-        diagramArea.className = 'expanded-diagram-area';
-        diagramArea.appendChild(modalExplorer);
-
-        dialog.appendChild(toolbar);
-        dialog.appendChild(diagramArea);
-
-        // Load graph data into modal explorer after it's in the DOM
-        dialog.addEventListener('sl-after-show', () => {
-            const graphData = this._cloneGraphData();
-            if (!graphData) return;
-            modalExplorer.updateGraphResponse(graphData);
+        this.expandedDialog = openExpandedDialog({
+            title: 'Dependency explorer',
+            name: this.name,
+            buttons: [
+                {icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => modalExplorer.zoomIn()},
+                {icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => modalExplorer.zoomOut()},
+                {icon: 'arrow-clockwise', label: 'Rotate', tip: 'Rotate layout', onClick: () => modalExplorer.rotate()},
+                {icon: 'x-diamond', label: 'Reset View', tip: 'Reset view', onClick: () => {
+                    (modalExplorer as any).direction = 'RIGHT';
+                    const graphData = this._cloneGraphData();
+                    if (!graphData) return;
+                    modalExplorer.updateGraphResponse(graphData);
+                }},
+            ],
+            content: modalExplorer,
+            // Load graph data into the modal explorer once it is in the DOM.
+            onShown: () => {
+                const graphData = this._cloneGraphData();
+                if (!graphData) return;
+                modalExplorer.updateGraphResponse(graphData);
+            },
+            onClosed: () => {
+                this.expandedDialog = null;
+            },
         });
-
-        dialog.addEventListener('sl-hide', (e: Event) => {
-            if (e.target !== dialog) return;
-            document.body.classList.remove('pp-dialog-open');
-            this.expandedDialog?.remove();
-            this.expandedDialog = null;
-        });
-
-        document.body.classList.add('pp-dialog-open');
-        document.body.appendChild(dialog);
-        requestAnimationFrame(() => (dialog as any).show());
     }
 
     renderToolbar() {
+        const ids = this.ids;
         return html`
             <div class="toolbar">
-                <sl-tooltip content=${this.explorerHidden ? 'show explorer' : 'hide explorer'}>
-                    <sl-icon-button name=${this.explorerHidden ? 'eye-slash' : 'eye'}
-                        label=${this.explorerHidden ? 'Show Explorer' : 'Hide Explorer'}
-                        class=${this.explorerHidden ? 'hide-toggle hidden' : 'hide-toggle'}
-                        @click=${this.toggleExplorer}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="zoom in">
-                    <sl-icon-button name="zoom-in" label="Zoom In"
-                        @click=${this.zoomIn}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="zoom out">
-                    <sl-icon-button name="zoom-out" label="Zoom Out"
-                        @click=${this.zoomOut}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="rotate layout">
-                    <sl-icon-button name="arrow-clockwise" label="Rotate"
-                        @click=${this.rotate}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="reset view">
-                    <sl-icon-button name="x-diamond" label="Reset View"
-                        @click=${this.resetView}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="expand fullscreen">
-                    <sl-icon-button name="arrows-fullscreen" label="Expand"
-                        @click=${this.openExpanded}></sl-icon-button>
-                </sl-tooltip>
+                ${iconButton({id: `${ids}-hide`, icon: this.explorerHidden ? 'eye-slash' : 'eye',
+                    label: this.explorerHidden ? 'Show Explorer' : 'Hide Explorer',
+                    tip: this.explorerHidden ? 'Show explorer' : 'Hide explorer',
+                    className: this.explorerHidden ? 'hide-toggle hidden' : 'hide-toggle', onClick: () => this.toggleExplorer()})}
+                ${iconButton({id: `${ids}-zoom-in`, icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => this.zoomIn()})}
+                ${iconButton({id: `${ids}-zoom-out`, icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => this.zoomOut()})}
+                ${iconButton({id: `${ids}-rotate`, icon: 'arrow-clockwise', label: 'Rotate', tip: 'Rotate layout', onClick: () => this.rotate()})}
+                ${iconButton({id: `${ids}-reset`, icon: 'x-diamond', label: 'Reset View', tip: 'Reset view', onClick: () => this.resetView()})}
+                ${iconButton({id: `${ids}-expand`, icon: 'arrows-fullscreen', label: 'Expand', tip: 'Expand fullscreen', onClick: () => this.openExpanded()})}
             </div>
         `;
+    }
+
+    // The page adds the graph data as a script inside this element. On the first
+    // render, drop only the server frame, keep that script, and stop being
+    // server markup, so the base class does not clear the element.
+    protected willUpdate(changed: PropertyValues): void {
+        if (!this.hasUpdated && this.hasAttribute('data-pp-ssr')) {
+            this.querySelectorAll(':scope > :not(script)').forEach((node) => node.remove());
+            this.removeAttribute('data-pp-ssr');
+        }
+        super.willUpdate(changed);
+    }
+
+    // The server wrote a frame at the drawn size; keep it until the graph arrives.
+    protected canReplaceServerMarkup(): boolean {
+        return !!this.graphData;
     }
 
     render() {
@@ -437,17 +405,17 @@ export class PpFocusedExplorer extends LitElement {
         if (this.explorerHidden) {
             return html`
                 <div class="explorer-wrapper">
-                    <h2>DEPENDENCY EXPLORER</h2>
+                    <h2 class="pp-caps">Dependency explorer</h2>
                     ${this.renderToolbar()}
                 </div>
             `;
         }
         return html`
             <div class="explorer-wrapper">
-                <h2>DEPENDENCY EXPLORER</h2>
+                <h2 class="pp-caps">Dependency explorer</h2>
                 ${this.renderToolbar()}
                 <div class="explorer-container">
-                    <pb33f-explorer @explorerNodeClicked=${this._handleExplorerNodeClick}></pb33f-explorer>
+                    <pp-explorer @explorerNodeClicked=${this._handleExplorerNodeClick}></pp-explorer>
                 </div>
             </div>
         `;

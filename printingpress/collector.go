@@ -405,10 +405,6 @@ func (pp *PrintingPress) collectOperation(method, path string, op *v3.Operation,
 		pp.collectParameters(pi.Parameters, piOrigin, piBundledLine),
 	)
 
-	if len(page.Parameters) > 0 {
-		page.ParametersJSON = render.MustJSON(page.Parameters)
-	}
-
 	// Request body
 	if op.RequestBody != nil {
 		page.RequestBody = pp.collectRequestBody(op.RequestBody, piOrigin, piBundledLine)
@@ -421,22 +417,20 @@ func (pp *PrintingPress) collectOperation(method, path string, op *v3.Operation,
 
 	if len(page.Responses) > 0 {
 		page.CommonHeaders = computeCommonHeaders(page.Responses)
-		if len(page.CommonHeaders) > 0 {
-			page.CommonHeadersJSON = render.MustJSON(page.CommonHeaders)
-		}
-		page.ResponsesJSON = render.MustJSON(page.Responses)
 	}
 
-	// Servers
-	if op.Servers != nil {
-		for _, srv := range op.Servers {
-			if srv.Value != nil {
-				page.Servers = append(page.Servers, &ServerInfo{
-					URL:         srv.Value.URL,
-					Description: srv.Value.Description,
-					Variables:   collectDoctorServerVariables(srv.Variables),
-				})
-			}
+	// Path servers override the document defaults unless the operation supplies its own.
+	servers := op.Servers
+	if len(servers) == 0 {
+		servers = pi.Servers
+	}
+	for _, srv := range servers {
+		if srv != nil && srv.Value != nil {
+			page.Servers = append(page.Servers, &ServerInfo{
+				URL:         srv.Value.URL,
+				Description: srv.Value.Description,
+				Variables:   collectDoctorServerVariables(srv.Variables),
+			})
 		}
 	}
 
@@ -476,9 +470,6 @@ func (pp *PrintingPress) collectOperation(method, path string, op *v3.Operation,
 	// Callbacks
 	if op.Callbacks != nil {
 		page.Callbacks = pp.collectCallbacks(op.Callbacks)
-		if len(page.Callbacks) > 0 {
-			page.CallbacksJSON = render.MustJSON(page.Callbacks)
-		}
 	}
 
 	// Serialize full operation to YAML + JSON for cowboy-components and raw viewer
@@ -512,6 +503,8 @@ func (pp *PrintingPress) collectParameters(params []*v3.Parameter, piOrigin *bun
 			continue
 		}
 		pi := &ParameterInfo{
+			Style:       p.Value.Style,
+			Explode:     p.Value.Explode,
 			Name:        p.Value.Name,
 			In:          p.Value.In,
 			Description: p.Value.Description,
@@ -534,15 +527,10 @@ func (pp *PrintingPress) collectParameters(params []*v3.Parameter, piOrigin *bun
 		var paramSchema *highbase.Schema
 		if p.Value.Schema != nil {
 			paramSchema = p.Value.Schema.Schema()
-			if paramSchema != nil {
-				jsonStr, err := paramSchema.MarshalJSON()
-				if err == nil {
-					pi.SchemaJSON = string(jsonStr)
-				}
-			}
+			pi.SchemaJSON = pp.captureSchemaJSON(paramSchema)
 		}
 		if isComplexSchema(paramSchema) {
-			pi.MockJSON = pp.generateMock(p.Value)
+			pi.MockJSON = pp.collectJSONMock(p.Value, paramSchema, "")
 		}
 		// Collect named examples
 		if p.Examples != nil {
@@ -556,12 +544,8 @@ func (pp *PrintingPress) collectParameters(params []*v3.Parameter, piOrigin *bun
 					pi.ExternalExamples[pair.Key()] = ex.Value.ExternalValue
 				}
 				if ex != nil && ex.Value != nil && ex.Value.Value != nil {
-					yamlBytes, err := yaml.Marshal(ex.Value.Value)
-					if err == nil {
-						jsonStr, err := yamlToJSON(yamlBytes)
-						if err == nil {
-							pi.Examples[pair.Key()] = jsonStr
-						}
+					if value, err := marshalYAMLJSON(ex.Value.Value, false); err == nil {
+						pi.Examples[pair.Key()] = value
 					}
 				}
 			}
@@ -663,7 +647,7 @@ func (pp *PrintingPress) collectMediaType(mediaTypeName string, mt *v3.MediaType
 		sch = mt.SchemaProxy.Value.Schema()
 		if sch != nil {
 			// Detect array schemas with $ref items (e.g. type: array, items: $ref: ...)
-			if len(sch.Type) > 0 && sch.Type[0] == "array" && sch.Items != nil && sch.Items.IsA() {
+			if contentSchemaType(sch.Type).Is("array") && sch.Items != nil && sch.Items.IsA() && sch.Items.A != nil {
 				mti.IsArray = true
 				if sch.Items.A.IsReference() {
 					mti.ItemsRef = pp.resolveComponentLink(sch.Items.A.GetReference())
@@ -691,29 +675,8 @@ func (pp *PrintingPress) collectMediaType(mediaTypeName string, mt *v3.MediaType
 			if ex == nil || ex.Value == nil || ex.Value.Value == nil {
 				continue
 			}
-			yamlBytes, err := yaml.Marshal(ex.Value.Value)
-			if err != nil {
-				continue
-			}
-			switch lang {
-			case "yaml":
-				mti.Examples[pair.Key()] = string(yamlBytes)
-			case "xml":
-				var decoded any
-				if yaml.Unmarshal(yamlBytes, &decoded) != nil {
-					continue
-				}
-				if s, ok := decoded.(string); ok && strings.HasPrefix(strings.TrimSpace(s), "<") {
-					mti.Examples[pair.Key()] = s
-				} else {
-					// TODO: awaiting renderer.XML / RenderXML support in libopenapi
-					_ = decoded
-				}
-			default:
-				jsonStr, jsonErr := yamlToJSON(yamlBytes)
-				if jsonErr == nil {
-					mti.Examples[pair.Key()] = jsonStr
-				}
+			if value := mediaExample(lang, ex.Value.Value, false); value != "" {
+				mti.Examples[pair.Key()] = value
 			}
 		}
 	}
@@ -721,13 +684,13 @@ func (pp *PrintingPress) collectMediaType(mediaTypeName string, mt *v3.MediaType
 		if mti.Examples == nil {
 			mti.Examples = make(map[string]string)
 		}
-		if value := yamlNodeToJSON(mt.Value.Example); value != "" {
+		if value := mediaExample(lang, mt.Value.Example, true); value != "" {
 			mti.Examples["Example"] = value
 		}
 	}
 
 	if isComplexSchema(sch) {
-		mti.MockJSON = pp.generateMockAs(mt.Value, "json")
+		mti.MockJSON = pp.collectJSONMock(mt.Value, sch, "")
 		switch lang {
 		case "yaml":
 			mti.MockYAML = pp.generateMockAs(mt.Value, "yaml")
@@ -739,6 +702,28 @@ func (pp *PrintingPress) collectMediaType(mediaTypeName string, mt *v3.MediaType
 	return mti
 }
 
+// mediaExample uses the declared media type for named and inline examples.
+// XML and YAML strings already contain the text to display and send.
+func mediaExample(lang string, node *yaml.Node, pretty bool) string {
+	switch lang {
+	case "xml":
+		var text string
+		if node.Decode(&text) == nil {
+			return text
+		}
+		return ""
+	case "yaml":
+		if node.Kind == yaml.ScalarNode && node.Tag == "!!str" {
+			return node.Value
+		}
+		data, _ := yaml.Marshal(node)
+		return string(data)
+	default:
+		value, _ := marshalYAMLJSON(node, pretty)
+		return value
+	}
+}
+
 func (pp *PrintingPress) captureSchemaJSON(schema *highbase.Schema) string {
 	if schema == nil {
 		return ""
@@ -748,11 +733,20 @@ func (pp *PrintingPress) captureSchemaJSON(schema *highbase.Schema) string {
 			return pp.schemaArtifacts.snapshot(artifact).jsonStr
 		}
 	}
-	jsonBytes, err := schema.MarshalJSON()
+	// MarshalYAML renders the same schema nodes as MarshalJSON, with
+	// the original numeric text still available for examples and defaults.
+	rendered, err := schema.MarshalYAML()
 	if err != nil {
 		return ""
 	}
-	jsonStr := string(jsonBytes)
+	node, ok := rendered.(*yaml.Node)
+	if !ok || node == nil {
+		return ""
+	}
+	jsonStr, err := marshalYAMLJSON(node, false)
+	if err != nil {
+		return ""
+	}
 	if pp.schemaArtifacts == nil {
 		return jsonStr
 	}
@@ -790,15 +784,10 @@ func (pp *PrintingPress) captureSchemaHighlight(schema *highbase.Schema) string 
 }
 
 func (pp *PrintingPress) collectResponses(responses *v3.Responses, piOrigin *bundler.ComponentOrigin, piBundledLine int) []*ResponseInfo {
-	if responses.Codes == nil {
-		return nil
-	}
 	var result []*ResponseInfo
-	for pair := responses.Codes.First(); pair != nil; pair = pair.Next() {
-		code := pair.Key()
-		resp := pair.Value()
+	collect := func(code string, resp *v3.Response) {
 		if resp == nil || resp.Value == nil {
-			continue
+			return
 		}
 		ri := &ResponseInfo{
 			StatusCode:  code,
@@ -818,7 +807,7 @@ func (pp *PrintingPress) collectResponses(responses *v3.Responses, piOrigin *bun
 			if link := pp.resolveComponentLink(resp.Value.GetReference()); link != nil {
 				ri.Ref = link
 				result = append(result, ri)
-				continue
+				return
 			}
 		}
 		if resp.Content != nil {
@@ -902,6 +891,13 @@ func (pp *PrintingPress) collectResponses(responses *v3.Responses, piOrigin *bun
 		}
 		result = append(result, ri)
 	}
+	if responses.Codes != nil {
+		for pair := responses.Codes.First(); pair != nil; pair = pair.Next() {
+			collect(pair.Key(), pair.Value())
+		}
+	}
+	// OpenAPI stores the fallback outside the ordered status map.
+	collect("default", responses.Default)
 	return result
 }
 
@@ -967,11 +963,11 @@ func (pp *PrintingPress) collectSchemaComponents(schemas *orderedmap.Map[string,
 			pp.captureRawData(schema.Value, name,
 				&page.RawYAML, &page.SchemaJSON, nil)
 			if isComplexSchema(schema.Value) {
-				page.MockJSON = pp.generateMockWithLabel(schema.Value, "schemas/"+name)
+				page.MockJSON = pp.collectJSONMock(schema.Value, schema.Value, "schemas/"+name)
 				if mermaidCfg != nil {
 					diagram := diagramatron.Mermaidify(context.Background(), sp, mermaidCfg)
 					if len(diagram.Relationships) > 0 {
-						page.MermaidDiagram = diagram.Render()
+						page.MermaidDiagram, page.ClassDiagram = renderClassDiagram(diagram)
 					}
 				}
 			}
@@ -1391,20 +1387,14 @@ func (pp *PrintingPress) resolveOperationLinks() {
 
 	// Resolve links across all operations and webhooks
 	for _, op := range pp.allOperations() {
-		resolved := false
 		for _, resp := range op.Responses {
 			for _, li := range resp.Links {
 				if li.OperationId != "" {
 					if slug, ok := opIndex[li.OperationId]; ok {
 						li.OperationSlug = slug
-						resolved = true
 					}
 				}
 			}
-		}
-		// Re-serialize ResponsesJSON since it was frozen before slug resolution
-		if resolved && len(op.Responses) > 0 {
-			op.ResponsesJSON = render.MustJSON(op.Responses)
 		}
 	}
 }
@@ -1700,6 +1690,48 @@ func computeNavModelGroupCardMinWidth(pages []*ModelPage) int {
 	return width
 }
 
+// collectJSONMock uses the generator's precedence for declared examples,
+// but keeps their original numeric text. Only synthesize a value if needed.
+func (pp *PrintingPress) collectJSONMock(mockable any, schema *highbase.Schema, label string) string {
+	var example *yaml.Node
+	var named *orderedmap.Map[string, *highbase.Example]
+	switch source := mockable.(type) {
+	case *highv3.Parameter:
+		example, named = source.Example, source.Examples
+	case *highv3.MediaType:
+		example, named = source.Example, source.Examples
+	case *highbase.Schema:
+		example = source.Example
+	}
+	if example == nil && named != nil {
+		for pair := named.First(); pair != nil; pair = pair.Next() {
+			if candidate := pair.Value(); candidate != nil && candidate.Value != nil {
+				example = candidate.Value
+				break
+			}
+		}
+	}
+	if example == nil && schema != nil {
+		example = schema.Example
+		for _, candidate := range schema.Examples {
+			if candidate != nil {
+				example = candidate
+				break
+			}
+		}
+	}
+	if example == nil {
+		return pp.generateMockWithLabel(mockable, label)
+	}
+	raw := yamlNodeToJSON(example)
+	limits := mockGenerationLimitsFromConfig(pp.engineConfig)
+	if len(raw) > limits.MaxGeneratedMockBytes {
+		pp.warn("generated mock exceeded byte limit; omitting generated mock", label, limits.mockBytesLimitError(len(raw)))
+		return ""
+	}
+	return raw
+}
+
 // generateMock produces a pretty-printed JSON mock from any mockable object.
 func (pp *PrintingPress) generateMock(mockable any) string {
 	return pp.generateMockWithLabel(mockable, "")
@@ -1804,22 +1836,6 @@ func (pp *PrintingPress) safeGenerateMock(gen *renderer.MockGenerator, mockable 
 	}
 	limits := mockGenerationLimitsFromConfig(config)
 	return mocks.SafeGenerate(gen, mockable, label, limits.MaxGeneratedMockBytes, warn)
-}
-
-// yamlNodeToJSON converts a *yaml.Node to a JSON string.
-func yamlNodeToJSON(node *yaml.Node) string {
-	if node == nil {
-		return ""
-	}
-	var raw any
-	if err := node.Decode(&raw); err != nil {
-		return ""
-	}
-	b, err := json.MarshalIndent(raw, "", "  ")
-	if err != nil {
-		return ""
-	}
-	return string(b)
 }
 
 // computeCommonHeaders finds headers that appear in 2+ responses and returns the

@@ -20,6 +20,7 @@ import (
 	. "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
 	slugpkg "github.com/pb33f/doctor/printingpress/slug"
+	"github.com/pb33f/doctor/printingpress/theme"
 	"github.com/pb33f/libasyncapi"
 	"github.com/pb33f/libopenapi/bundler"
 	"github.com/pb33f/libopenapi/renderer"
@@ -45,6 +46,7 @@ type pressEngineConfig struct {
 	SpecLocation                       string // display path of the root spec file relative to SpecRoot when possible
 	SpecURL                            string // optional published source URL for the root spec file
 	ContentDiscoveryEnabled            bool
+	GuidesFromDocsOnly                 bool
 	ContentBasePath                    string
 	ContentSpecPath                    string
 	SourceSizeBytes                    int64 // size of the root source bytes when known
@@ -73,6 +75,14 @@ type pressEngineConfig struct {
 	LLMGenerateMonoliths               string
 	// SyntheticTagFallback reuses untagged path grouping when operation tags are too coarse.
 	SyntheticTagFallback *SyntheticTagFallbackConfig
+	// mockSeed, when non-zero, seeds the mock generators (tests only).
+	mockSeed int64
+	// Theme and SiteLayouts select the theme that draws the pages.
+	Theme       string
+	SiteLayouts string
+	// AppURL is the product address shortcodes link into.
+	AppURL string
+	TryIt  bool
 }
 
 // SyntheticTagFallbackConfig controls when tagged operations should be treated as effectively untagged.
@@ -104,6 +114,8 @@ type PrintingPress struct {
 	asyncMediaArtifacts map[string]*MediaTypeInfo
 	warnings            []*BuildWarning
 	modelIndex          map[string]*ModelPage // keyed by "typeSlug/name" for O(1) ref resolution
+	contentTheme        *theme.Stack          // the theme whose shortcodes content pages use
+	operations          *operationIndex       // the API operations content pages embed
 	devOperationPages   []*developerOperationPage
 	devModelPages       []*developerModelPage
 	devPageIndex        *developerPageIndex
@@ -146,26 +158,26 @@ func (pp *PrintingPress) initEngine(config *pressEngineConfig) {
 	config.LLMMaxAggregateFileBytes = llmOptions.MaxAggregateFileBytes
 	config.LLMGenerateMonoliths = llmOptions.GenerateMonoliths
 
-	mg := renderer.NewMockGenerator(renderer.JSON)
-	applyMockGenerationLimits(mg, limits)
-	mg.SetPretty()
-	mg.DisableRequiredCheck()
-
-	mgYAML := renderer.NewMockGenerator(renderer.YAML)
-	applyMockGenerationLimits(mgYAML, limits)
-	mgYAML.SetPretty()
-	mgYAML.DisableRequiredCheck()
-
-	mgXML := renderer.NewMockGenerator(renderer.XML)
-	applyMockGenerationLimits(mgXML, limits)
-	mgXML.SetPretty()
-	mgXML.DisableRequiredCheck()
+	newGenerator := func(format renderer.MockType) *renderer.MockGenerator {
+		var gen *renderer.MockGenerator
+		if config.mockSeed != 0 {
+			// Seeded fixtures must not depend on the host's /usr/share/dict/words.
+			gen = renderer.NewMockGeneratorWithDictionary("", format)
+			gen.SetSeed(config.mockSeed)
+		} else {
+			gen = renderer.NewMockGenerator(format)
+		}
+		applyMockGenerationLimits(gen, limits)
+		gen.SetPretty()
+		gen.DisableRequiredCheck()
+		return gen
+	}
 
 	pp.engineConfig = config
 	pp.slugs = slugpkg.NewSlugRegistry()
-	pp.mockGen = mg
-	pp.mockGenYAML = mgYAML
-	pp.mockGenXML = mgXML
+	pp.mockGen = newGenerator(renderer.JSON)
+	pp.mockGenYAML = newGenerator(renderer.YAML)
+	pp.mockGenXML = newGenerator(renderer.XML)
 	pp.rawArtifacts = newRawArtifactCache()
 	pp.schemaArtifacts = newSchemaArtifactCache()
 	pp.asyncMediaArtifacts = make(map[string]*MediaTypeInfo)
@@ -181,6 +193,10 @@ func (pp *PrintingPress) initEngine(config *pressEngineConfig) {
 		DocsExpiresAt:      config.DocsExpiresAt,
 		ArchiveExportURL:   config.ArchiveExportURL,
 		IncludedSpecs:      append([]*IncludedSpecAsset(nil), config.IncludedSpecs...),
+		Theme:              config.Theme,
+		SiteLayouts:        config.SiteLayouts,
+		AppURL:             config.AppURL,
+		TryIt:              config.TryIt,
 	}
 	pp.devOperationPages = nil
 	pp.devModelPages = nil
@@ -265,6 +281,7 @@ func (pp *PrintingPress) pressSite() (*Site, error) {
 	}
 
 	pp.buildCrossRefs()
+	pp.groupNavModelsByTags()
 	parallelLimit := printingPressParallelism()
 	var globalServers []*ServerInfo
 	var globalSecurityGroups []*SecurityRequirementGroup

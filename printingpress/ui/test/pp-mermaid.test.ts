@@ -21,6 +21,32 @@ describe('pp-mermaid', () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    it('switches layout after resize delivery and cancels the frame on disconnect', async () => {
+        vi.useFakeTimers();
+        let resize: (width: number) => void;
+        vi.stubGlobal('ResizeObserver', class extends ResizeObserverStub {
+            constructor(callback: (sizes: {contentRect: {width: number}}[]) => void) {
+                super();
+                callback([]);
+                resize = width => callback([{contentRect: {width}}]);
+            }
+        });
+        const el = document.createElement('pp-mermaid') as PpMermaid;
+        document.body.appendChild(el);
+        vi.advanceTimersByTime(0);
+        await el.updateComplete;
+
+        resize!(940);
+        expect(el.wide).toBe(false);
+        vi.advanceTimersToNextFrame();
+        expect(el.wide).toBe(true);
+        resize!(500);
+        el.remove();
+        vi.advanceTimersToNextFrame();
+        expect(el.wide).toBe(true);
     });
 
     it.each([false, true])('opens only the requested source with wide layout %s', async wide => {
@@ -39,15 +65,20 @@ describe('pp-mermaid', () => {
             const fallback = diagram.querySelector('details')!;
             expect(fallback.open).toBe(false);
             expect(fallback.querySelector('code')?.textContent).toBe(source);
-            expect(diagram.shadowRoot!.querySelector('pp-code-viewer')).toBeNull();
+            expect(diagram.querySelector('pp-code-viewer')).toBeNull();
         }
-        const root = first.shadowRoot!;
+        const root = first;
         const renderer = first.renderer;
-        root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();
+        const sourceButton = root.querySelector<HTMLButtonElement>('button.source-toggle[type="button"]')!;
+        expect(sourceButton.getAttribute('aria-label')).toBe('Show Source');
+        expect(sourceButton.getAttribute('aria-expanded')).toBe('false');
+        sourceButton.click();
         await first.updateComplete;
+        expect(sourceButton.getAttribute('aria-label')).toBe('Hide Source');
+        expect(sourceButton.getAttribute('aria-expanded')).toBe('true');
         expect(root.querySelector('pp-code-viewer')).toHaveProperty('code', source);
         expect(first.renderer).toBe(renderer);
-        expect(second.shadowRoot!.querySelector('pp-code-viewer')).toBeNull();
+        expect(second.querySelector('pp-code-viewer')).toBeNull();
         root.querySelector<HTMLElement>('[aria-label="Hide Source"]')!.click();
         await first.updateComplete;
         expect(root.querySelector('pp-code-viewer')).toBeNull();
@@ -59,24 +90,28 @@ describe('pp-mermaid', () => {
         expect(root.querySelector('pp-code-viewer')).toBeNull();
     });
 
-    it('does not mark hidden diagrams as failed while waiting to render', () => {
+    it('stops waiting for hidden diagrams when detached with a render frame queued', async () => {
         vi.useFakeTimers();
-        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
-            callback(0);
-            return 1;
-        });
-
         const el = document.createElement('pp-mermaid') as PpMermaid;
-        el.diagram = 'graph TD\nA-->B';
-        (el as any).canRenderDiagram = () => false;
-        (el as any).scheduleRenderer();
-
-        for (let i = 0; i < 130; i++) {
-            vi.runOnlyPendingTimers();
-        }
-
+        el.innerHTML = '<script class="pp-mermaid-data" type="text/plain">graph TD\nA-->B</script>';
+        document.body.append(el);
+        vi.advanceTimersByTime(0);
+        await el.updateComplete;
+        // jsdom has no layout. A hidden diagram stays pending until it has width.
+        const measure = vi.spyOn(el, 'getBoundingClientRect');
+        vi.advanceTimersByTime(10000);
+        expect(measure.mock.calls.length).toBeGreaterThan(120);
         expect(el.hasAttribute('data-render-failed')).toBe(false);
-        expect((el as any).rendererDiagram).toBe('');
+        expect(el.renderer.diagram).toBe('');
+
+        const frames = vi.spyOn(window, 'requestAnimationFrame');
+        const cancel = vi.spyOn(window, 'cancelAnimationFrame');
+        vi.advanceTimersToNextTimer();
+        expect(frames).toHaveBeenCalledTimes(1);
+        el.remove();
+        expect(cancel).toHaveBeenCalledWith(frames.mock.results[0].value);
+        vi.advanceTimersByTime(2000);
+        expect(frames).toHaveBeenCalledTimes(1);
     });
 
     it('shows the error and reveals the original source on request', async () => {
@@ -95,7 +130,7 @@ describe('pp-mermaid', () => {
         (el as any).setRenderFailed(true);
         await el.updateComplete;
 
-        const root = el.shadowRoot!;
+        const root = el;
         expect(root.querySelector('[role="status"]')?.textContent).toContain('Could not render');
         expect(root.querySelector('pp-code-viewer')).toBeNull();
         root.querySelector<HTMLElement>('[aria-label="Show Source"]')!.click();

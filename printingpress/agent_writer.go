@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/textlimit"
 	. "github.com/pb33f/doctor/printingpress/model"
 )
 
@@ -124,6 +125,10 @@ func newLLMWritePlan(site *Site) llmWritePlan {
 }
 
 func writeLLMSiteDetailed(site *Site, outputDir string, progress writeProgressFunc) ([]string, error) {
+	return writeLLMSite(site, outputDir, progress, false)
+}
+
+func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html bool) ([]string, error) {
 	if site == nil {
 		return nil, ErrNilSite
 	}
@@ -228,6 +233,12 @@ func writeLLMSiteDetailed(site *Site, outputDir string, progress writeProgressFu
 		progress("writing llm operation markdown", step, total)
 	}
 
+	guideFiles, err := writeLLMContentPages(site, resolvedOutputDir, html)
+	if err != nil {
+		return nil, fmt.Errorf("writing guide page.md files: %w", err)
+	}
+	written = append(written, guideFiles...)
+
 	modelFiles, err := writeLLMModelFiles(site, resolvedOutputDir)
 	if err != nil {
 		return nil, fmt.Errorf("writing model .md files: %w", err)
@@ -238,7 +249,16 @@ func writeLLMSiteDetailed(site *Site, outputDir string, progress writeProgressFu
 		progress("writing llm model markdown", step, total)
 	}
 
-	return written, nil
+	var paths []string
+	for _, page := range agentContentPages(site.ContentPages) {
+		paths = append(paths, page.MarkdownHref)
+		for _, asset := range page.Assets {
+			if asset != nil && asset.Audience.ForAgents() {
+				paths = append(paths, asset.Href)
+			}
+		}
+	}
+	return written, updateContentState(resolvedOutputDir, pppaths.FileCatalogAgentContentStateJSON, paths)
 }
 
 func writeLLMAgentsGuide(site *Site, outputDir string, plan llmWritePlan) error {
@@ -317,6 +337,9 @@ func writeLLMFullPreamble(ctx llmRenderContext, w io.StringWriter) error {
 		if err := writeString(w, howTo); err != nil {
 			return err
 		}
+	}
+	if guides := renderLLMGuidesFull(site); guides != "" {
+		return writeString(w, guides)
 	}
 	return nil
 }
@@ -607,6 +630,7 @@ func writeLLMIndex(site *Site, outputDir string, plans ...llmWritePlan) error {
 	if quickStart != "" {
 		b.WriteString(quickStart)
 	}
+	b.WriteString(renderLLMGuidesIndex(site))
 
 	// Operations index grouped by tags
 	opsIndex := renderOperationsIndex(site)
@@ -663,6 +687,7 @@ func renderAgentsGuide(site *Site, plans ...llmWritePlan) string {
 	if quickStart := renderQuickStart(site); quickStart != "" {
 		b.WriteString(quickStart)
 	}
+	b.WriteString(renderLLMGuidesIndex(site))
 
 	b.WriteString("## Artifact Map\n\n")
 	writeLLMFileMap(&b, plan)
@@ -3253,7 +3278,9 @@ func lookupOperationByID(site *Site, operationID string) *OperationPage {
 
 func parseJSONMap(schemaJSON string) map[string]any {
 	var data map[string]any
-	if err := json.Unmarshal([]byte(schemaJSON), &data); err != nil {
+	decoder := json.NewDecoder(strings.NewReader(schemaJSON))
+	decoder.UseNumber()
+	if err := decoder.Decode(&data); err != nil || strings.TrimSpace(schemaJSON[decoder.InputOffset():]) != "" {
 		return nil
 	}
 	return data
@@ -3411,7 +3438,7 @@ func renderInlineValue(value any) string {
 	switch v := value.(type) {
 	case string:
 		return "`" + v + "`"
-	case float64, bool, int, int32, int64:
+	case json.Number, float64, bool, int, int32, int64:
 		return fmt.Sprintf("`%v`", v)
 	case map[string]any, []any:
 		raw, err := json.Marshal(v)
@@ -3489,20 +3516,14 @@ func truncateDesc(desc string, maxLen int) string {
 	if maxLen <= 0 {
 		return desc
 	}
-	s := singleLine(desc)
-	if len(s) <= maxLen {
-		return s
-	}
-	if maxLen <= 3 {
-		return s[:maxLen]
-	}
-	return s[:maxLen-3] + "..."
+	return textlimit.WithEllipsis(singleLine(desc), maxLen)
 }
 
 // singleLine replaces newlines with spaces for inline use.
 func singleLine(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", " ")
 	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "\r", " ")
 	s = strings.TrimSpace(s)
 	return s
 }

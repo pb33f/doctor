@@ -1,12 +1,14 @@
 /* PrintingPress - Layout & Page-Specific Overrides */
 /* Copyright 2024-2026 Princess Beef Heavy Industries, LLC */
 /* Design tokens, fonts, body, scrollbar, and generic elements are provided by */
-/* pb33f-theme.css, cowboy-components.css, and shoelace-dark.css */
+/* the theme sheet and webawesome.css */
 
 :root {
     /* PP-specific layout tokens */
     --pp-nav-width: 300px;
     --pp-header-height: 57px;
+    /* The navigation column's width; the head script sets the stored one. */
+    --pp-split-position: 20%;
 
     /* Table header gradient (magenta fade) */
     --pp-table-header-bg: linear-gradient(90deg, rgba(248, 58, 255, 0.30) 0%, rgba(13, 17, 23, 0.80) 60%);
@@ -28,116 +30,522 @@
     --smaller-font: 0.8rem;
     --pp-section-heading-size: var(--h3-size);
 
-    /* Shoelace tooltip overrides */
-    --sl-tooltip-background-color: var(--background-color);
-    --sl-tooltip-color: var(--font-color);
-    --sl-tooltip-border-radius: 0;
-    --sl-tooltip-font-family: var(--font-stack), monospace;
-    --sl-tooltip-font-size: 0.9rem;
-    --sl-tooltip-padding: 0.25rem 0.75rem;
-    --sl-tooltip-arrow-size: 6px;
+    /* Web Awesome tooltips */
+    --wa-tooltip-background-color: var(--background-color);
+    --wa-tooltip-content-color: var(--font-color);
+    --wa-tooltip-border-color: var(--secondary-color);
+    --wa-tooltip-border-style: var(--pp-rule-dashed);
+    --wa-tooltip-border-width: 1px;
+    --wa-tooltip-border-radius: 0;
+    --wa-tooltip-font-size: 0.9rem;
+    --wa-tooltip-line-height: 1.4;
+    --wa-tooltip-arrow-size: 6px;
 
 
 }
 
-/* Global tooltip styling */
-sl-tooltip::part(body) {
-    border: 1px dashed var(--secondary-color);
-    text-transform: uppercase;
+/* A tooltip floats above the page, so its look holds inside components too. */
+wa-tooltip {
+    --max-width: 20rem;
+}
+
+wa-tooltip::part(body) {
+    padding: 0.25rem 0.75rem;
+    font-family: var(--font-stack), monospace;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
 }
 
-/* Prevent body scroll — the split-panel content-panel owns scrolling */
-html, body {
+/* The split-panel layout (body > pp-layout) scrolls inside its content
+   panel, so the page itself must not scroll. Themes that draw their own
+   layout scroll the page as usual, so this applies only to that shell. */
+html:has(> body > pp-layout),
+body:has(> pp-layout) {
     height: 100%;
     overflow: hidden;
     scroll-behavior: auto;
 }
 
-pp-layout:not(:defined) {
-    display: grid;
-    width: 100%;
-    grid-template-columns: minmax(200px, var(--pp-split-position, 20%)) minmax(0, 1fr);
-    grid-template-rows: var(--pp-header-height) minmax(0, 1fr);
-    min-height: 100vh;
-    justify-items: stretch;
-    align-items: stretch;
-}
-
-html[data-pp-embedded-docs] pp-layout:not(:defined) {
-    grid-template-rows: minmax(0, 1fr);
-    min-height: 100vh;
-    height: 100vh;
-}
-
-html[data-pp-embedded-docs] pp-layout:not(:defined) > .pp-layout-fallback-header {
-    display: none !important;
-}
-
-pp-layout:not(:defined) > .pp-layout-fallback-header {
-    grid-column: 1 / -1;
+/*
+ * Layout. The header, the navigation column, the divider and the main area
+ * are page markup (engine-layout.html), so they look right before any script
+ * runs. The pp-layout component only adds the divider's resizing.
+ */
+pp-layout {
     display: flex;
-    align-items: center;
-    gap: 0.2em;
-    height: var(--pp-header-height);
-    box-sizing: border-box;
-    padding: 6px 0 10px 10px;
-    border-bottom: 1px dashed var(--secondary-color);
+    flex-direction: column;
+    min-height: 100vh;
     background: var(--background-color);
+}
+
+.pp-doc-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    height: var(--pp-header-height);
+    flex-direction: row;
+    background-color: var(--background-color);
+}
+
+.pp-doc-header > .logo {
+    width: auto;
+    min-width: 0;
+    max-width: calc(100% - 5rem);
+    flex: 1 1 auto;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+    padding: 9px 0 10px 10px;
+    border-bottom: 1px var(--pp-rule-dashed) var(--secondary-color);
+    height: 36px;
 }
 
-pp-layout:not(:defined) > .pp-layout-fallback-header .pp-layout-fallback-caret {
+.pp-doc-header > .logo .caret {
     font-size: 1.6em;
-    display: inline-block;
-    margin-right: 3px;
     color: var(--secondary-color);
+}
+
+.pp-doc-header > .logo .name {
+    display: inline-flex;
+    max-width: calc(100% - 1.2em);
+    min-width: 0;
+    font-size: 1.7em;
+    font-family: var(--font-stack-bold), sans-serif;
+    color: var(--primary-color);
+    text-shadow: 0 0 10px var(--primary-color-text-shadow), 0 0 10px var(--primary-color-text-shadow);
+    vertical-align: bottom;
+}
+
+html[data-pp-palette="light"] .pp-doc-header > .logo .name {
+    text-shadow: none;
+}
+
+.pp-doc-header > .logo .name > a {
+    display: inline-block;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: inherit;
+    text-decoration: none;
+}
+
+.pp-doc-header > .logo .name > a:hover {
+    text-decoration: underline;
+}
+
+.pp-doc-header > .logo .name > a:active {
+    text-decoration: underline;
+    color: var(--secondary-color);
+    text-shadow: 0 0 5px var(--secondary-color-text-shadow), 0 0 10px var(--secondary-color-text-shadow-outer);
+}
+
+html[data-pp-palette="light"] .pp-doc-header > .logo .name > a:active {
+    text-shadow: none;
+}
+
+.pp-doc-header > .logo .name::after {
+    content: "";
+    animation: layout-cursor .8s infinite;
+    background: var(--primary-color);
+    border-radius: 0;
+    display: inline-block;
+    height: 0.9em;
+    margin-left: 0.2em;
+    width: 3px;
+    bottom: -2px;
+    position: relative;
+}
+
+.pp-doc-header .header-space {
+    height: 55px;
+    flex: 0 0 auto;
+    min-width: max-content;
+    border-bottom: 1px var(--pp-rule-dashed) var(--secondary-color);
+}
+
+.pp-doc-header .header-tools {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 12px;
+    width: 100%;
+    height: 55px;
+    box-sizing: border-box;
+    padding: 0 8px 0 0;
+}
+
+.pp-doc-header .header-context {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
     flex: 0 0 auto;
 }
 
-pp-layout:not(:defined) > .pp-layout-fallback-header .pp-layout-fallback-name {
-    font-family: var(--font-stack-bold), sans-serif;
-    font-size: 1.7em;
-    line-height: 1;
+.pp-doc-header .version-picker {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin-left: 0;
+    margin-top: 8px;
+}
+
+.pp-doc-header .version-picker wa-dropdown > wa-button {
+    margin-top: 0;
+    font-size: 0.875rem;
+}
+
+.pp-doc-header .version-picker wa-dropdown > wa-button::part(base) {
+    height: 2.5rem;
+    padding: 0 1rem;
+    border: 1px solid var(--primary-color);
+    border-radius: 0;
+    font-family: var(--font-stack), monospace;
+    background-color: var(--background-color);
     color: var(--primary-color);
-    text-shadow: 0 0 10px var(--primary-color-text-shadow), 0 0 10px var(--primary-color-text-shadow);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-height: 20px;
+    max-height: 40px;
 }
 
-html[theme="light"] pp-layout:not(:defined) > .pp-layout-fallback-header {
-    text-shadow: none;
+.pp-doc-header .version-picker wa-dropdown > wa-button::part(label) {
+    overflow-x: hidden;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
 }
 
-html[theme="light"] pp-layout:not(:defined) > .pp-layout-fallback-header .pp-layout-fallback-name {
-    text-shadow: none;
+.pp-doc-header .version-picker wa-dropdown::part(menu) {
+    padding: 0.5rem 0;
+    border: 1px solid var(--primary-color);
+    border-radius: 0;
+    background: var(--background-color);
 }
 
-pp-layout:not(:defined) > [slot="nav"] {
-    display: block;
+.pp-doc-header .version-picker wa-dropdown-item {
+    padding: 0.25rem 1.75rem;
+    border-radius: 0;
+    color: var(--primary-color);
+    font-family: var(--font-stack);
+    line-height: 1.8;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+}
+
+.pp-doc-header .version-picker wa-dropdown-item:hover,
+.pp-doc-header .version-picker wa-dropdown-item:focus-visible {
+    background: var(--secondary-color-lowalpha);
+}
+
+.pp-doc-header .version-picker wa-dropdown > wa-button::part(base) {
+    min-width: 120px;
+    max-width: 220px;
+}
+
+.pp-doc-header .theme-controls {
+    flex: 0 0 auto;
+    margin-top: var(--global-padding-half);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0;
+    min-width: 4.5rem;
+    min-height: 2.25rem;
+}
+
+.pp-doc-header .theme-icon-button {
+    width: 2.25rem;
+    height: 2.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--secondary-color);
+    cursor: pointer;
+}
+
+.pp-doc-header .theme-icon-button wa-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 1.4rem;
+}
+
+.pp-doc-header .theme-icon-button:hover,
+.pp-doc-header .theme-icon-button:focus-visible {
+    color: var(--primary-color);
+}
+
+.pp-doc-header .theme-icon-button:focus-visible {
+    outline: 1px solid var(--secondary-color);
+    outline-offset: 2px;
+}
+
+.pp-doc-header .theme-icon-button[aria-pressed="true"] {
+    color: #33ff33;
+    text-shadow: 0 0 8px rgba(51, 255, 51, 0.6);
+}
+
+/*
+ * The navigation column, the divider and the main area. The navigation
+ * column's width is the stored split position, which the head script puts in
+ * --pp-split-position before the first paint; 200px to 40% of the width.
+ */
+.pp-split {
+    flex: 1;
+    display: grid;
+    grid-template-columns:
+        clamp(0%, clamp(200px, var(--pp-split-position) - 5px, 40%), calc(100% - 10px))
+        10px
+        auto;
+    min-height: 0;
+}
+
+pp-layout[embedded] .pp-split {
+    height: 100vh;
+}
+
+.pp-split-divider {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: col-resize;
+    touch-action: none;
+    background: linear-gradient(
+            to right,
+            transparent 0,
+            transparent 4px,
+            var(--secondary-color) 4px,
+            var(--secondary-color) 6px,
+            transparent 6px,
+            transparent 100%
+        );
+}
+
+/* A wider area to grab the divider by. */
+.pp-split-divider::after {
+    content: "";
+    position: absolute;
+    height: 100%;
+    left: -1px;
+    width: 12px;
+}
+
+.pp-split-divider:focus {
+    outline: none;
+}
+
+.pp-split-divider:focus-visible {
+    background-color: var(--primary-color);
+}
+
+.pp-split-divider wa-icon.divider-vert {
+    position: absolute;
+    left: 0;
+    border-radius: 0;
+    background: var(--secondary-color);
+    color: var(--background-color);
+    cursor: col-resize;
+    padding: 0;
+    width: 10px;
+    height: 40px;
+}
+
+.pp-split-divider:focus-visible wa-icon.divider-vert {
+    background-color: var(--primary-color);
+    color: var(--background-color);
+}
+
+/* Site links sit beside the palette buttons, centred on them. */
+.pp-header-links {
+    display: flex;
+    align-self: center;
+    gap: var(--global-padding-double);
+    margin-right: var(--global-padding-double);
+    font-family: var(--font-stack), monospace;
+    font-size: 0.85rem;
+    text-transform: var(--pp-text-case);
+}
+
+.pp-header-links a {
+    color: var(--font-color-sub1);
+    text-decoration: none;
+}
+
+.pp-header-links a:hover {
+    color: var(--primary-color);
+}
+
+/* Below 1000px the site links give their room to the title and the palette
+   buttons. */
+@media (max-width: 1000px) {
+    .pp-header-links {
+        display: none;
+    }
+}
+
+.nav-panel,
+.content-panel {
     min-width: 0;
-    border-right: 1px solid var(--hrcolor);
-    overflow: hidden;
-    width: 100%;
+    overflow-y: auto;
+    scroll-behavior: auto;
+    height: calc(100vh - var(--pp-header-height));
+    scrollbar-width: thin;
+    scrollbar-color: var(--secondary-color-lowalpha) var(--terminal-background);
+    /* The scroll bar space is kept, so content that grows after the first
+       paint does not narrow the page. */
+    scrollbar-gutter: stable;
 }
 
-pp-layout:not(:defined) > [slot="content"] {
-    display: block;
-    min-width: 0;
-    width: 100%;
-    padding: var(--global-padding-double) 40px;
-    overflow: hidden;
+/*
+ * Narrow screens: the content takes the whole width, and the navigation is a
+ * drawer that the header's button opens over it.
+ */
+.pp-nav-toggle {
+    display: none;
 }
 
-pp-nav > .pp-nav-fallback {
+/* An embedded page has no header, so on narrow screens its navigation button
+   floats at the top left of the page instead. */
+@media (max-width: 800px) {
+    pp-layout[embedded] .pp-nav-toggle-embedded {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        z-index: 40;
+        height: 40px;
+        border: 1px solid var(--hrcolor);
+        background: var(--background-color);
+    }
+
+    pp-layout[embedded] .content-panel > main {
+        padding-top: 56px;
+    }
+}
+
+@media (max-width: 800px) {
+    .pp-nav-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 44px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--primary-color);
+        cursor: pointer;
+    }
+
+    .pp-doc-header > .logo {
+        min-width: 0;
+    }
+
+    .pp-doc-header > .logo .name {
+        font-size: 1.15rem;
+    }
+
+    .pp-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-split-divider {
+        display: none;
+    }
+
+    .nav-panel {
+        display: none;
+    }
+
+    pp-layout[nav-open] .nav-panel {
+        position: fixed;
+        top: var(--pp-header-height);
+        bottom: 0;
+        left: 0;
+        z-index: 20;
+        display: block;
+        width: min(86vw, 360px);
+        height: auto;
+        background-color: var(--background-color);
+        border-right: 1px solid var(--secondary-color-lowalpha);
+        box-shadow: 0 0 24px rgba(0, 0, 0, 0.45);
+    }
+
+    pp-layout[nav-open] .pp-split::after {
+        content: "";
+        position: fixed;
+        inset: var(--pp-header-height) 0 0 0;
+        z-index: 19;
+        background: rgba(0, 0, 0, 0.45);
+    }
+}
+
+pp-layout[embedded] .nav-panel,
+pp-layout[embedded] .content-panel {
+    height: 100vh;
+}
+
+.nav-panel::-webkit-scrollbar,
+.content-panel::-webkit-scrollbar {
+    width: 8px;
+}
+
+.nav-panel::-webkit-scrollbar-track,
+.content-panel::-webkit-scrollbar-track {
+    background-color: var(--terminal-background);
+}
+
+.nav-panel::-webkit-scrollbar-thumb,
+.content-panel::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+    background: var(--secondary-color-lowalpha);
+}
+
+.nav-panel {
+    background: var(--background-color);
+}
+
+@media (max-width: 900px) {
+    .pp-doc-header .header-tools {
+        height: auto;
+        flex-wrap: wrap;
+        padding-right: 0;
+    }
+
+    .pp-doc-header .header-context {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .pp-doc-header .version-picker {
+        width: 100%;
+        margin-top: 0;
+    }
+
+    .pp-doc-header .version-picker wa-dropdown > wa-button,
+    .pp-doc-header .version-picker wa-dropdown > wa-button::part(base) {
+        width: 100%;
+    }
+
+    .pp-doc-header .theme-controls {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
+
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback {
     display: block;
     padding: var(--global-padding);
     font-family: var(--font-stack), monospace;
 }
 
-pp-nav > .pp-nav-fallback .docs-expiry {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .docs-expiry {
     margin: 0 0 var(--global-padding) 0;
     padding: calc(var(--global-padding) * 0.75) var(--global-padding);
     border: 1px solid var(--primary-color);
@@ -152,7 +560,7 @@ pp-nav > .pp-nav-fallback .docs-expiry {
     white-space: nowrap;
 }
 
-pp-nav > .pp-nav-fallback .host-archive-controls {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .host-archive-controls {
     container-type: inline-size;
     box-sizing: border-box;
     width: 100%;
@@ -163,7 +571,7 @@ pp-nav > .pp-nav-fallback .host-archive-controls {
     background: var(--background-color);
 }
 
-pp-nav > .pp-nav-fallback .host-archive-controls-title {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .host-archive-controls-title {
     box-sizing: border-box;
     width: 100%;
     padding: var(--global-padding);
@@ -172,11 +580,11 @@ pp-nav > .pp-nav-fallback .host-archive-controls-title {
     font-family: var(--font-stack), monospace;
     font-size: inherit;
     line-height: 1;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: 0.05em;
 }
 
-pp-nav > .pp-nav-fallback .host-archive-control-row {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .host-archive-control-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--global-padding);
@@ -185,7 +593,7 @@ pp-nav > .pp-nav-fallback .host-archive-control-row {
     padding: var(--global-padding);
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-option {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-option {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -195,114 +603,116 @@ pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-option {
     font-family: var(--font-stack), monospace;
     font-size: inherit;
     line-height: 1;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: 0.05em;
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-checkbox {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-checkbox {
     box-sizing: border-box;
     flex: 0 0 auto;
-    width: var(--sl-toggle-size-medium, 1.125rem);
-    height: var(--sl-toggle-size-medium, 1.125rem);
+    width: 1.125rem;
+    height: 1.125rem;
     border: 2px solid var(--secondary-color);
     background: var(--background-color);
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-select,
-pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-button {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-select,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-button {
     display: flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
     width: 100%;
-    min-height: var(--sl-input-height-small, 1.875rem);
+    min-height: 1.875rem;
     min-width: 0;
     padding: 0 var(--global-padding);
     border: 1px solid var(--primary-color);
     background: var(--background-color);
     color: var(--primary-color);
     font-family: var(--font-stack), monospace;
-    font-size: var(--sl-button-font-size-small, var(--sl-font-size-x-small, 0.75rem));
+    font-size: 0.75rem;
     line-height: 1;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: 0.05em;
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-button {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-button {
     border-color: var(--warn-color, var(--warning-color));
     color: var(--warn-color, var(--warning-color));
 }
 
 @container (min-width: 22rem) {
-    pp-nav > .pp-nav-fallback .host-archive-control-row {
+    :is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .host-archive-control-row {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         column-gap: var(--global-padding-double);
     }
 
-    pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-select,
-    pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-button {
+    :is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-select,
+    :is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-button {
         grid-column: 1 / -1;
     }
 }
 
 @container (min-width: 34rem) {
-    pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-select {
+    :is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-select {
         grid-column: 1;
     }
 
-    pp-nav > .pp-nav-fallback .pp-nav-fallback-archive-button {
+    :is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-archive-button {
         grid-column: 2;
     }
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-home {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-home {
     padding: var(--global-padding) 0;
     color: var(--font-color);
     letter-spacing: var(--label-spacing);
     font-size: 0.95rem;
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-section {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-section {
     margin-top: var(--global-padding-double);
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-section h4 {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-section h4 {
     margin: 0 0 var(--global-padding) 0;
     padding-bottom: var(--global-padding);
-    border-bottom: 1px dashed var(--primary-color-lowalpha);
+    border-bottom: 1px var(--pp-rule-dashed) var(--primary-color-lowalpha);
     color: var(--primary-color);
     font-family: var(--font-stack-bold), monospace;
     font-size: 1rem;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-list {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-list {
     display: grid;
     gap: 0.75rem;
 }
 
-pp-nav > .pp-nav-fallback .pp-nav-fallback-row {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-fallback .pp-nav-fallback-row {
     height: 1rem;
     background: var(--card-background-color);
-    border: 1px dotted var(--hrcolor);
+    border: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
-pp-nav > .pp-nav-preview {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview {
     display: block;
     padding: var(--global-padding);
     font-family: var(--font-stack), monospace;
 }
 
-pp-nav:defined > .pp-nav-preview {
+/* The component pads itself once defined, and from the first paint when
+   the server wrote it (data-pp-ssr), so the preview drops its own padding. */
+:is(pp-nav:is(:defined, [data-pp-ssr]), pp-nav:is(:defined, [data-pp-ssr]) > pp-slot) > .pp-nav-preview {
     padding: 0;
 }
 
-pp-nav > .pp-nav-preview .contract-navigation {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-navigation {
     min-width: 0;
 }
 
-pp-nav > .pp-nav-preview .contract-service-name {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-service-name {
     min-width: 0;
     margin-bottom: var(--global-padding-double);
     color: var(--font-color);
@@ -310,16 +720,16 @@ pp-nav > .pp-nav-preview .contract-service-name {
     overflow-wrap: anywhere;
 }
 
-pp-nav > .pp-nav-preview .contract-group {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-group {
     min-width: 0;
     margin-bottom: var(--global-padding-double);
 }
 
-pp-nav > .pp-nav-preview .contract-role-heading {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-role-heading {
     margin-bottom: 0;
 }
 
-pp-nav > .pp-nav-preview .contract-list {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-list {
     display: grid;
     gap: 0;
     min-width: 0;
@@ -328,24 +738,24 @@ pp-nav > .pp-nav-preview .contract-list {
     list-style: none;
 }
 
-pp-nav > .pp-nav-preview .contract-item {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-item {
     min-width: 0;
 }
 
-pp-nav > .pp-nav-preview .contract-row {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-row {
     display: flex;
     align-items: stretch;
     min-width: 0;
     border-left: 2px solid var(--background-color);
 }
 
-pp-nav > .pp-nav-preview .contract-row:hover,
-pp-nav > .pp-nav-preview .contract-item.active > .contract-row {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-row:hover,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-item.active > .contract-row {
     border-left-color: var(--primary-color);
     background: var(--primary-color-verylowalpha);
 }
 
-pp-nav > .pp-nav-preview .contract-link {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-link {
     display: block;
     flex: 1 1 auto;
     min-width: 0;
@@ -355,22 +765,22 @@ pp-nav > .pp-nav-preview .contract-link {
     overflow-wrap: anywhere;
 }
 
-pp-nav > .pp-nav-preview .contract-link:hover,
-pp-nav > .pp-nav-preview .contract-link:focus-visible,
-pp-nav > .pp-nav-preview .contract-link.active {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-link:hover,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-link:focus-visible,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-link.active {
     color: var(--primary-color);
     text-decoration: none;
     outline-color: var(--primary-color);
 }
 
-pp-nav > .pp-nav-preview .contract-local-navigation {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .contract-local-navigation {
     min-width: 0;
     margin-left: var(--global-padding);
-    border-left: 1px dashed var(--primary-color-lowalpha);
+    border-left: 1px var(--pp-rule-dashed) var(--primary-color-lowalpha);
     padding-left: var(--global-padding);
 }
 
-pp-nav > .pp-nav-preview .nav-home {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-home {
     display: flex;
     align-items: center;
     padding: var(--global-padding) 0;
@@ -380,7 +790,7 @@ pp-nav > .pp-nav-preview .nav-home {
     cursor: pointer;
 }
 
-pp-nav > .pp-nav-preview .nav-home-chevron {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-home-chevron {
     position: relative;
     display: inline-block;
     flex: 0 0 auto;
@@ -392,8 +802,8 @@ pp-nav > .pp-nav-preview .nav-home-chevron {
     line-height: 1;
 }
 
-pp-nav > .pp-nav-preview .nav-home-chevron::before,
-pp-nav > .pp-nav-preview .pp-nav-preview-chevron::before {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-home-chevron::before,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-chevron::before {
     content: "";
     position: absolute;
     left: var(--global-padding);
@@ -406,47 +816,47 @@ pp-nav > .pp-nav-preview .pp-nav-preview-chevron::before {
     transform-origin: center;
 }
 
-pp-nav > .pp-nav-preview .nav-home:hover {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-home:hover {
     background: var(--primary-color-verylowalpha);
     color: var(--primary-color);
     text-decoration: none;
 }
 
-pp-nav > .pp-nav-preview .nav-home:hover .nav-home-chevron,
-pp-nav > .pp-nav-preview .nav-home.active .nav-home-chevron {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-home:hover .nav-home-chevron,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-home.active .nav-home-chevron {
     color: var(--primary-color);
 }
 
-pp-nav > .pp-nav-preview .nav-home.active {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-home.active {
     color: var(--primary-color);
     border-left: 2px solid var(--primary-color);
     background: var(--primary-color-verylowalpha);
 }
 
-pp-nav > .pp-nav-preview .nav-section {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-section {
     margin-bottom: var(--global-padding);
 }
 
-pp-nav > .pp-nav-preview h4 {
-    text-transform: uppercase;
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview h4 {
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     font-size: 1rem;
     color: var(--primary-color);
     font-family: var(--font-stack-bold), monospace;
     margin: 0 0 var(--global-padding) 0;
     padding-bottom: var(--global-padding);
-    border-bottom: 1px dashed var(--primary-color-lowalpha);
+    border-bottom: 1px var(--pp-rule-dashed) var(--primary-color-lowalpha);
 }
 
-pp-nav > .pp-nav-preview .nav-pages-section,
-pp-nav > .pp-nav-preview .nav-operations-section,
-pp-nav > .pp-nav-preview .nav-models-section,
-pp-nav > .pp-nav-preview .nav-webhooks-section {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-pages-section,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-operations-section,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-models-section,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-webhooks-section {
     margin-top: var(--global-padding-double);
 }
 
-pp-nav > .pp-nav-preview .tag-header,
-pp-nav > .pp-nav-preview .group-header {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .tag-header,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .group-header {
     display: flex;
     align-items: center;
     cursor: default;
@@ -455,20 +865,20 @@ pp-nav > .pp-nav-preview .group-header {
     color: var(--font-color);
 }
 
-pp-nav > .pp-nav-preview .tag-header:hover,
-pp-nav > .pp-nav-preview .group-header:hover {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .tag-header:hover,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .group-header:hover {
     background: var(--primary-color-verylowalpha);
     color: var(--primary-color);
 }
 
-pp-nav > .pp-nav-preview .tag-header.active,
-pp-nav > .pp-nav-preview .group-header.active {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .tag-header.active,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .group-header.active {
     color: var(--primary-color);
     border-left: 2px solid var(--primary-color);
     background: var(--primary-color-verylowalpha);
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-chevron {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-chevron {
     position: relative;
     display: inline-block;
     flex: 0 0 auto;
@@ -480,34 +890,34 @@ pp-nav > .pp-nav-preview .pp-nav-preview-chevron {
     line-height: 1;
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-chevron-down::before {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-chevron-down::before {
     transform: translateY(-65%) rotate(45deg);
 }
 
-pp-nav > .pp-nav-preview .tag-header:hover .pp-nav-preview-chevron,
-pp-nav > .pp-nav-preview .group-header:hover .pp-nav-preview-chevron,
-pp-nav > .pp-nav-preview .tag-header.active .pp-nav-preview-chevron,
-pp-nav > .pp-nav-preview .group-header.active .pp-nav-preview-chevron {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .tag-header:hover .pp-nav-preview-chevron,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .group-header:hover .pp-nav-preview-chevron,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .tag-header.active .pp-nav-preview-chevron,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .group-header.active .pp-nav-preview-chevron {
     color: var(--primary-color);
 }
 
-pp-nav > .pp-nav-preview .tag-body {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .tag-body {
     padding: var(--global-padding) 0 0 0;
 }
 
-pp-nav > .pp-nav-preview .group-body {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .group-body {
     padding: 0 0 var(--global-padding) 0;
 }
 
-pp-nav > .pp-nav-preview ul {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview ul {
     list-style: none;
     margin: 0 0 0 calc(var(--global-padding) + 8px);
     padding: 0 0 var(--global-padding) var(--global-padding);
-    border-left: 1px dashed var(--secondary-color-dimmer);
-    border-bottom: 1px dotted var(--secondary-color-dimmer);
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    border-bottom: 1px var(--pp-rule-dotted) var(--secondary-color-dimmer);
 }
 
-pp-nav > .pp-nav-preview li {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview li {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -515,22 +925,22 @@ pp-nav > .pp-nav-preview li {
     font-family: var(--font-stack), monospace;
 }
 
-pp-nav > .pp-nav-preview ul > li::before,
-pp-nav > .pp-nav-preview ul > li:before,
-pp-nav > .pp-nav-preview ul > li::marker {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview ul > li::before,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview ul > li:before,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview ul > li::marker {
     content: "" !important;
     display: none !important;
     margin-right: 0 !important;
 }
 
-pp-nav > .pp-nav-preview .children {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .children {
     margin-left: 18px;
     margin-bottom: var(--global-padding);
-    border-left: 1px dashed var(--secondary-color-dimmer);
-    border-bottom: 1px dotted var(--secondary-color-dimmer);
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    border-bottom: 1px var(--pp-rule-dotted) var(--secondary-color-dimmer);
 }
 
-pp-nav > .pp-nav-preview .nav-pages-list {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-pages-list {
     display: grid;
     gap: 0;
     margin: 0;
@@ -539,7 +949,7 @@ pp-nav > .pp-nav-preview .nav-pages-list {
     list-style: none;
 }
 
-pp-nav > .pp-nav-preview .nav-page-link {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-page-link {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--global-padding);
@@ -553,20 +963,20 @@ pp-nav > .pp-nav-preview .nav-page-link {
     border-left: 2px solid var(--background-color);
 }
 
-pp-nav > .pp-nav-preview .nav-page-link:hover {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-page-link:hover {
     background: var(--primary-color-verylowalpha);
     color: var(--primary-color);
     text-decoration: none;
     border-left-color: var(--secondary-color);
 }
 
-pp-nav > .pp-nav-preview .nav-page-link.active {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-page-link.active {
     border-left-color: var(--primary-color);
     background: var(--primary-color-verylowalpha);
     color: var(--primary-color);
 }
 
-pp-nav > .pp-nav-preview .nav-page-chevron {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-page-chevron {
     position: relative;
     display: inline-block;
     width: 1rem;
@@ -575,7 +985,7 @@ pp-nav > .pp-nav-preview .nav-page-chevron {
     line-height: 1;
 }
 
-pp-nav > .pp-nav-preview .nav-page-chevron::before {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-page-chevron::before {
     content: "";
     position: absolute;
     left: 0;
@@ -588,13 +998,13 @@ pp-nav > .pp-nav-preview .nav-page-chevron::before {
     transform-origin: center;
 }
 
-pp-nav > .pp-nav-preview .nav-page-link:hover .nav-page-chevron,
-pp-nav > .pp-nav-preview .nav-page-link.active .nav-page-chevron {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-page-link:hover .nav-page-chevron,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .nav-page-link.active .nav-page-chevron {
     color: var(--primary-color);
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-operation-link,
-pp-nav > .pp-nav-preview .pp-nav-preview-model-link {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-operation-link,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-model-link {
     display: flex;
     width: 100%;
     box-sizing: border-box;
@@ -605,33 +1015,33 @@ pp-nav > .pp-nav-preview .pp-nav-preview-model-link {
     border-left: 2px solid var(--background-color);
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-operation-link {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-operation-link {
     align-items: baseline;
     gap: var(--global-padding);
     font-size: 0.9rem;
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-model-link {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-model-link {
     min-height: 22px;
     align-items: center;
     gap: 0 var(--global-padding) 0 var(--global-padding);
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-operation-link:hover,
-pp-nav > .pp-nav-preview .pp-nav-preview-model-link:hover {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-operation-link:hover,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-model-link:hover {
     background: var(--primary-color-verylowalpha);
     text-decoration: none;
     border-left: 2px solid var(--secondary-color);
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-operation-link.active,
-pp-nav > .pp-nav-preview .pp-nav-preview-model-link.active {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-operation-link.active,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-model-link.active {
     background: var(--primary-color-verylowalpha);
     border-left: 2px solid var(--primary-color);
     color: var(--primary-color);
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-item-title {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-item-title {
     font-family: var(--font-stack), monospace;
     word-wrap: break-word;
     overflow-wrap: break-word;
@@ -639,22 +1049,22 @@ pp-nav > .pp-nav-preview .pp-nav-preview-item-title {
     line-height: 1.25;
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-operation-title {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-operation-title {
     flex: 1;
     min-width: 0;
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-model-title {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-model-title {
     display: block;
     width: 100%;
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-operation-link.active .pp-nav-preview-item-title,
-pp-nav > .pp-nav-preview .pp-nav-preview-model-link.active .pp-nav-preview-item-title {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-operation-link.active .pp-nav-preview-item-title,
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-model-link.active .pp-nav-preview-item-title {
     font-family: var(--font-stack-bold), monospace;
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-method {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method {
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
@@ -663,32 +1073,34 @@ pp-nav > .pp-nav-preview .pp-nav-preview-method {
     font-size: 0.72rem;
     letter-spacing: var(--label-spacing);
     line-height: 1;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     white-space: nowrap;
 }
 
-pp-nav > .pp-nav-preview .pp-nav-preview-method-get { color: var(--pp-get); }
-pp-nav > .pp-nav-preview .pp-nav-preview-method-post { color: var(--pp-post); }
-pp-nav > .pp-nav-preview .pp-nav-preview-method-put { color: var(--pp-put); }
-pp-nav > .pp-nav-preview .pp-nav-preview-method-delete { color: var(--pp-delete); }
-pp-nav > .pp-nav-preview .pp-nav-preview-method-patch { color: var(--pp-patch); }
-pp-nav > .pp-nav-preview .pp-nav-preview-method-options { color: var(--pp-options); }
-pp-nav > .pp-nav-preview .pp-nav-preview-method-head { color: var(--pp-head); }
-pp-nav > .pp-nav-preview .pp-nav-preview-method-trace { color: var(--pp-trace); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-get { color: var(--pp-get); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-post { color: var(--pp-post); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-put { color: var(--pp-put); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-delete { color: var(--pp-delete); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-patch { color: var(--pp-patch); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-options { color: var(--pp-options); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-head { color: var(--pp-head); }
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method-trace { color: var(--pp-trace); }
 
-html[theme="light"] pp-nav > .pp-nav-preview .pp-nav-preview-method,
-html[theme="tektronix"] pp-nav > .pp-nav-preview .pp-nav-preview-method {
+html[data-pp-palette="light"] :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method,
+html[data-pp-palette="tektronix"] :is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .pp-nav-preview-method {
     color: var(--font-color);
 }
 
-pp-nav > .pp-nav-preview .deprecated {
+:is(pp-nav, pp-nav > pp-slot) > .pp-nav-preview .deprecated {
     text-decoration: line-through;
     opacity: 0.5;
 }
 
-/* Content */
+/* Content. A theme may give main the full panel height; its padding counts
+   inside that height, so a page that fits the panel does not scroll. */
 main {
     padding: var(--global-padding) 40px;
+    box-sizing: border-box;
 }
 
 /* Page navigator — hidden on small screens */
@@ -708,62 +1120,56 @@ code {
 }
 
 
-/* Breadcrumb */
+/*
+ * Breadcrumb. Plain markup (api/partials/breadcrumb.html), so it is in place
+ * before any script runs. It keeps the measures the Shoelace breadcrumb had.
+ */
 .pp-breadcrumb {
-    display: block;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     padding: var(--global-padding) 0;
     font-family: var(--font-stack), monospace;
     font-size: var(--smaller-font);
 }
 
-.pp-breadcrumb:not(:defined) {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0;
-    padding: var(--global-padding) 0;
-    font-family: var(--font-stack), monospace;
-    font-size: 0.9rem;
-    margin-top: 2px;
-}
-
-.pp-breadcrumb:not(:defined) sl-icon[slot="separator"] {
-    display: none;
-}
-
-.pp-breadcrumb:not(:defined) sl-breadcrumb-item:not(:defined) {
+.pp-breadcrumb-item {
     display: inline-flex;
     align-items: center;
-    color: var(--font-color-sub1);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.8;
+    white-space: nowrap;
+}
+
+/* Structural labels (headings, structural crumbs) take the theme's text case. */
+.pp-caps {
+    text-transform: var(--pp-text-case);
+}
+
+.pp-breadcrumb-label {
+    display: inline-block;
     font-family: var(--font-stack), monospace;
+    color: var(--font-color-sub1);
+    text-decoration: none;
 }
 
-.pp-breadcrumb:not(:defined) sl-breadcrumb-item:not(:defined):not(:last-of-type)::after {
-    content: "›";
+a.pp-breadcrumb-label:hover {
     color: var(--primary-color);
-    margin: 0 0.55rem;
+    text-decoration: none;
 }
 
-.pp-breadcrumb:not(:defined) sl-breadcrumb-item:not(:defined):last-of-type {
+.pp-breadcrumb-item:last-child .pp-breadcrumb-label {
     color: var(--font-color);
 }
 
-.pp-breadcrumb sl-icon[slot="separator"] {
+.pp-breadcrumb-separator {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 0.5rem;
+    user-select: none;
     color: var(--primary-color);
     font-size: 0.7rem;
-}
-
-.pp-breadcrumb sl-breadcrumb-item::part(label) {
-    font-family: var(--font-stack), monospace;
-    color: var(--font-color-sub1);
-}
-
-.pp-breadcrumb sl-breadcrumb-item::part(label):hover {
-    color: var(--primary-color);
-}
-
-.pp-breadcrumb sl-breadcrumb-item:last-of-type::part(label) {
-    color: var(--font-color);
 }
 
 /* Root / Hero */
@@ -789,8 +1195,8 @@ code {
 .pp-description {
     margin: 20px 0 20px 0;
     padding: 20px 0 20px 0;
-    border-top: 1px dashed var(--hrcolor);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .pp-content-page {
@@ -809,8 +1215,8 @@ code {
 .pp-content-page-markdown {
     margin: 20px 0 20px 0;
     padding: 20px 0 20px 0;
-    border-top: 1px dashed var(--hrcolor);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
 .pp-content-page-markdown ul,
@@ -861,6 +1267,12 @@ code {
     margin-bottom: 0;
 }
 
+/* Images in page content fit the column. */
+.pp-content-page-markdown img {
+    max-width: 100%;
+    height: auto;
+}
+
 .pp-content-page-markdown blockquote {
     box-sizing: border-box;
     padding: 0 0 0 var(--global-padding-double);
@@ -888,8 +1300,8 @@ code {
     white-space: pre;
     border: none;
     border-left: 5px solid var(--secondary-color);
-    border-top: 1px dashed var(--secondary-color-lowalpha);
-    border-bottom: 1px dashed var(--secondary-color-lowalpha);
+    border-top: 1px var(--pp-rule-dashed) var(--secondary-color-lowalpha);
+    border-bottom: 1px var(--pp-rule-dashed) var(--secondary-color-lowalpha);
     padding: 10px 3rem 10px 20px;
     line-height: 1.4rem;
     background-color: var(--background-color);
@@ -924,7 +1336,7 @@ code {
     cursor: pointer;
 }
 
-.pp-content-code-copy sl-icon {
+.pp-content-code-copy wa-icon {
     width: 1.2rem;
     height: 1.2rem;
     font-size: 1.2rem;
@@ -938,6 +1350,34 @@ code {
 .pp-content-code-copy:focus-visible {
     outline: 1px solid var(--secondary-color);
     outline-offset: 2px;
+}
+
+/*
+ * A block of commands is a console: the terminal's ground and its text
+ * colour, with a prompt before the command. It matches the command line on
+ * a card. The prompt is drawn, not written, so a copy leaves it out.
+ */
+.pp-console pre.chroma {
+    border: 1px solid var(--code-border);
+    padding: 10px 3rem 10px 14px;
+    background: var(--terminal-background);
+    color: var(--terminal-text);
+}
+
+/* The page gives every code element the secondary colour, so the command's
+   colour is set on the code element itself. */
+.pp-console pre.chroma code {
+    color: var(--terminal-text);
+}
+
+.pp-console pre.chroma span {
+    color: inherit;
+    font-family: inherit;
+}
+
+.pp-console pre.chroma code::before {
+    content: "$ ";
+    color: var(--secondary-color);
 }
 
 .pp-content-index {
@@ -958,7 +1398,7 @@ code {
     flex-direction: column;
     min-width: 0;
     padding: 1rem;
-    border: 1px dashed var(--hrcolor);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
     border-radius: 0;
     color: var(--font-color);
     text-decoration: none;
@@ -978,7 +1418,7 @@ code {
     align-items: start;
 }
 
-.pp-guide-card-title sl-icon {
+.pp-guide-card-title wa-icon {
     color: var(--secondary-color);
     margin-top: 0.1rem;
 }
@@ -1126,7 +1566,7 @@ code {
 
 .pp-asyncapi-operation {
     margin-bottom: var(--global-padding-double);
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
     border-radius: 0;
     padding: var(--global-padding);
 }
@@ -1135,7 +1575,7 @@ code {
     margin-bottom: 20px;
     margin-top: 0;
     font-size: var(--pp-section-heading-size);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
 }
 
@@ -1161,7 +1601,7 @@ code {
     flex: 1 1 0;
 }
 
-.pp-asyncapi-channel-target pb33f-render-operation-path {
+.pp-asyncapi-channel-target pp-render-operation-path {
     min-width: 0;
     max-width: 100%;
     white-space: normal;
@@ -1210,7 +1650,7 @@ code {
     min-width: 0;
 }
 
-.pp-asyncapi-meta-value pb33f-render-operation-path {
+.pp-asyncapi-meta-value pp-render-operation-path {
     min-width: 0;
     max-width: 100%;
 }
@@ -1256,6 +1696,15 @@ code {
 }
 
 @media (max-width: 780px) {
+    .pp-security-scheme {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-security-name {
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
     .pp-asyncapi-meta-row {
         grid-template-columns: 1fr;
     }
@@ -1276,7 +1725,7 @@ code {
 .pp-dotted-section {
     margin-top: 0;
     margin-bottom: var(--global-padding-double);
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
     border-radius: 0;
     padding: var(--global-padding);
 }
@@ -1285,7 +1734,7 @@ code {
     margin-top: 0;
     margin-bottom: 20px;
     font-size: var(--pp-section-heading-size);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
 }
 
@@ -1333,7 +1782,7 @@ code {
 
 .pp-warnings {
     margin-top: 1.5rem;
-    border: 1px dashed var(--warn-400);
+    border: 1px var(--pp-rule-dashed) var(--warn-400);
     border-radius: 0;
     padding: 0.75rem 1rem;
     background: rgba(255, 106, 0, 0.05);
@@ -1344,7 +1793,7 @@ code {
     font-weight: 600;
     font-family: var(--font-stack-bold);
     color: var(--warn-400);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     font-size: 0.85em;
 }
@@ -1371,43 +1820,68 @@ code {
 }
 
 /* Collapsible details sections */
-sl-details.pp-details {
+wa-details.pp-details {
     display: block;
     min-height: 64px;
     margin-top: 40px;
     position: relative;
 }
 
-sl-details.pp-details:not(:defined) {
+wa-details.pp-details:not(:defined) {
     display: block;
     min-height: 64px;
 }
 
-sl-details.pp-details:not(:defined) > :not([slot="summary"]) {
+wa-details.pp-details:not(:defined) > :not([slot="summary"]) {
     display: none !important;
 }
 
-sl-details.pp-details:not(:defined) > [slot="summary"] {
+/* Until Web Awesome defines it, the summary takes the border and padding of
+   the header part, so the heading does not move when it does. */
+wa-details.pp-details:not(:defined) > [slot="summary"] {
     display: block;
+    min-height: 30px;
+    padding: var(--global-padding);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
 }
 
-sl-details.pp-details::part(base) {
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+wa-details.pp-details::part(base) {
     background: transparent;
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
     border-radius: 0;
 }
 
-sl-details.pp-details::part(header) {
+
+}
+
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+wa-details.pp-details::part(header) {
     padding: var(--global-padding);
     font-family: var(--font-stack-bold), monospace;
 }
 
-sl-details.pp-details::part(summary-icon) {
+
+}
+
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+wa-details.pp-details::part(icon) {
     color: var(--secondary-color);
 }
 
-sl-details.pp-details::part(content) {
+
+}
+
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+wa-details.pp-details::part(content) {
     padding: 0 var(--global-padding) var(--global-padding);
+}
+
+
 }
 
 .pp-details-summary h2,
@@ -1417,7 +1891,7 @@ sl-details.pp-details::part(content) {
     padding: 0;
     font-size: var(--pp-section-heading-size);
     letter-spacing: var(--title-spacing);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
 }
 
 pp-cross-refs {
@@ -1436,12 +1910,19 @@ pp-curl-command {
     padding-bottom: 50px;
 }
 .pp-operation-path {
+    container-type: inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--global-padding);
+    gap: var(--global-padding-half) var(--global-padding);
     margin: var(--global-padding) 0 var(--global-padding-double) 0;
     font-size: 1.4rem;
+}
+
+/* The component sheet sets inline-block and break-all outside the page layer.
+   Override only those two defaults in the operation header. */
+.pp-operation-path > pp-http-method {
+    display: flex !important;
 }
 
 .pp-operation-path code {
@@ -1451,10 +1932,33 @@ pp-curl-command {
     overflow-wrap: anywhere;
 }
 
-.pp-operation-path pb33f-render-operation-path {
+.pp-operation-path > pp-render-operation-path {
+    flex: 1 1 0;
     min-width: 0;
-    max-width: 100%;
+    font-size: clamp(1rem, 2cqi, 1.125rem);
+    line-height: 1.5;
+    word-break: normal !important;
     overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+/* Allow a break before each segment without adding characters to the copied path. */
+.pp-operation-path > pp-render-operation-path .slash::before {
+    content: "\200B";
+}
+
+/* Start with the path visible. The page navigator still honors an explicit
+   preference and can be opened from the edge of the page. */
+.pp-operation:has(pp-try-it:not([hidden])) pp-page-nav {
+    --pp-page-nav-start: hidden;
+}
+
+/* On a narrow page keep the method and action together above the path. */
+@container (width < 32rem) {
+    .pp-operation-path:has(> pp-try-it:not([hidden])) > pp-render-operation-path {
+        order: 1;
+        flex-basis: 100%;
+    }
 }
 
 .pp-operation-path.pp-operation-path-asyncapi {
@@ -1468,7 +1972,7 @@ pp-curl-command {
     margin-top: 0.1em;
 }
 
-.pp-operation-path.pp-operation-path-asyncapi pb33f-render-operation-path {
+.pp-operation-path.pp-operation-path-asyncapi pp-render-operation-path {
     flex: 1 1 0;
     min-width: 0;
     white-space: normal;
@@ -1486,8 +1990,8 @@ pp-asyncapi-action {
     line-height: 1;
 }
 
-.pp-asyncapi-action sl-icon,
-pp-asyncapi-action sl-icon {
+.pp-asyncapi-action wa-icon,
+pp-asyncapi-action wa-icon {
     width: 0.9em;
     height: 0.9em;
     font-size: 0.9em;
@@ -1524,12 +2028,12 @@ pp-asyncapi-action[action="send"] {
     padding: var(--global-padding-half) var(--global-padding) var(--global-padding-half) var(--global-padding);
     border-radius: 0;
     font-family: var(--font-stack-bold), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     border: 1px solid var(--error-color-dimmed);
 }
 
-.pp-deprecated sl-icon {
+.pp-deprecated wa-icon {
     vertical-align: text-top;
 }
 
@@ -1544,23 +2048,23 @@ pp-asyncapi-action[action="send"] {
 
 .pp-label {
     color: var(--font-color-sub1);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--label-spacing);
     margin-right: var(--global-padding);
 }
 
 /* Force monochrome HTTP method badges in light/tektronix modes */
-html[theme="light"] pb33f-http-method,
-html[theme="tektronix"] pb33f-http-method {
-    --http-get-color: var(--font-color);
-    --http-post-color: var(--font-color);
-    --http-put-color: var(--font-color);
-    --http-delete-color: var(--font-color);
-    --http-patch-color: var(--font-color);
-    --http-options-color: var(--font-color);
-    --http-head-color: var(--font-color);
-    --http-trace-color: var(--font-color);
-    --http-query-color: var(--font-color);
+html[data-pp-palette="light"] pp-http-method,
+html[data-pp-palette="tektronix"] pp-http-method {
+    --pp-http-get: var(--font-color);
+    --pp-http-post: var(--font-color);
+    --pp-http-put: var(--font-color);
+    --pp-http-delete: var(--font-color);
+    --pp-http-patch: var(--font-color);
+    --pp-http-options: var(--font-color);
+    --pp-http-head: var(--font-color);
+    --pp-http-trace: var(--font-color);
+    --pp-http-query: var(--font-color);
 }
 
 /* Model pages */
@@ -1590,7 +2094,7 @@ html[theme="tektronix"] pb33f-http-method {
 
 .pp-description > table,
 .pp-content-page-markdown > table {
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
     width: 100%;
 }
 
@@ -1662,7 +2166,7 @@ li {
     flex-direction: column;
     min-width: 0;
     padding: 1rem;
-    border: 1px dashed var(--hrcolor);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
     border-radius: 0;
     color: var(--font-color);
     transition: border-color 0.15s;
@@ -1714,7 +2218,7 @@ li {
 /* Request body */
 .pp-request-body {
     margin-bottom: var(--global-padding-double);
-    border: 1px dashed var(--secondary-color-dimmer);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
     border-radius: 0;
     padding: var(--global-padding);
 }
@@ -1723,7 +2227,7 @@ li {
     margin-bottom: 20px;
     margin-top: 0;
     font-size: var(--pp-section-heading-size);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
 }
 
@@ -1744,7 +2248,7 @@ li {
     margin: var(--global-padding) 0 var(--global-padding-half) 0;
     color: var(--tertiary-color);
     font-family: var(--font-stack), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
 }
 
@@ -1825,7 +2329,7 @@ ul.pp-operation-list > li:before {
     padding: 0;
 }
 
-.pp-operation-list pb33f-render-operation-path {
+.pp-operation-list pp-render-operation-path {
     font-size: 1.2rem;
     margin-left: var(--global-padding);
 }
@@ -1880,14 +2384,14 @@ ul.pp-operation-list > li:before {
     color: var(--secondary-color);
     font-family: var(--font-stack-bold);
     font-size: var(--pp-section-heading-size);
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     letter-spacing: var(--title-spacing);
     margin-bottom: 0.5rem;
 }
 
 .pp-common-header-entry {
     padding: 0.35rem 0.75rem;
-    border-bottom: 1px dotted var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dotted) var(--hrcolor);
 }
 
 .pp-common-header-entry:last-child {
@@ -1959,25 +2463,25 @@ span.pp-common-header-name {
     overflow-wrap: break-word;
 }
 
-/* Method badge (fallback for when JS hasn't loaded) */
-pb33f-http-method:not(:defined) {
+/* Method badge, before the script runs, where the server wrote only the element */
+pp-http-method:not(:defined, [data-pp-ssr]) {
     display: inline-block;
     font-size: 0.7em;
     text-align: center;
     padding: var(--global-padding-half);
     width: 75px;
     border-radius: 0;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     font-family: var(--font-stack-bold), monospace;
     background: var(--background-color);
     border: 1px solid var(--hrcolor);
 }
 
-pb33f-http-method:not(:defined)::before {
+pp-http-method:not(:defined, [data-pp-ssr])::before {
     content: attr(method);
 }
 
-pb33f-http-method[mode="nav-naked"]:not(:defined) {
+pp-http-method[mode="nav-naked"]:not(:defined, [data-pp-ssr]) {
     background: none;
     border: none;
     padding: 0;
@@ -1985,7 +2489,7 @@ pb33f-http-method[mode="nav-naked"]:not(:defined) {
     color: var(--font-color-sub1);
 }
 
-pb33f-render-operation-path:not(:defined) {
+pp-render-operation-path:not(:defined, [data-pp-ssr]) {
     display: inline-block;
     min-width: 0;
     line-height: 1;
@@ -1994,12 +2498,12 @@ pb33f-render-operation-path:not(:defined) {
     overflow-wrap: anywhere;
 }
 
-pb33f-render-operation-path:not(:defined)::before {
+pp-render-operation-path:not(:defined, [data-pp-ssr])::before {
     content: attr(path);
 }
 
-.title-section pp-icon-title:not(:defined),
-.pp-model-header > pp-icon-title:not(:defined) {
+.title-section pp-icon-title:not(:defined, [data-pp-ssr]),
+.pp-model-header > pp-icon-title:not(:defined, [data-pp-ssr]) {
     display: flex;
     align-items: flex-start;
     gap: var(--global-padding);
@@ -2007,8 +2511,8 @@ pb33f-render-operation-path:not(:defined)::before {
     min-width: 0;
 }
 
-.title-section pp-icon-title:not(:defined)::before,
-.pp-model-header > pp-icon-title:not(:defined)::before {
+.title-section pp-icon-title:not(:defined, [data-pp-ssr])::before,
+.pp-model-header > pp-icon-title:not(:defined, [data-pp-ssr])::before {
     content: "";
     width: 2rem;
     height: 2rem;
@@ -2018,8 +2522,8 @@ pb33f-render-operation-path:not(:defined)::before {
     flex-shrink: 0;
 }
 
-.title-section pp-icon-title:not(:defined)::after,
-.pp-model-header > pp-icon-title:not(:defined)::after {
+.title-section pp-icon-title:not(:defined, [data-pp-ssr])::after,
+.pp-model-header > pp-icon-title:not(:defined, [data-pp-ssr])::after {
     content: attr(heading);
     font-family: var(--font-stack-bold), monospace;
     font-weight: normal;
@@ -2029,21 +2533,21 @@ pb33f-render-operation-path:not(:defined)::before {
     word-spacing: var(--header-spacing);
 }
 
-.title-section pp-icon-title:not(:defined)::after {
+.title-section pp-icon-title:not(:defined, [data-pp-ssr])::after {
     font-size: 2rem;
     line-height: 1.1;
     margin-top: var(--global-padding-half);
     margin-bottom: var(--global-padding-half);
 }
 
-.pp-model-header > pp-icon-title:not(:defined)::after {
+.pp-model-header > pp-icon-title:not(:defined, [data-pp-ssr])::after {
     font-size: 2rem;
     line-height: 1.1;
     margin-top: var(--global-padding-half);
     margin-bottom: var(--global-padding-half);
 }
 
-/* ── Expanded class diagram dialog (light DOM, appended to body) ── */
+/* ── Expanded diagram dialog (a wa-dialog on the body, in the top layer) ── */
 
 body.pp-dialog-open > pp-layout {
     position: relative;
@@ -2052,33 +2556,57 @@ body.pp-dialog-open > pp-layout {
 
 .pp-expanded-diagram-dialog {
     --width: 90vw;
-    /* shoelace internal token — no theme variable exists for overlay */
-    --sl-overlay-background-color: rgba(0, 0, 0, 0.80);
-    z-index: 10000;
+    /* The backdrop behind the dialog reads it. */
+    --wa-color-overlay-modal: rgba(0, 0, 0, 0.80);
 }
 
-.pp-expanded-diagram-dialog::part(panel) {
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+.pp-expanded-diagram-dialog::part(dialog) {
     height: 90vh;
     max-height: 90vh;
     background: var(--background-color);
-    border: 1px dashed var(--secondary-color);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color);
 }
 
 .pp-expanded-diagram-dialog::part(header) {
+    align-items: center;
     background: var(--background-color);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
     padding: var(--global-padding);
 }
 
 .pp-expanded-diagram-dialog::part(title) {
     font-family: var(--font-stack-bold), monospace;
+    font-size: 1.25rem;
+    font-weight: normal;
+    line-height: 1.4;
     color: var(--font-color);
     padding: var(--global-padding);
     letter-spacing: var(--title-spacing);
+    text-transform: var(--pp-text-case);
+}
+
+.pp-expanded-diagram-dialog::part(header-actions) {
+    align-self: center;
+    padding-inline-start: 0;
+}
+
+.pp-expanded-diagram-dialog::part(close-button) {
+    font-size: 1rem;
 }
 
 .pp-expanded-diagram-dialog::part(close-button__base) {
+    width: auto;
+    height: auto;
+    padding: 0.5rem;
+    border: none;
+    background: none;
     color: var(--font-color-sub1);
+}
+
+.pp-expanded-diagram-dialog::part(close-button__base):hover {
+    color: var(--primary-color);
 }
 
 .pp-expanded-diagram-dialog::part(body) {
@@ -2088,37 +2616,33 @@ body.pp-dialog-open > pp-layout {
     flex-direction: column;
 }
 
+}
+
+/* The diagram or schema name in the title keeps its own case. */
+.pp-expanded-diagram-dialog .title-name {
+    color: var(--primary-color);
+    text-transform: none;
+}
+
 .pp-expanded-diagram-dialog .expanded-toolbar {
     display: flex;
     gap: var(--global-padding);
     padding: var(--global-padding);
     align-items: center;
     background: var(--background-color);
-    border-bottom: 1px dashed var(--hrcolor);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
-.pp-expanded-diagram-dialog .expanded-toolbar sl-icon-button::part(base) {
+.pp-expanded-diagram-dialog .expanded-toolbar wa-button::part(base) {
     color: var(--font-color-sub1);
 }
 
-.pp-expanded-diagram-dialog .expanded-toolbar sl-icon-button::part(base):hover {
+.pp-expanded-diagram-dialog .expanded-toolbar wa-button::part(base):hover {
     color: var(--primary-color);
 }
 
-.pp-expanded-diagram-dialog .expanded-toolbar sl-tooltip {
-    --sl-tooltip-background-color: var(--background-color);
-    --sl-tooltip-color: var(--font-color);
-    --sl-tooltip-border-radius: 0;
-    --sl-tooltip-font-family: var(--font-stack), monospace;
-    --sl-tooltip-font-size: inherit;
-    --sl-tooltip-padding: var(--global-padding);
-    --sl-tooltip-arrow-size: 6px;
-}
-
-.pp-expanded-diagram-dialog .expanded-toolbar sl-tooltip::part(body) {
-    border: 1px dashed var(--secondary-color);
-    text-transform: uppercase;
-    letter-spacing: var(--label-spacing);
+.pp-expanded-diagram-dialog .expanded-toolbar wa-tooltip::part(body) {
+    padding: var(--global-padding);
 }
 
 .pp-expanded-diagram-dialog .expanded-diagram-area {
@@ -2149,25 +2673,771 @@ pp-mermaid[data-render-failed] > .pp-mermaid-fallback {
 /* Visualization section tabs (class diagram + explorer) */
 .pp-visualization-section {
     margin-top: 40px;
-    border-top: 1px dashed var(--hrcolor);
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
     padding-top: var(--global-padding);
 }
 
-.pp-visualization-section sl-tab-group::part(tabs) {
-    border-bottom: 1px dashed var(--hrcolor);
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+.pp-visualization-section wa-tab-group::part(tabs) {
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
 }
 
-.pp-visualization-section sl-tab::part(base) {
+
+}
+
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+.pp-visualization-section wa-tab::part(base) {
     font-family: var(--font-stack), monospace;
-    text-transform: uppercase;
+    text-transform: var(--pp-text-case);
     font-size: 1rem;
     color: var(--font-color-sub1);
 }
 
-.pp-visualization-section sl-tab[active]::part(base) {
+
+}
+
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+.pp-visualization-section wa-tab[active]::part(base) {
     color: var(--primary-color);
 }
 
-.pp-visualization-section sl-tab-group::part(active-tab-indicator) {
-    --track-color: var(--primary-color);
+
+}
+
+@scope (:root) to (:scope [data-pp-owner]:not(pp-slot) > *:not(:has(pp-slot[data-pp-owner="page"]))) {
+
+.pp-visualization-section wa-tab-group {
+    --indicator-color: var(--primary-color);
+}
+
+
+}
+
+/* The dashed line under the tabs part, until Web Awesome defines the group. */
+.pp-visualization-section wa-tab-group:not(:defined) > wa-tab {
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
+    font-family: var(--font-stack), monospace;
+    text-transform: var(--pp-text-case);
+    font-size: 1rem;
+    color: var(--font-color-sub1);
+}
+
+/*
+ * Built-in shortcodes (theme/themes/base/shortcodes). Plain markup, no
+ * script: tabs are radio inputs, accordions are details elements.
+ */
+.pp-callout {
+    margin: var(--global-padding-double) 0;
+    padding: var(--global-padding) var(--global-padding-double);
+    border-left: 3px solid var(--primary-color);
+    background: var(--primary-color-verylowalpha);
+}
+
+.pp-callout-tip {
+    border-left-color: var(--terminal-text);
+}
+
+.pp-callout-warning {
+    border-left-color: var(--warn-color);
+    background: var(--warn-color-lowalpha);
+}
+
+.pp-callout-danger {
+    border-left-color: var(--error-color);
+    background: var(--error-color-verylowalpha);
+}
+
+.pp-callout-title {
+    margin: 0 0 var(--global-padding-half);
+    font-family: var(--font-stack-bold), monospace;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+}
+
+.pp-callout-body > :first-child,
+.pp-step-body > :first-child,
+.pp-card-body > :first-child,
+.pp-accordion-body > :first-child,
+.pp-tabs-panel > :first-child {
+    margin-top: 0;
+}
+
+.pp-callout-body > :last-child,
+.pp-step-body > :last-child,
+.pp-card-body > :last-child,
+.pp-accordion-body > :last-child,
+.pp-tabs-panel > :last-child {
+    margin-bottom: 0;
+}
+
+.pp-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    margin: var(--global-padding-double) 0;
+}
+
+.pp-tabs-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.pp-tabs-label {
+    padding: var(--global-padding-half) var(--global-padding);
+    border-bottom: 2px solid transparent;
+    color: var(--font-color-sub1);
+    font-family: var(--font-stack), monospace;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+    cursor: pointer;
+}
+
+.pp-tabs-input:checked + .pp-tabs-label {
+    color: var(--primary-color);
+    border-bottom-color: var(--primary-color);
+}
+
+.pp-tabs-input:focus-visible + .pp-tabs-label {
+    outline: 1px var(--pp-rule-dashed) var(--primary-color);
+}
+
+.pp-tabs-panel {
+    display: none;
+    order: 1;
+    width: 100%;
+    padding-top: var(--global-padding);
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+}
+
+.pp-tabs-input:checked + .pp-tabs-label + .pp-tabs-panel {
+    display: block;
+}
+
+ol.pp-steps {
+    margin: var(--global-padding-double) 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pp-step;
+}
+
+li.pp-step {
+    position: relative;
+    margin: 0 0 0 0.9rem;
+    padding: 0 0 var(--global-padding-double) 2rem;
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    counter-increment: pp-step;
+}
+
+li.pp-step:last-child {
+    border-left-color: transparent;
+}
+
+li.pp-step::before {
+    content: counter(pp-step);
+    position: absolute;
+    top: 0;
+    left: -0.9rem;
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px solid var(--primary-color);
+    background: var(--background-color);
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-step-title,
+.pp-card-title {
+    margin: 0 0 var(--global-padding-half);
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--global-padding);
+    margin: var(--global-padding-double) 0;
+}
+
+.pp-card {
+    display: block;
+    padding: var(--global-padding);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    color: var(--font-color);
+    text-decoration: none;
+}
+
+a.pp-card:hover,
+a.pp-card:focus-visible,
+.pp-card-with-command:hover {
+    border-color: var(--primary-color);
+    border-style: solid;
+    background: var(--card-background-color);
+    box-shadow: 0 0 var(--pp-glow, 10px) var(--primary-color-verylowalpha);
+}
+
+/*
+ * What a page author adds to a card: an icon, a picture, one command to
+ * copy; and the list and path layouts of a card group. A group with a fixed
+ * number of columns fills its row.
+ */
+.pp-cards[style*="--pp-cards-columns"] {
+    grid-template-columns: repeat(var(--pp-cards-columns), minmax(0, 1fr));
+}
+
+.pp-card {
+    position: relative;
+    min-width: 0;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.pp-card-icon {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-bottom: var(--global-padding);
+    border: 1px solid var(--secondary-color-dimmer);
+    color: var(--secondary-color);
+}
+
+.pp-card-icon > .pp-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.pp-card-image {
+    display: block;
+    overflow: hidden;
+    margin: calc(0px - var(--global-padding)) calc(0px - var(--global-padding)) var(--global-padding);
+    border-bottom: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+}
+
+.pp-card-image > img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* A card with a command is not a link itself: its title's link covers the
+   card, and the command sits above that. */
+.pp-card-link,
+.pp-card-link:visited {
+    color: inherit;
+    text-decoration: none;
+}
+
+.pp-card-link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.pp-card-command {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--global-padding-half);
+    min-height: 2.4rem;
+    margin-top: var(--global-padding);
+    padding: 0 0.3rem 0 0.75rem;
+    border: 1px solid var(--code-border);
+    background: var(--terminal-background);
+    color: var(--terminal-text);
+    font-family: var(--font-stack), monospace;
+    font-size: 0.85em;
+}
+
+.pp-card-prompt {
+    flex: none;
+    color: var(--secondary-color);
+}
+
+.pp-content-page-markdown .pp-card-command > code,
+.pp-card-command > code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A copy button (static/pp-copy.js): the idle face, then a tick. */
+.pp-copy {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--secondary-color);
+    cursor: pointer;
+    appearance: none;
+}
+
+.pp-copy:hover,
+.pp-copy:focus-visible {
+    color: var(--primary-color);
+    background: var(--primary-color-verylowalpha);
+}
+
+.pp-copy > svg {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+}
+
+.pp-copy > .pp-copy-done,
+.pp-copy[data-pp-copied="yes"] > .pp-copy-idle {
+    display: none;
+}
+
+.pp-copy[data-pp-copied="yes"] > .pp-copy-done {
+    display: block;
+    color: var(--terminal-text);
+}
+
+/* list: one row for each card. */
+.pp-cards-list {
+    display: block;
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+}
+
+.pp-cards-list > .pp-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--global-padding);
+    align-items: start;
+    border-width: 0;
+    box-shadow: none;
+}
+
+.pp-cards-list > .pp-card + .pp-card {
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+}
+
+.pp-cards-list > a.pp-card:hover,
+.pp-cards-list > a.pp-card:focus-visible {
+    box-shadow: none;
+}
+
+.pp-cards-list .pp-card-icon {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: auto;
+    height: auto;
+    margin: 0.15rem 0 0;
+    border: 0;
+}
+
+.pp-cards-list .pp-card-title {
+    grid-column: 2;
+    margin: 0;
+}
+
+.pp-cards-list .pp-card-body {
+    grid-column: 2;
+    color: var(--font-color-sub1);
+}
+
+.pp-cards-list > a.pp-card::after {
+    content: ">";
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+/* path: numbered cards, read in order. */
+.pp-cards-path {
+    counter-reset: pp-path;
+}
+
+.pp-cards-path > .pp-card {
+    display: grid;
+    grid-template-columns: 1.8rem minmax(0, 1fr);
+    column-gap: var(--global-padding);
+    align-content: start;
+    counter-increment: pp-path;
+}
+
+.pp-cards-path > .pp-card::before {
+    content: counter(pp-path);
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    display: grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px solid var(--primary-color);
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-cards-path .pp-card-title,
+.pp-cards-path .pp-card-body {
+    grid-column: 2;
+}
+
+/*
+ * The shapes of a docs page. A home page and a section's landing page open
+ * with a panel: the title over a field of dots that fades into the page. A
+ * section shows its icon in a tile and its pages as a numbered list. The
+ * previous page sits at the left and the next page at the right.
+ */
+.pp-kind-home .pp-content-page-header,
+.pp-kind-section .pp-content-page-header {
+    position: relative;
+    margin-bottom: 0;
+    padding: 2.5rem 2rem 2rem;
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
+    background:
+        linear-gradient(180deg, transparent 0%, var(--background-color) 96%),
+        radial-gradient(circle at 10% 0%, var(--primary-color-verylowalpha), transparent 60%),
+        radial-gradient(circle, var(--secondary-color-dimmer) 1px, transparent 1.6px) 0 0 / 18px 18px;
+}
+
+.pp-kind-home .pp-content-page-header h1,
+.pp-kind-section .pp-content-page-header h1 {
+    margin: 0 0 var(--global-padding);
+    text-shadow: 0 0 var(--pp-glow, 10px) var(--primary-color-lowalpha);
+}
+
+.pp-kind-home .pp-content-page-header h1 {
+    font-size: 2.6rem;
+    line-height: 1.1;
+}
+
+.pp-kind-home .pp-content-page-description,
+.pp-kind-section .pp-content-page-description {
+    margin-bottom: 0;
+    color: var(--font-color);
+}
+
+.pp-kind-home .pp-content-page-markdown,
+.pp-kind-section .pp-content-page-markdown {
+    border-top: 0;
+}
+
+/* The tile and the title share a row. When the theme has no file for the
+   icon the tile is hidden, and the title takes the row. */
+.pp-content-page-header-tiled {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--global-padding) var(--global-padding-double);
+}
+
+.pp-content-page-header-tiled > h1,
+.pp-kind-section .pp-content-page-header-tiled > h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.pp-content-page-header-tiled > .pp-content-page-description {
+    flex-basis: 100%;
+}
+
+.pp-page-tile {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border: 1px solid var(--primary-color);
+    background: var(--background-color);
+    box-shadow: 0 0 var(--pp-glow, 10px) var(--primary-color-verylowalpha);
+    color: var(--primary-color);
+}
+
+.pp-page-tile > .pp-icon {
+    width: 2.2rem;
+    height: 2.2rem;
+}
+
+.pp-reading {
+    margin-bottom: var(--global-padding-double);
+}
+
+.pp-reading-list {
+    margin: var(--global-padding) 0 0;
+    padding: 0;
+    list-style: none;
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+    counter-reset: pp-reading;
+}
+
+.pp-reading-list > li {
+    margin: 0;
+    padding: 0;
+    counter-increment: pp-reading;
+}
+
+.pp-reading-list > li + li {
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+}
+
+.pp-reading-row,
+.pp-reading-row:visited {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    gap: 0.15rem var(--global-padding);
+    align-items: center;
+    padding: var(--global-padding);
+    color: var(--font-color);
+    text-decoration: none;
+}
+
+.pp-reading-row:hover,
+.pp-reading-row:focus-visible {
+    background: var(--card-background-color);
+    text-decoration: none;
+}
+
+.pp-reading-row::before {
+    content: counter(pp-reading, decimal-leading-zero);
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    color: var(--secondary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-reading-row > strong {
+    grid-column: 2;
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+}
+
+.pp-reading-row > span {
+    grid-column: 2;
+    color: var(--font-color-sub1);
+    font-size: 0.9em;
+}
+
+.pp-reading-row > i {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    color: var(--primary-color);
+    font-style: normal;
+}
+
+.pp-neighbours {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--global-padding);
+    margin: var(--global-padding-double) 0;
+}
+
+.pp-neighbour,
+.pp-neighbour:visited {
+    display: block;
+    padding: var(--global-padding);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold), monospace;
+    text-decoration: none;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.pp-neighbour:hover,
+.pp-neighbour:focus-visible {
+    border: 1px solid var(--secondary-color);
+    background: var(--card-background-color);
+    text-decoration: none;
+}
+
+.pp-neighbour[rel="prev"] {
+    grid-column: 1;
+}
+
+.pp-neighbour[rel="next"] {
+    grid-column: 2;
+    text-align: right;
+}
+
+@media (max-width: 800px) {
+    .pp-cards[style*="--pp-cards-columns"] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-kind-home .pp-content-page-header,
+    .pp-kind-section .pp-content-page-header {
+        padding: 1.5rem 1rem;
+    }
+
+    .pp-kind-home .pp-content-page-header h1 {
+        font-size: 1.9rem;
+    }
+}
+
+.pp-accordion {
+    margin: var(--global-padding-double) 0;
+}
+
+.pp-accordion-item {
+    margin-bottom: var(--global-padding-half);
+    border: 1px var(--pp-rule-dashed) var(--secondary-color-dimmer);
+}
+
+.pp-accordion-item > summary {
+    padding: var(--global-padding);
+    font-family: var(--font-stack-bold), monospace;
+    cursor: pointer;
+}
+
+.pp-accordion-body {
+    padding: 0 var(--global-padding) var(--global-padding);
+}
+
+.pp-figure,
+.pp-video {
+    margin: var(--global-padding-double) 0;
+}
+
+.pp-figure img,
+.pp-video video {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.pp-video iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+}
+
+.pp-figure figcaption,
+.pp-video figcaption {
+    margin-top: var(--global-padding-half);
+    color: var(--font-color-sub1);
+    font-style: italic;
+}
+
+.pp-shortcode-error {
+    border: 1px var(--pp-rule-dashed) var(--error-color);
+}
+
+/* operation embed: one API operation drawn in a content page, by the
+   operation shortcode. Static markup; nothing moves when scripts load. */
+.pp-operation-embed {
+    margin: var(--global-padding-double) 0;
+    padding: var(--global-padding) var(--global-padding-double);
+    border: 1px solid var(--hrcolor);
+    border-left: 3px solid var(--primary-color);
+}
+
+.pp-operation-embed-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--global-padding);
+}
+
+.pp-operation-embed-path,
+.pp-operation-embed-path:hover {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+
+.pp-operation-embed-flag,
+.pp-operation-embed-required {
+    color: var(--warn-color);
+    font-family: var(--font-stack), monospace;
+    font-size: 0.8em;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+}
+
+.pp-operation-embed-required {
+    color: var(--error-color);
+}
+
+.pp-operation-embed-summary {
+    margin: var(--global-padding) 0 0;
+}
+
+.pp-operation-embed-section {
+    margin-top: var(--global-padding);
+}
+
+.pp-operation-embed-label {
+    margin: 0 0 var(--global-padding-half);
+    color: var(--font-color-sub1);
+    font-family: var(--font-stack), monospace;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+}
+
+.pp-operation-embed-params {
+    display: block;
+    width: 100%;
+    margin: 0;
+    overflow-x: auto;
+}
+
+.pp-operation-embed-params th,
+.pp-operation-embed-params td {
+    padding: var(--global-padding-half) var(--global-padding) var(--global-padding-half) 0;
+    text-align: left;
+    vertical-align: top;
+}
+
+.pp-operation-embed-params td:nth-child(2),
+.pp-operation-embed-params td:nth-child(3) {
+    white-space: nowrap;
+}
+
+.pp-operation-embed-body,
+.pp-operation-embed-responses {
+    margin: 0;
+}
+
+.pp-operation-embed-responses li::before {
+    content: none;
+}
+
+.pp-operation-embed-responses {
+    padding-left: 0;
+    list-style: none;
+}
+
+.pp-operation-embed-status-2xx {
+    color: var(--terminal-text);
+}
+
+.pp-operation-embed-status-4xx,
+.pp-operation-embed-status-5xx {
+    color: var(--error-color);
+}
+
+.pp-operation-embed-more {
+    margin: var(--global-padding) 0 0;
+}
+
+.pp-operation-embed-missing {
+    padding: var(--global-padding-half) var(--global-padding);
+    color: var(--error-color);
 }

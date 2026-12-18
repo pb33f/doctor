@@ -63,7 +63,9 @@ export function enhanceContentCodeBlocks(root: ParentNode = document) {
       continue;
     }
     pre.setAttribute(copyReadyAttr, 'true');
-    if (pre.closest('.pp-content-code-block')) {
+    // A diagram's source is not a code block: pp-mermaid shows it, with its
+    // own copy button, and hides it once the diagram draws.
+    if (pre.closest('.pp-content-code-block, pp-mermaid')) {
       continue;
     }
 
@@ -85,7 +87,7 @@ export function enhanceContentCodeBlocks(root: ParentNode = document) {
       void copyCodeBlock(pre, copy);
     });
 
-    const icon = document.createElement('sl-icon');
+    const icon = document.createElement('wa-icon');
     icon.setAttribute('name', 'copy');
     icon.setAttribute('aria-hidden', 'true');
     copy.appendChild(icon);

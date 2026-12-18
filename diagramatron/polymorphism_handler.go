@@ -79,7 +79,7 @@ func (mt *MermaidTardis) createPolymorphicPlaceholder(ctx context.Context, schem
 		} else {
 			// inline variant schema - handle based on title and config
 			variantSchema := variantProxy.Schema
-			if variantSchema == nil || variantSchema.Value == nil {
+			if variantSchema == nil || variantSchema.Value == nil || primaryType(variantSchema.Value.Type) == "null" {
 				continue
 			}
 
@@ -251,7 +251,7 @@ func (mt *MermaidTardis) createInlineVariantClass(ctx context.Context, variantID
 
 	// set type annotation
 	if len(schema.Type) > 0 {
-		class.Annotations = append(class.Annotations, schema.Type[0])
+		class.Annotations = append(class.Annotations, primaryType(schema.Type))
 	}
 
 	// add properties
@@ -272,16 +272,7 @@ func (mt *MermaidTardis) createInlineVariantClass(ctx context.Context, variantID
 			// determine property type using shared helper
 			typeResult := mt.determinePropertyType(propSchemaProxy, propSchema, propName, requiredMap)
 
-			visibility := string(mt.propertyAnalyzer.DetermineVisibility(propName, propSchema, requiredMap))
-
-			// add common property annotations (enum, readOnly/writeOnly/deprecated, format)
-			displayName := mt.buildPropertyDisplayName(propName, propSchema)
-
-			class.AddProperty(&MermaidMember{
-				Name:       displayName,
-				Type:       typeResult.Type,
-				Visibility: visibility,
-			})
+			class.AddProperty(mt.propertyMember(propName, propSchema, typeResult, requiredMap, false))
 			count++
 		}
 
@@ -309,11 +300,15 @@ func (mt *MermaidTardis) flattenAllOfComposition(ctx context.Context, schema *v3
 
 	// set type annotations from the base schema if available
 	if len(baseSchema.Type) > 0 {
-		class.Annotations = append(class.Annotations, baseSchema.Type[0])
+		class.Annotations = append(class.Annotations, primaryType(baseSchema.Type))
 	}
 
-	// collect all properties from allOf members
+	// Collect the properties of every inline allOf member in the order the
+	// spec declares them. A Go map alone would add them in a random order,
+	// and the property limit would then keep a different set on each run.
+	// A later member that names the same property replaces it in place.
 	allProperties := make(map[string]*MermaidMember)
+	var propertyOrder []string
 	requiredMap := CreateRequiredMap(baseSchema.Required)
 
 	for _, allOfProxy := range schema.AllOfForRead() {
@@ -375,16 +370,10 @@ func (mt *MermaidTardis) flattenAllOfComposition(ctx context.Context, schema *v3
 					// determine property type using shared helper
 					typeResult := mt.determinePropertyType(propSchemaProxy, propSchema, propName, requiredMap)
 
-					visibility := string(mt.propertyAnalyzer.DetermineVisibility(propName, propSchema, requiredMap))
-
-					// add common property annotations (enum, readOnly/writeOnly/deprecated, format)
-					displayName := mt.buildPropertyDisplayName(propName, propSchema)
-
-					allProperties[propName] = &MermaidMember{
-						Name:       displayName,
-						Type:       typeResult.Type,
-						Visibility: visibility,
+					if _, seen := allProperties[propName]; !seen {
+						propertyOrder = append(propertyOrder, propName)
 					}
+					allProperties[propName] = mt.propertyMember(propName, propSchema, typeResult, requiredMap, false)
 
 					// create property relationships using shared helper
 					mt.createPropertyRelationships(ctx, id, propName, propSchemaProxy, propSchema, typeResult)
@@ -393,9 +382,9 @@ func (mt *MermaidTardis) flattenAllOfComposition(ctx context.Context, schema *v3
 		}
 	}
 
-	// add all collected properties to the class
-	for _, member := range allProperties {
-		class.AddProperty(member)
+	// add all collected properties to the class, in declaration order
+	for _, propName := range propertyOrder {
+		class.AddProperty(allProperties[propName])
 	}
 
 	return class, baseSchemaRefs

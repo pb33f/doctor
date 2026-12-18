@@ -24,7 +24,8 @@ type queryPair struct {
 	value string
 }
 
-// BuildCurlCommands builds cURL command variants for an operation.
+// BuildCurlCommands keeps the first occurrence of each cURL choice per server,
+// in the order the operation declares its security alternatives.
 func BuildCurlCommands(
 	op *ppmodel.OperationPage,
 	globalServers []*ppmodel.ServerInfo,
@@ -50,16 +51,24 @@ func BuildCurlCommands(
 		securityGroups = []*ppmodel.SecurityRequirementGroup{{}}
 	}
 
+	type authChoice struct{ label, command string }
 	var variants []*ppmodel.CurlVariant
 	for _, server := range servers {
 		resolvedServerURL := ResolveServerURL(server)
 		serverLabel := curlServerLabel(server, resolvedServerURL)
 
+		seen := make(map[authChoice]struct{})
 		for _, group := range securityGroups {
 			securityLabel := curlSecurityLabel(group)
 			command := buildCurlCommand(op, resolvedServerURL, group)
-			if command == "" {
-				continue
+			// Named bearer schemes can produce the same choice. OpenID
+			// Connect shares the command but has a distinct label.
+			if len(securityGroups) > 1 {
+				choice := authChoice{securityLabel, command}
+				if _, exists := seen[choice]; exists {
+					continue
+				}
+				seen[choice] = struct{}{}
 			}
 
 			label := strings.TrimSpace(serverLabel)
@@ -301,19 +310,7 @@ func curlParameterValue(parameter *ppmodel.ParameterInfo) string {
 	if value, ok := firstScalarExample(parameter.Examples); ok {
 		return value
 	}
-	if value, ok := scalarFromSchemaField(parameter.SchemaJSON, "example"); ok {
-		return value
-	}
-	if value, ok := scalarFromSchemaField(parameter.SchemaJSON, "examples"); ok {
-		return value
-	}
-	if value, ok := scalarFromSchemaField(parameter.SchemaJSON, "default"); ok {
-		return value
-	}
-	if value, ok := firstEnumValue(parameter.SchemaJSON); ok {
-		return value
-	}
-	if value := placeholderForSchemaType(parameter.SchemaJSON); value != "" {
+	if value, ok := scalarFromSchema(parameter.SchemaJSON); ok {
 		return value
 	}
 	if parameter.Name != "" {
@@ -341,44 +338,50 @@ func firstScalarExample(examples map[string]string) (string, bool) {
 	return "", false
 }
 
-func scalarFromSchemaField(schemaJSON, field string) (string, bool) {
-	var schema map[string]any
-	if schemaJSON == "" || json.Unmarshal([]byte(schemaJSON), &schema) != nil {
+// decodeJSON keeps numbers in the spec's spelling until the command is built.
+func decodeJSON(raw string, dst any) bool {
+	if raw == "" {
+		return false
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.UseNumber()
+	return dec.Decode(dst) == nil && strings.TrimSpace(raw[dec.InputOffset():]) == ""
+}
+
+// scalarFromSchema decodes the parameter schema once, in precedence order.
+func scalarFromSchema(raw string) (string, bool) {
+	var schema struct {
+		Example  any   `json:"example"`
+		Examples []any `json:"examples"`
+		Default  any   `json:"default"`
+		Enum     []any `json:"enum"`
+		Type     any   `json:"type"`
+	}
+	if !decodeJSON(raw, &schema) {
 		return "", false
 	}
-	value, ok := schema[field]
-	if !ok {
-		return "", false
+	if value, ok := stringifyScalar(schema.Example); ok {
+		return value, true
 	}
-	if field == "examples" {
-		examples, _ := value.([]any)
-		if len(examples) == 0 {
-			return "", false
+	if len(schema.Examples) > 0 {
+		if value, ok := stringifyScalar(schema.Examples[0]); ok {
+			return value, true
 		}
-		return stringifyScalar(examples[0])
 	}
-	return stringifyScalar(value)
+	if value, ok := stringifyScalar(schema.Default); ok {
+		return value, true
+	}
+	if len(schema.Enum) > 0 {
+		if value, ok := stringifyScalar(schema.Enum[0]); ok {
+			return value, true
+		}
+	}
+	value := placeholderForSchemaType(schema.Type)
+	return value, value != ""
 }
 
-func firstEnumValue(schemaJSON string) (string, bool) {
-	var schema map[string]any
-	if schemaJSON == "" || json.Unmarshal([]byte(schemaJSON), &schema) != nil {
-		return "", false
-	}
-	rawEnum, ok := schema["enum"].([]any)
-	if !ok || len(rawEnum) == 0 {
-		return "", false
-	}
-	return stringifyScalar(rawEnum[0])
-}
-
-func placeholderForSchemaType(schemaJSON string) string {
-	var schema map[string]any
-	if schemaJSON == "" || json.Unmarshal([]byte(schemaJSON), &schema) != nil {
-		return ""
-	}
-
-	switch rawType := schema["type"].(type) {
+func placeholderForSchemaType(typ any) string {
+	switch rawType := typ.(type) {
 	case string:
 		return placeholderForType(rawType)
 	case []any:
@@ -411,11 +414,8 @@ func placeholderForType(typeName string) string {
 }
 
 func scalarFromJSONString(raw string) (string, bool) {
-	if raw == "" {
-		return "", false
-	}
 	var value any
-	if json.Unmarshal([]byte(raw), &value) != nil {
+	if !decodeJSON(raw, &value) {
 		return "", false
 	}
 	return stringifyScalar(value)
@@ -425,8 +425,8 @@ func stringifyScalar(value any) (string, bool) {
 	switch v := value.(type) {
 	case string:
 		return v, true
-	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64), true
+	case json.Number:
+		return v.String(), true
 	case bool:
 		return strconv.FormatBool(v), true
 	case nil:
@@ -498,7 +498,7 @@ func selectRequestMediaType(body *ppmodel.RequestBodyInfo) *ppmodel.MediaTypeInf
 	}
 	for _, mediaTypeName := range preferred {
 		for _, mediaType := range body.Content {
-			if mediaType != nil && strings.EqualFold(mediaType.MediaType, mediaTypeName) {
+			if mediaType != nil && ppmodel.MediaTypeName(mediaType.MediaType) == mediaTypeName {
 				return mediaType
 			}
 		}
@@ -517,14 +517,9 @@ func buildRequestBodyFlags(op *ppmodel.OperationPage, mediaType *ppmodel.MediaTy
 		return nil
 	}
 
-	switch strings.ToLower(mediaType.MediaType) {
-	case "application/json-patch+json":
-		body := selectJSONBodyPayload(op, mediaType)
-		if body == "" {
-			return nil
-		}
-		return []string{fmt.Sprintf("-d %s", shellQuote(body))}
-	case "application/json":
+	kind := ppmodel.MediaTypeName(mediaType.MediaType)
+	switch kind {
+	case "application/json-patch+json", "application/json":
 		body := selectJSONBodyPayload(op, mediaType)
 		if body == "" {
 			return nil
@@ -575,7 +570,7 @@ func buildRequestBodyFlags(op *ppmodel.OperationPage, mediaType *ppmodel.MediaTy
 	case "application/octet-stream":
 		return []string{"--data-binary @file.bin"}
 	default:
-		if strings.HasSuffix(strings.ToLower(mediaType.MediaType), "+json") {
+		if strings.HasSuffix(kind, "+json") {
 			if body := selectJSONBodyPayload(op, mediaType); body != "" {
 				return []string{fmt.Sprintf("-d %s", shellQuote(body))}
 			}
@@ -592,7 +587,7 @@ func selectJSONBodyPayload(op *ppmodel.OperationPage, mediaType *ppmodel.MediaTy
 	if body := compactFirstJSONExample(mediaType.Examples); body != "" {
 		return body
 	}
-	if strings.EqualFold(mediaType.MediaType, "application/json-patch+json") {
+	if ppmodel.MediaTypeName(mediaType.MediaType) == "application/json-patch+json" {
 		if body := deriveJSONPatchBodyPayload(op, mediaType); body != "" {
 			return body
 		}
@@ -679,7 +674,7 @@ func patchPathsFromJSONArray(raw string) []string {
 		return nil
 	}
 	var payload []map[string]any
-	if json.Unmarshal([]byte(raw), &payload) != nil {
+	if !decodeJSON(raw, &payload) {
 		return nil
 	}
 	var paths []string
@@ -737,7 +732,7 @@ func responsePropertySchemas(op *ppmodel.OperationPage) map[string]map[string]an
 				continue
 			}
 			var schema map[string]any
-			if json.Unmarshal([]byte(content.SchemaJSON), &schema) != nil {
+			if !decodeJSON(content.SchemaJSON, &schema) {
 				continue
 			}
 			rawProps, ok := schema["properties"].(map[string]any)
@@ -816,33 +811,16 @@ func compactJSON(raw string) string {
 }
 
 func flattenObjectMock(raw string) map[string]string {
-	if raw == "" {
-		return nil
-	}
-
-	var payload any
-	if json.Unmarshal([]byte(raw), &payload) != nil {
-		return nil
-	}
-	object, ok := payload.(map[string]any)
-	if !ok || len(object) == 0 {
+	var object map[string]any
+	if !decodeJSON(raw, &object) || len(object) == 0 {
 		return nil
 	}
 
 	result := make(map[string]string, len(object))
 	for key, value := range object {
-		switch typed := value.(type) {
-		case string:
-			result[key] = typed
-		case float64:
-			result[key] = strconv.FormatFloat(typed, 'f', -1, 64)
-		case bool:
-			result[key] = strconv.FormatBool(typed)
-		default:
-			encoded, err := json.Marshal(typed)
-			if err != nil {
-				continue
-			}
+		if scalar, ok := stringifyScalar(value); ok {
+			result[key] = scalar
+		} else if encoded, err := json.Marshal(value); err == nil {
 			result[key] = string(encoded)
 		}
 	}

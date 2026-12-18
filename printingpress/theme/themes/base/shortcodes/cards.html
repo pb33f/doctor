@@ -1,0 +1,6 @@
+{{/* cards: a group of card children.
+     layout is grid (the default), list (one row each) or path (numbered steps to read in order).
+     columns fixes how many cards sit in a row of a grid or a path. */}}
+<div class="pp-cards{{with .Get "layout"}} pp-cards-{{.}}{{end}}"{{with .PositiveInt "columns"}} style="--pp-cards-columns:{{.}}"{{end}}>
+	{{range .Children}}{{template "card" .}}{{end}}
+</div>

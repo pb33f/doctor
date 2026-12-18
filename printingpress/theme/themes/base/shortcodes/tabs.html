@@ -1,0 +1,8 @@
+{{/* tabs: tab children, one shown at a time. Radio inputs choose the tab, so it works without script and holds still on load. */}}
+<div class="pp-tabs">
+	{{$id := .ID}}
+	{{range $i, $tab := .Children}}
+		<input type="radio" class="pp-tabs-input" name="{{$id}}" id="{{$id}}-{{$i}}"{{if eq $i 0}} checked{{end}}>
+		<label class="pp-tabs-label" for="{{$id}}-{{$i}}">{{$tab.Get "title"}}</label><div class="pp-tabs-panel">{{$tab.Inner}}</div>
+	{{end}}
+</div>

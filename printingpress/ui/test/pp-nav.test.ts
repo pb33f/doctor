@@ -2,8 +2,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '../src/components/nav/nav.js';
 import '../src/components/nav/nav-tag.js';
 import '../src/components/nav/nav-model-group.js';
-import '@pb33f/cowboy-components/components/http-method/http-method.js';
-import navCss from '../src/components/nav/nav.css.js';
+import '@pb33f/printing-press-components/http-method/http-method.js';
+import {readFileSync} from 'fs';
+import {resolve} from 'path';
 
 describe('pp-nav', () => {
   beforeEach(() => {
@@ -16,6 +17,140 @@ describe('pp-nav', () => {
     delete document.body.dataset.ppServiceName;
     delete document.body.dataset.ppDeveloperMode;
     window.history.replaceState({}, '', '/');
+  });
+
+  it('keeps the nav the server wrote until the nav data arrives, then draws the same rows', async () => {
+    document.body.innerHTML = `<pp-nav id="pp-nav" data-active="create-burger" data-pp-owner="page" data-pp-ssr><a class="nav-home" href="index.html"><wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>API OVERVIEW</a><div class="nav-section nav-operations-section"><h4>Operations</h4><pp-nav-tag data-pp-owner="pp-nav" data-pp-ssr><button type="button" aria-expanded="true" class="tag-header active open"><wa-icon name="chevron-down" class="chevron"></wa-icon><span class="tag-name"><span>Burgers</span></span></button><div class="tag-body"><ul><li><a href="operations/create-burger.html" class="active"><span class="op-title">Create a new burger</span><pp-http-method mode="nav-naked" method="POST" data-pp-owner="pp-nav-tag" data-pp-ssr><span class="pp-http-method__naked post">POST</span></pp-http-method></a></li></ul></div></pp-nav-tag></div></pp-nav>`;
+    const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    await el.updateComplete;
+    const written = el.querySelector('pp-nav-tag');
+    expect(el.querySelector('.tag-header .tag-name')?.textContent).toBe('Burgers');
+    expect(el.querySelector('.pp-nav-fallback')).toBeNull();
+
+    el.setAttribute('data-nav', JSON.stringify([{
+      name: 'burgers', summary: 'Burgers', children: null, isNavOnly: false,
+      operations: [{method: 'POST', path: '/burgers', operationId: 'createBurger', summary: 'Create a new burger', slug: 'create-burger', deprecated: false}],
+    }]));
+    await el.updateComplete;
+    const tag = el.querySelector('pp-nav-tag') as HTMLElement & {updateComplete: Promise<unknown>};
+    await tag.updateComplete;
+    expect(tag).not.toBe(written);
+    expect(el.querySelectorAll('pp-nav-tag')).toHaveLength(1);
+    expect(tag.querySelector('.tag-header')?.classList.contains('active')).toBe(true);
+    expect(tag.querySelector('a.active')?.getAttribute('aria-current')).toBe('page');
+    expect(tag.querySelector('a.active .op-title')?.textContent).toBe('Create a new burger');
+    const header = tag.querySelector<HTMLButtonElement>('button.tag-header')!;
+    expect(header.type).toBe('button');
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    header.click();
+    await tag.updateComplete;
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(tag.querySelector('.tag-body')).toBeNull();
+  });
+
+  it.each([true, false])('restores the server filter selection only when focused (%s)', async focused => {
+    document.body.innerHTML = `<button>Elsewhere</button><pp-nav data-pp-ssr>
+      <div class="nav-filter"><input type="search" class="nav-filter-input"></div></pp-nav>`;
+    const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    await el.updateComplete;
+    const before = el.querySelector('input')!;
+    const other = document.querySelector('button')!;
+    before.value = 'pets';
+    (focused ? before : other).focus();
+    before.setSelectionRange(1, 3, 'backward');
+
+    el.setAttribute('data-nav', JSON.stringify([{name: 'Pets', operations: [
+      {method: 'GET', path: '/pets', slug: 'list', summary: 'List pets'},
+    ]}]));
+    await el.updateComplete;
+    const input = el.querySelector('input')!;
+    expect(input.value).toBe('pets');
+    expect(el.querySelector('.nav-filter-list a')?.textContent).toContain('List pets');
+    expect(document.activeElement).toBe(focused ? input : other);
+    if (focused) {
+      expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([1, 3, 'backward']);
+    }
+  });
+
+  it.each([true, false])('scrolls to the active model only outside a focused filter (focused %s)', async focused => {
+    document.body.innerHTML = `<pp-nav data-pp-ssr data-active="schemas/pet">
+      <div class="nav-filter"><input type="search" class="nav-filter-input"></div></pp-nav>`;
+    const nav = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    await nav.updateComplete;
+    if (focused) nav.querySelector('input')!.focus();
+    nav.setAttribute('data-models', JSON.stringify([{name: 'Schemas', typeSlug: 'schemas', models: [
+      {name: 'Pet', slug: 'pet', typeSlug: 'schemas'}, {name: 'Owner', slug: 'owner', typeSlug: 'schemas'},
+    ]}]));
+    await nav.updateComplete;
+    await (nav.querySelector('pp-nav-model-group') as HTMLElement & {updateComplete: Promise<unknown>}).updateComplete;
+    const current = nav.querySelector<HTMLElement>('a.active')!;
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(nav.querySelectorAll('a[aria-current]')).toHaveLength(1);
+    const scroll = vi.fn();
+    current.scrollIntoView = scroll;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(scroll).toHaveBeenCalledTimes(focused ? 0 : 1);
+  });
+
+  it('filters every operation and model into one flat list, and clears on Escape', async () => {
+    document.body.innerHTML = '<pp-nav id="pp-nav" data-active="list-pets"></pp-nav>';
+    const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    el.setAttribute('data-nav', JSON.stringify([
+      {name: 'Pets', summary: 'Pets', children: null, isNavOnly: false, operations: [
+        {method: 'GET', path: '/pets', operationId: 'listPets', summary: 'List pets', slug: 'list-pets', deprecated: false},
+        {method: 'POST', path: '/pets', operationId: 'createPet', summary: 'Create a pet', slug: 'create-pet', deprecated: false},
+      ]},
+      {name: 'Stores', summary: 'Stores', isNavOnly: false, operations: null, children: [
+        {name: 'Orders', summary: 'Orders', children: null, isNavOnly: false, operations: [
+          {method: 'DELETE', path: '/stores/{id}/orders', operationId: 'cancelOrders', summary: 'Cancel every order', slug: 'cancel-orders', deprecated: false},
+        ]},
+      ]},
+    ]));
+    el.setAttribute('data-models', JSON.stringify([{name: 'Schemas', typeSlug: 'schemas', models: [{name: 'Pet', slug: 'pet', typeSlug: 'schemas'}, {name: 'Order', slug: 'order', typeSlug: 'schemas'}]}]));
+    await el.updateComplete;
+    const input = el.querySelector('.nav-filter-input') as HTMLInputElement;
+    expect(input).not.toBeNull();
+
+    const type = async (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    };
+    await type('pets get');
+    expect(el.querySelector('pp-nav-tag')).toBeNull();
+    expect([...el.querySelectorAll('.nav-filter-list .op-title')].map((n) => n.textContent)).toEqual(['List pets']);
+    expect(el.querySelector('.nav-filter-list a')?.getAttribute('title')).toBe('List pets\nGET /pets');
+    expect(el.querySelector('.nav-filter-list a')?.classList.contains('active')).toBe(true);
+    expect(el.querySelector('.nav-filter-list a')?.getAttribute('aria-current')).toBe('page');
+
+    const status = el.querySelector('[role="status"]')!;
+    expect(status.textContent).toBe('1 result');
+    await type('ORDER');
+    expect(status.textContent).toBe('2 results');
+    expect([...el.querySelectorAll('.nav-filter-list .op-title')].map((n) => n.textContent)).toEqual(['Cancel every order']);
+    expect([...el.querySelectorAll('.nav-filter-list .model-name')].map((n) => n.textContent)).toEqual(['Order']);
+
+    await type('nothing-here');
+    expect(status.querySelector('.nav-filter-empty')?.textContent).toContain('nothing-here');
+
+    input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+    await el.updateComplete;
+    expect(input.value).toBe('');
+    expect(el.querySelectorAll('pp-nav-tag').length).toBeGreaterThan(0);
+  });
+
+  it('keeps a held nav exactly as the server wrote it, even when nav data arrives', async () => {
+    document.body.innerHTML = '<pp-nav id="pp-nav" data-pp-preview-hold="true" data-pp-owner="page" data-pp-ssr>' +
+      '<pp-slot name="default" data-pp-owner="page"><div class="pp-nav-preview"><a class="nav-home" href="index.html">Home</a></div></pp-slot></pp-nav>';
+    const el = document.querySelector('pp-nav') as HTMLElement & {updateComplete: Promise<unknown>};
+    const slot = el.querySelector(':scope > pp-slot');
+    await el.updateComplete;
+    el.setAttribute('data-nav', JSON.stringify([{name: 'Pets', slug: 'pets', operations: []}]));
+    await el.updateComplete;
+
+    expect(el.querySelector(':scope > pp-slot')).toBe(slot);
+    expect(el.children).toHaveLength(1);
+    expect(el.querySelector('a.nav-home')?.textContent).toBe('Home');
   });
 
   it('should render with nav data', async () => {
@@ -44,11 +179,11 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const homeLink = el.shadowRoot?.querySelector('.nav-home');
+    const homeLink = el.querySelector('.nav-home');
     expect(homeLink).toBeTruthy();
     expect(homeLink?.getAttribute('href')).toBe('http://localhost:3000/index.html');
 
-    const tagEls = el.shadowRoot?.querySelectorAll('pp-nav-tag');
+    const tagEls = el.querySelectorAll('pp-nav-tag');
     expect(tagEls?.length).toBe(1);
   });
 
@@ -79,13 +214,13 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const tagEl = el.shadowRoot?.querySelector('pp-nav-tag') as HTMLElement & { updateComplete?: Promise<unknown> };
+    const tagEl = el.querySelector('pp-nav-tag') as HTMLElement & { updateComplete?: Promise<unknown> };
     await tagEl?.updateComplete;
 
-    const action = tagEl?.shadowRoot?.querySelector('pp-asyncapi-action');
+    const action = tagEl?.querySelector('pp-asyncapi-action');
     expect(action?.getAttribute('action')).toBe('receive');
     expect(action?.getAttribute('size')).toBe('small');
-    expect(tagEl?.shadowRoot?.querySelector('pb33f-http-method')).toBeNull();
+    expect(tagEl?.querySelector('pb33f-http-method')).toBeNull();
   });
 
   it('renders protocol-named operation groups with the shared protocol component', async () => {
@@ -101,13 +236,13 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const tag = el.shadowRoot?.querySelector('pp-nav-tag') as HTMLElement & {updateComplete?: Promise<unknown>};
+    const tag = el.querySelector('pp-nav-tag') as HTMLElement & {updateComplete?: Promise<unknown>};
     await tag?.updateComplete;
-    const protocol = tag?.shadowRoot?.querySelector('.tag-name pp-asyncapi-protocol');
+    const protocol = tag?.querySelector('.tag-name pp-asyncapi-protocol');
     expect(protocol?.getAttribute('protocol')).toBe('kafka');
     expect(protocol?.getAttribute('size')).toBe('nav');
-    const label = protocol?.shadowRoot?.querySelector('.label');
-    const header = tag?.shadowRoot?.querySelector('.tag-header');
+    const label = protocol?.querySelector('.label');
+    const header = tag?.querySelector('.tag-header');
     expect(window.getComputedStyle(label as Element).fontSize).toBe(window.getComputedStyle(header as Element).fontSize);
   });
 
@@ -127,10 +262,10 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const group = el.shadowRoot?.querySelector('pp-nav-model-group') as HTMLElement & {updateComplete?: Promise<unknown>};
+    const group = el.querySelector('pp-nav-model-group') as HTMLElement & {updateComplete?: Promise<unknown>};
     await group?.updateComplete;
 
-    const protocol = group?.shadowRoot?.querySelector('pp-asyncapi-protocol');
+    const protocol = group?.querySelector('pp-asyncapi-protocol');
     expect(protocol?.getAttribute('protocol')).toBe('kafka');
     expect(protocol?.getAttribute('size')).toBe('nav');
   });
@@ -155,8 +290,8 @@ describe('pp-nav', () => {
     document.body.appendChild(group);
     await group.updateComplete;
 
-    expect(group.shadowRoot?.querySelector('.model-name > span')?.textContent).toBe('commandTransport');
-    const protocols = Array.from(group.shadowRoot?.querySelectorAll('pp-asyncapi-protocol') ?? []);
+    expect(group.querySelector('.model-name > span')?.textContent).toBe('commandTransport');
+    const protocols = Array.from(group.querySelectorAll('pp-asyncapi-protocol') ?? []);
     expect(protocols.map((protocol) => protocol.getAttribute('protocol'))).toEqual(['kafka', 'amqp']);
   });
 
@@ -188,7 +323,7 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const homeLink = el.shadowRoot?.querySelector('.nav-home');
+    const homeLink = el.querySelector('.nav-home');
     expect(homeLink?.getAttribute('href')).toBe('http://localhost:3000/harbor/index.html');
   });
 
@@ -226,11 +361,11 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const sectionHeadings = Array.from(el.shadowRoot?.querySelectorAll('.nav-section h4') || [])
+    const sectionHeadings = Array.from(el.querySelectorAll('.nav-section h4') || [])
       .map((heading) => heading.textContent?.trim());
     expect(sectionHeadings.slice(0, 2)).toEqual(['Guides', 'Operations']);
 
-    const links = Array.from(el.shadowRoot?.querySelectorAll('.nav-page-link') || []);
+    const links = Array.from(el.querySelectorAll('.nav-page-link') || []);
     expect(links.map((link) => link.textContent?.trim())).toEqual(['Start Here', 'Guide']);
     expect(links[0]?.getAttribute('href')).toBe('http://localhost:3000/docs/quickstart.html');
     expect(links[1]?.getAttribute('href')).toBe('http://localhost:3000/docs/guides/setup.html');
@@ -242,7 +377,7 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const tagEls = el.shadowRoot?.querySelectorAll('pp-nav-tag');
+    const tagEls = el.querySelectorAll('pp-nav-tag');
     expect(tagEls?.length).toBe(0);
   });
 
@@ -250,14 +385,14 @@ describe('pp-nav', () => {
     const empty = document.createElement('pp-nav');
     document.body.appendChild(empty);
     await empty.updateComplete;
-    expect(empty.shadowRoot?.querySelector('.pp-nav-fallback-guides')).toBeNull();
+    expect(empty.querySelector('.pp-nav-fallback-guides')).toBeNull();
 
     document.body.innerHTML = '';
     const withPages = document.createElement('pp-nav');
     withPages.setAttribute('data-has-content-pages', 'true');
     document.body.appendChild(withPages);
     await withPages.updateComplete;
-    expect(withPages.shadowRoot?.querySelector('.pp-nav-fallback-guides')).not.toBeNull();
+    expect(withPages.querySelector('.pp-nav-fallback-guides')).not.toBeNull();
   });
 
   it('uses the archive controls sender origin when requesting exports', async () => {
@@ -273,7 +408,7 @@ describe('pp-nav', () => {
     await el.updateComplete;
 
     const postMessage = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
-    const button = el.shadowRoot?.querySelector('.archive-download-button') as HTMLElement | null;
+    const button = el.querySelector('.archive-download-button') as HTMLElement | null;
     button?.click();
 
     expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
@@ -300,7 +435,7 @@ describe('pp-nav', () => {
 
     const postMessage = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
     const directExport = vi.spyOn(el as any, 'requestDirectArchiveExport');
-    const button = el.shadowRoot?.querySelector('.archive-download-button') as HTMLElement | null;
+    const button = el.querySelector('.archive-download-button') as HTMLElement | null;
     button?.click();
 
     expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
@@ -321,7 +456,7 @@ describe('pp-nav', () => {
 
     vi.spyOn(el as any, 'isEmbeddedInHost').mockReturnValue(true);
     const directExport = vi.spyOn(el as any, 'requestDirectArchiveExport');
-    const button = el.shadowRoot?.querySelector('.archive-download-button') as HTMLElement | null;
+    const button = el.querySelector('.archive-download-button') as HTMLElement | null;
     button?.click();
 
     expect(directExport).not.toHaveBeenCalled();
@@ -339,7 +474,7 @@ describe('pp-nav', () => {
     }));
     await el.updateComplete;
 
-    const checkboxes = Array.from(el.shadowRoot?.querySelectorAll('sl-checkbox') || []);
+    const checkboxes = Array.from(el.querySelectorAll('wa-checkbox') || []);
     const aiDocs = checkboxes.find((checkbox) => checkbox.textContent?.trim() === 'AI docs?') as
       | (HTMLElement & {checked: boolean})
       | undefined;
@@ -348,11 +483,11 @@ describe('pp-nav', () => {
       return;
     }
     aiDocs.checked = true;
-    aiDocs.dispatchEvent(new Event('sl-change'));
+    aiDocs.dispatchEvent(new Event('change'));
     await el.updateComplete;
 
     const postMessage = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
-    const button = el.shadowRoot?.querySelector('.archive-download-button') as HTMLElement | null;
+    const button = el.querySelector('.archive-download-button') as HTMLElement | null;
     button?.click();
 
     expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({
@@ -377,7 +512,7 @@ describe('pp-nav', () => {
     await el.updateComplete;
 
     const postMessage = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => {});
-    const button = el.shadowRoot?.querySelector('.archive-download-button') as HTMLElement | null;
+    const button = el.querySelector('.archive-download-button') as HTMLElement | null;
     button?.click();
     await el.updateComplete;
 
@@ -386,7 +521,7 @@ describe('pp-nav', () => {
     expect(button?.hasAttribute('disabled')).toBe(true);
     expect(button?.getAttribute('aria-busy')).toBe('true');
     expect(button?.textContent).not.toContain('export');
-    expect(button?.querySelector('sl-spinner')).not.toBeNull();
+    expect(button?.querySelector('wa-spinner')).not.toBeNull();
 
     button?.click();
     expect(postMessage).toHaveBeenCalledTimes(1);
@@ -401,7 +536,7 @@ describe('pp-nav', () => {
     expect(button?.hasAttribute('disabled')).toBe(false);
     expect(button?.getAttribute('aria-busy')).toBe('false');
     expect(button?.textContent).toContain('export');
-    expect(button?.querySelector('sl-spinner')).toBeNull();
+    expect(button?.querySelector('wa-spinner')).toBeNull();
   });
 
   it('keeps direct archive exports loading until the fetch-backed download finishes', async () => {
@@ -415,14 +550,14 @@ describe('pp-nav', () => {
       finishExport = resolve;
     });
     const directExport = vi.spyOn(el as any, 'requestDirectArchiveExport').mockReturnValue(exportPromise);
-    const button = el.shadowRoot?.querySelector('.archive-download-button') as HTMLElement | null;
+    const button = el.querySelector('.archive-download-button') as HTMLElement | null;
 
     button?.click();
     await el.updateComplete;
 
     expect(directExport).toHaveBeenCalledWith('/_printing-press/export');
     expect(button?.hasAttribute('disabled')).toBe(true);
-    expect(button?.querySelector('sl-spinner')).not.toBeNull();
+    expect(button?.querySelector('wa-spinner')).not.toBeNull();
 
     button?.click();
     expect(directExport).toHaveBeenCalledTimes(1);
@@ -432,7 +567,7 @@ describe('pp-nav', () => {
     await el.updateComplete;
 
     expect(button?.hasAttribute('disabled')).toBe(false);
-    expect(button?.querySelector('sl-spinner')).toBeNull();
+    expect(button?.querySelector('wa-spinner')).toBeNull();
   });
 
   it.each(['/_printing-press/export', '/ppress/docs/doc-1/export'])(
@@ -494,16 +629,16 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const title = el.shadowRoot?.querySelector('.host-archive-controls-title');
+    const title = el.querySelector('.host-archive-controls-title');
     expect(title?.textContent?.trim()).toBe('export documentation');
 
-    const tooltips = Array.from(el.shadowRoot?.querySelectorAll('sl-tooltip.archive-option-tooltip') || []);
-    expect(tooltips.map((tooltip) => tooltip.getAttribute('content'))).toEqual([
-      'INCLUDE QUALITY DIAGNOSTICS IN GENERATED DOCS',
+    const tooltips = Array.from(el.querySelectorAll('wa-tooltip.archive-option-tooltip') || []);
+    expect(tooltips.map((tooltip) => tooltip.textContent?.trim())).toEqual([
+      'Include quality diagnostics in generated docs',
       'INCLUDE llms.txt & AGENTIC READY VERSION OF DOCUMENTATION',
     ]);
 
-    const labels = Array.from(el.shadowRoot?.querySelectorAll('sl-checkbox') || [])
+    const labels = Array.from(el.querySelectorAll('wa-checkbox') || [])
       .map((checkbox) => checkbox.textContent?.trim());
     expect(labels).toEqual(['diagnostics?', 'AI docs?']);
   });
@@ -517,10 +652,10 @@ describe('pp-nav', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('lost')).mockResolvedValueOnce(new Response('archive'));
     await el.requestArchiveExport();
     await el.updateComplete;
-    expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toContain('Retry with these options');
+    expect(el.querySelector('[role="alert"]').textContent).toContain('Retry with these options');
     await el.requestArchiveExport();
     await el.updateComplete;
-    expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('exports from an HTTP preview where crypto.randomUUID is unavailable', async () => {
@@ -539,7 +674,7 @@ describe('pp-nav', () => {
       const key = (request.mock.calls[0][1]?.headers as Record<string,string>)['Idempotency-Key'];
       expect(key).toMatch(/^[0-9a-f]{32}$/);
       expect(download).toHaveBeenCalledOnce();
-      expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+      expect(el.querySelector('[role="alert"]')).toBeNull();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -575,7 +710,7 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const controls = el.shadowRoot?.querySelector('.host-archive-controls');
+    const controls = el.querySelector('.host-archive-controls');
     expect(controls).toBeTruthy();
   });
 
@@ -615,24 +750,24 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    expect(Array.from(el.shadowRoot?.querySelectorAll('.contract-role-heading') ?? []).map((node) => node.textContent?.trim()))
+    expect(Array.from(el.querySelectorAll('.contract-role-heading') ?? []).map((node) => node.textContent?.trim()))
       .toEqual(['HTTP API', 'Published Events', 'Consumed Events', 'External Sources', 'Events']);
-    expect(Array.from(el.shadowRoot?.querySelectorAll('.contract-link') ?? []).map((node) => node.textContent?.trim()))
+    expect(Array.from(el.querySelectorAll('.contract-link') ?? []).map((node) => node.textContent?.trim()))
       .toEqual(['Users HTTP', 'Admin HTTP', 'Published Orders', 'Consumed Orders', 'External Orders', 'General Events']);
-    expect(el.shadowRoot?.querySelectorAll('.contract-local-navigation')).toHaveLength(1);
-    const local = el.shadowRoot?.querySelector('.contract-link[aria-current="page"]')?.closest('li')?.querySelector('.contract-local-navigation');
+    expect(el.querySelectorAll('.contract-local-navigation')).toHaveLength(1);
+    const local = el.querySelector('.contract-link[aria-current="page"]')?.closest('li')?.querySelector('.contract-local-navigation');
     expect(local?.querySelector('.nav-home')?.textContent).toContain('API OVERVIEW');
-    expect(local?.textContent).toContain('DIAGNOSTICS');
+    expect(local?.textContent).toContain('Diagnostics');
     expect(local?.textContent).toContain('Guides');
     expect(local?.textContent).toContain('Operations');
     expect(local?.textContent).toContain('Models');
     expect(local?.textContent).toContain('Webhooks');
-    expect(el.shadowRoot?.querySelector('.contract-link:not([aria-current])')?.closest('li')?.querySelector('.contract-local-navigation')).toBeNull();
+    expect(el.querySelector('.contract-link:not([aria-current])')?.closest('li')?.querySelector('.contract-local-navigation')).toBeNull();
 
-    const links = Array.from(el.shadowRoot?.querySelectorAll('.contract-link') ?? []);
+    const links = Array.from(el.querySelectorAll('.contract-link') ?? []);
     expect(links[0]?.getAttribute('href')).toBe('http://localhost:3000/index.html');
     expect(links[1]?.getAttribute('href')).toBe('http://localhost:3000/v3/specs/admin-http/index.html');
-    const versionItems = Array.from(el.shadowRoot?.querySelectorAll('.contract-version-menu sl-menu-item') ?? []);
+    const versionItems = Array.from(el.querySelectorAll('.contract-version-dropdown wa-dropdown-item') ?? []);
     expect(versionItems.map((item) => item.getAttribute('value'))).toEqual([
       'http://localhost:3000/v2/specs/users-http/index.html',
       'http://localhost:3000/index.html',
@@ -647,7 +782,7 @@ describe('pp-nav', () => {
       el.setAttribute('data-nav', '[]');
       document.body.appendChild(el);
       await el.updateComplete;
-      const text = el.shadowRoot?.querySelector('.nav-home')?.textContent?.trim();
+      const text = el.querySelector('.nav-home')?.textContent?.trim();
       el.remove();
       return text;
     };
@@ -664,8 +799,8 @@ describe('pp-nav', () => {
       el.setAttribute('data-nav', '[]');
       document.body.appendChild(el);
       await el.updateComplete;
-      expect(el.shadowRoot?.querySelector('.contract-navigation')).toBeNull();
-      expect(el.shadowRoot?.querySelector('.nav-home')).toBeTruthy();
+      expect(el.querySelector('.contract-navigation')).toBeNull();
+      expect(el.querySelector('.nav-home')).toBeTruthy();
     },
   );
 
@@ -689,12 +824,12 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    expect(el.shadowRoot?.querySelector('.contract-navigation')).toBeNull();
-    expect(el.shadowRoot?.querySelector('.nav-home')?.textContent).toContain('API OVERVIEW');
-    expect(el.shadowRoot?.querySelector('.nav-pages-section')).toBeTruthy();
-    expect(el.shadowRoot?.querySelector('.nav-operations-section')).toBeTruthy();
-    expect(el.shadowRoot?.querySelector('.nav-models-section')).toBeTruthy();
-    expect(el.shadowRoot?.querySelector('.nav-webhooks-section')).toBeTruthy();
+    expect(el.querySelector('.contract-navigation')).toBeNull();
+    expect(el.querySelector('.nav-home')?.textContent).toContain('API OVERVIEW');
+    expect(el.querySelector('.nav-pages-section')).toBeTruthy();
+    expect(el.querySelector('.nav-operations-section')).toBeTruthy();
+    expect(el.querySelector('.nav-models-section')).toBeTruthy();
+    expect(el.querySelector('.nav-webhooks-section')).toBeTruthy();
   });
 
   it('removes the retained server preview after normal hydration', async () => {
@@ -708,7 +843,7 @@ describe('pp-nav', () => {
     await el.updateComplete;
 
     expect(el.querySelector('[data-server-fallback="true"]')).toBeNull();
-    expect(el.shadowRoot?.querySelector('.nav-operations-section')).toBeTruthy();
+    expect(el.querySelector('.nav-operations-section')).toBeTruthy();
   });
 
   it('keeps the retained server preview when preview hold is active', async () => {
@@ -723,7 +858,7 @@ describe('pp-nav', () => {
     await el.updateComplete;
 
     expect(el.querySelector('[data-server-fallback="true"]')).toBe(preview);
-    expect(el.shadowRoot?.querySelector('slot')).toBeTruthy();
+    expect(el.querySelector('pp-slot')?.contains(preview)).toBe(true);
   });
 
   it('keeps contract anchors and the active version trigger as separate keyboard-focusable controls', async () => {
@@ -735,28 +870,28 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const active = el.shadowRoot?.querySelector('.contract-link[aria-current="page"]') as HTMLAnchorElement | null;
-    const trigger = el.shadowRoot?.querySelector('.contract-version-trigger') as HTMLElement | null;
-    expect(active?.querySelector('button, sl-button')).toBeNull();
+    const active = el.querySelector('.contract-link[aria-current="page"]') as HTMLAnchorElement | null;
+    const trigger = el.querySelector('.contract-version-trigger') as HTMLElement | null;
+    expect(active?.querySelector('button, wa-button')).toBeNull();
     expect(active?.getAttribute('aria-current')).toBe('page');
     expect(trigger?.getAttribute('aria-label')).toBe('Select version for Users HTTP, current version v1');
     active?.focus();
-    expect(el.shadowRoot?.activeElement).toBe(active);
+    expect(document.activeElement).toBe(active);
     trigger?.focus();
-    expect(el.shadowRoot?.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(trigger);
     const list = active?.closest('ul');
     expect(list?.getAttribute('aria-labelledby')).toBeTruthy();
   });
 
-  it('navigates to the exact selected contract version through Shoelace sl-select', async () => {
+  it('navigates to the exact selected contract version through wa-select', async () => {
     document.body.dataset.ppContracts = JSON.stringify(contractGroups);
     const el = document.createElement('pp-nav');
     el.setAttribute('data-nav', '[]');
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const menu = el.shadowRoot?.querySelector('.contract-version-menu');
-    const olderVersion = menu?.querySelector('sl-menu-item') as (HTMLElement & {value: string}) | null;
+    const menu = el.querySelector('.contract-version-dropdown');
+    const olderVersion = menu?.querySelector('wa-dropdown-item') as (HTMLElement & {value: string}) | null;
     const expectedTarget = 'http://localhost:3000/v2/specs/users-http/index.html';
     expect(menu).toBeTruthy();
     expect(olderVersion).toBeTruthy();
@@ -764,7 +899,7 @@ describe('pp-nav', () => {
     const navigationWindow = {location: {href: window.location.href}};
     try {
       vi.stubGlobal('window', navigationWindow);
-      menu!.dispatchEvent(new CustomEvent('sl-select', {
+      menu!.dispatchEvent(new CustomEvent('wa-select', {
         detail: {item: olderVersion},
         bubbles: true,
         composed: true,
@@ -776,7 +911,7 @@ describe('pp-nav', () => {
     expect(navigationWindow.location.href).toBe(expectedTarget);
     expect(olderVersion?.getAttribute('value')).toBe(expectedTarget);
     expect(olderVersion?.getAttribute('aria-current')).toBeNull();
-    expect(el.shadowRoot?.querySelector('.contract-link[aria-current="page"]')?.textContent).toContain('Users HTTP');
+    expect(el.querySelector('.contract-link[aria-current="page"]')?.textContent).toContain('Users HTTP');
   });
 
   it('preserves legacy navigation classes and order for one contract', async () => {
@@ -790,14 +925,15 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const children = Array.from(el.shadowRoot?.children ?? []);
+    const children = Array.from(el.children ?? []);
     expect(children[0]?.classList.contains('nav-home')).toBe(true);
     expect(children.slice(1).map((child) => child.className).filter(Boolean)).toEqual([
       'nav-section nav-pages-section',
+      'nav-filter',
       'nav-section nav-operations-section',
       'nav-section nav-models-section',
     ]);
-    expect(el.shadowRoot?.querySelector('.contract-navigation')).toBeNull();
+    expect(el.querySelector('.contract-navigation')).toBeNull();
   });
 
   it('renders only sanitized contract versions with one deterministic current item', async () => {
@@ -831,8 +967,8 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    const trigger = el.shadowRoot?.querySelector('.contract-version-trigger');
-    const items = Array.from(el.shadowRoot?.querySelectorAll('.contract-version-menu sl-menu-item') ?? []);
+    const trigger = el.querySelector('.contract-version-trigger');
+    const items = Array.from(el.querySelectorAll('.contract-version-dropdown wa-dropdown-item') ?? []);
     expect(trigger?.textContent?.trim()).toBe('v2');
     expect(items.map((item) => item.textContent?.trim())).toEqual(['v3', 'v2', 'v1']);
     expect(items.filter((item) => item.getAttribute('aria-current') === 'page')).toHaveLength(1);
@@ -853,12 +989,12 @@ describe('pp-nav', () => {
     document.body.appendChild(el);
     await el.updateComplete;
 
-    expect(el.shadowRoot?.querySelector('.contract-navigation')).toBeNull();
-    expect(el.shadowRoot?.querySelector('.nav-home')).toBeTruthy();
+    expect(el.querySelector('.contract-navigation')).toBeNull();
+    expect(el.querySelector('.nav-home')).toBeTruthy();
   });
 
   it('styles contract navigation only with the existing theme custom properties', () => {
-    const source = navCss.cssText;
+    const source = readFileSync(resolve(__dirname, '../src/components/nav/nav.css'), 'utf8');
     expect(source).toContain('var(--primary-color)');
     expect(source).toContain('var(--background-color)');
     expect(source).toContain('var(--font-color)');

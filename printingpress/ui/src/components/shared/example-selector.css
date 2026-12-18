@@ -1,0 +1,141 @@
+/*
+ * example-selector.css. The build wraps this sheet in an @scope block for each
+ * component that lists it in styles/components.json, : :scope is the
+ * component, or a pp-slot holding content its template wrote. Rules about the
+ * component itself use :where(:scope:not(pp-slot)), so a parent can still
+ * style it, as it could a shadow host.
+ */
+
+:where(:scope:not(pp-slot)) {
+    display: inline-block;
+    margin: var(--example-margin, var(--global-padding) 0 var(--global-padding) 0);
+    width: 100%;
+}
+
+.selector {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+button {
+    cursor: pointer;
+    background: var(--background-color);
+    border: 1px var(--pp-rule-dashed) var(--hrcolor);
+    border-radius: 0;
+    padding: var(--global-padding) var(--global-padding);
+    font-family: var(--font-stack-bold), monospace;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+    color: var(--font-color-sub1);
+    transition: color 0.15s, border-color 0.15s;
+}
+
+button:hover {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+/* Inline mode */
+
+.inline-example-label {
+    font-family: var(--font-stack), monospace;
+    color: var(--font-color-sub1);
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.example-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--global-padding);
+    padding: var(--global-padding-half) var(--global-padding);
+    border-bottom: 1px solid var(--hrcolor);
+}
+
+.example-language {
+    color: var(--font-color-sub1);
+    font: 0.8rem var(--font-stack), monospace;
+    letter-spacing: var(--label-spacing);
+}
+
+.example-toolbar .floating-actions {
+    position: static;
+    gap: 0.2rem;
+    margin-inline-start: auto;
+}
+
+.example-toolbar .floating-action {
+    min-width: 30px;
+    min-height: 30px;
+    justify-content: center;
+}
+
+.example-toolbar .floating-action:hover {
+    background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.example-toolbar .pp-example-select {
+    min-width: 0;
+    max-width: 60%;
+}
+
+.inline-example-desc {
+    color: var(--font-color-sub1);
+    font-family: var(--font-stack), monospace;
+    display: block;
+    margin-block-start: var(--global-padding);
+    border-left: 2px solid var(--secondary-color);
+    padding-left: var(--global-padding-double);
+    padding-top: 0;
+}
+
+wa-dropdown > wa-button {
+    margin-top: 0;
+}
+
+pp-code-viewer {
+    margin-top: var(--code-viewer-margin-top, var(--global-padding));
+}
+
+/* The example choice the server writes: a native select. */
+.pp-example-select {
+    min-width: 150px;
+    max-width: 300px;
+    height: 2.5rem; /* the height of the dropdown button it replaces */
+    padding: var(--global-padding-half) var(--global-padding);
+    border: 1px solid var(--primary-color);
+    border-radius: 0;
+    background-color: var(--background-color);
+    color: var(--primary-color);
+    font-family: var(--font-stack), monospace;
+    font-size: 0.875rem;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+}
+
+.pp-example-desc {
+    flex: 1;
+    min-width: 0;
+}
+
+.pp-example-entry[hidden],
+.pp-example-desc[hidden] {
+    display: none;
+}
+
+/* In a schema split the shown example grows to the bottom of its pane. */
+.schema-example-pane > :where(:scope:not(pp-slot)) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    margin-bottom: 0;
+}
+.schema-example-pane :scope .pp-example-entry:not([hidden]),
+.schema-example-pane :scope .pp-example-entry > pp-code-viewer {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+}

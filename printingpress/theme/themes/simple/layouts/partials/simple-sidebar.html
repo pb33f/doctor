@@ -1,0 +1,6 @@
+{{$sections := false}}{{with .Site.Nav}}{{with .Current}}{{if .Sections}}{{$sections = true}}{{end}}{{end}}{{end}}<aside class="simple-sidebar{{if not $sections}} simple-sidebar-empty{{end}}" aria-label="Pages">
+{{with .Site.Nav}}{{with .Current}}{{range .Sections}}<section class="simple-nav-section">
+<h2>{{if .Href}}<a href="{{.Href}}"{{if .Active}} class="active" aria-current="page"{{end}}>{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
+{{template "partials/simple-nav-items.html" .Items}}
+</section>{{end}}{{end}}{{end}}
+</aside>

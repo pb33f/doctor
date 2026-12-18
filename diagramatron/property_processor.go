@@ -14,7 +14,10 @@ import (
 // PropertyTypeResult holds the result of property type determination.
 // This struct captures all information needed to create properties and relationships.
 type PropertyTypeResult struct {
-	Type          string   // the resolved type string (e.g., "string?", "Card", "oneOf")
+	Type          string // the resolved type string (e.g., "string?", "Card", "oneOf")
+	BaseType      string // Type with no "?" mark
+	RefClass      string // the class ID the type names, if it names one
+	Variants      []MemberVariant
 	IsRef         bool     // true if this property is a direct $ref
 	IsArray       bool     // true if this property is an array type
 	IsAllOf       bool     // true if this property has allOf composition
@@ -59,8 +62,57 @@ func (mt *MermaidTardis) buildPropertyDisplayName(baseName string, propSchema *b
 	return displayName
 }
 
+// propertyMember builds the row for one schema property: the Mermaid strings,
+// and the same facts as data. A discriminator property says so in its name.
+func (mt *MermaidTardis) propertyMember(
+	propName string,
+	propSchema *base.Schema,
+	typeResult *PropertyTypeResult,
+	requiredMap map[string]bool,
+	discriminator bool,
+) *MermaidMember {
+	displayName := propName
+	if discriminator {
+		displayName += " (discriminator)"
+	}
+	member := &MermaidMember{
+		Name:       mt.buildPropertyDisplayName(displayName, propSchema),
+		Type:       typeResult.Type,
+		Visibility: string(mt.propertyAnalyzer.DetermineVisibility(propName, propSchema, requiredMap)),
+		BaseType:   typeResult.BaseType,
+		RefClass:   typeResult.RefClass,
+		Variants:   typeResult.Variants,
+		Array:      typeResult.IsArray,
+	}
+	setPropertyFacts(member, propName, propSchema, requiredMap[propName], mt.enumAnalyzer.AnalyzeEnum(propSchema, propName))
+	member.Discriminator = discriminator
+	return member
+}
+
+// setPropertyFacts sets the facts both engines read from the schema alone.
+func setPropertyFacts(member *MermaidMember, propName string, propSchema *base.Schema, required bool, enum *EnumInfo) {
+	member.BaseName = propName
+	member.Presence = PresenceOptional
+	if required {
+		member.Presence = PresenceRequired
+	}
+	if enum != nil && len(enum.Values) > 0 {
+		member.Enum = enum.Values
+	}
+	if propSchema == nil {
+		return
+	}
+	member.Nullable = schemaNullable(propSchema)
+	member.Format = propSchema.Format
+	member.ReadOnly = propSchema.ReadOnly != nil && *propSchema.ReadOnly
+	member.WriteOnly = propSchema.WriteOnly != nil && *propSchema.WriteOnly
+	member.Deprecated = propSchema.Deprecated != nil && *propSchema.Deprecated
+}
+
 // determinePropertyType analyzes a property schema and returns comprehensive type information.
 // This is the single source of truth for property type determination, handling $refs, arrays, and polymorphism.
+// Each branch sets BaseType and says if it marks the type optional; Type is
+// BaseType plus that mark.
 func (mt *MermaidTardis) determinePropertyType(
 	propSchemaProxy *base.SchemaProxy,
 	propSchema *base.Schema,
@@ -68,21 +120,36 @@ func (mt *MermaidTardis) determinePropertyType(
 	requiredMap map[string]bool,
 ) *PropertyTypeResult {
 	result := &PropertyTypeResult{}
+	mark := mt.classifyPropertyType(result, propSchemaProxy, propSchema, propName, requiredMap)
+	result.Type = result.BaseType
+	if mark {
+		result.Type += "?"
+	}
+	return result
+}
+
+// classifyPropertyType fills result and says if the type gets a "?" mark.
+func (mt *MermaidTardis) classifyPropertyType(
+	result *PropertyTypeResult,
+	propSchemaProxy *base.SchemaProxy,
+	propSchema *base.Schema,
+	propName string,
+	requiredMap map[string]bool,
+) bool {
+	optional := !requiredMap[propName]
 
 	// check for direct $ref first
 	if propSchemaProxy.IsReference() {
 		result.IsRef = true
 		result.RefPath = propSchemaProxy.GetReference()
 		// sanitize the type name to match the class ID (e.g., Links-Self -> Links_Self)
-		result.Type = sanitizeID(ExtractSchemaNameFromReference(result.RefPath))
-		if !requiredMap[propName] {
-			result.Type += "?"
-		}
-		return result
+		result.BaseType = sanitizeID(ExtractSchemaNameFromReference(result.RefPath))
+		result.RefClass = result.BaseType
+		return optional
 	}
 
 	// check for array type
-	if propSchema != nil && len(propSchema.Type) > 0 && propSchema.Type[0] == "array" {
+	if propSchema != nil && primaryType(propSchema.Type) == "array" {
 		result.IsArray = true
 		if propSchema.Items != nil && propSchema.Items.IsA() {
 			if itemProxy := propSchema.Items.A; itemProxy != nil && itemProxy.IsReference() {
@@ -90,38 +157,32 @@ func (mt *MermaidTardis) determinePropertyType(
 				result.ItemRefPath = itemProxy.GetReference()
 				// sanitize the type name to match the class ID
 				itemType := sanitizeID(ExtractSchemaNameFromReference(result.ItemRefPath))
-				result.Type = fmt.Sprintf("%s[]", itemType)
+				result.BaseType = fmt.Sprintf("%s[]", itemType)
+				result.RefClass = itemType
 			} else {
 				// array of inline type
-				result.Type = mt.propertyAnalyzer.GenerateTypeString(propSchema, propName, requiredMap)
+				result.BaseType = mt.propertyAnalyzer.BaseTypeString(propSchema)
 			}
 		} else {
 			// array without items definition
-			result.Type = mt.propertyAnalyzer.GenerateTypeString(propSchema, propName, requiredMap)
+			result.BaseType = mt.propertyAnalyzer.BaseTypeString(propSchema)
 		}
 		// add optionality for arrays
-		if !requiredMap[propName] {
-			result.Type += "?"
-		}
-		return result
+		return optional
 	}
 
 	// check for oneOf polymorphism (multiple options)
 	if propSchema != nil && propSchema.OneOf != nil && len(propSchema.OneOf) > 1 {
-		result.Type = mt.buildUnionTypeString(propSchema.OneOf)
-		if !requiredMap[propName] {
-			result.Type += "?"
-		}
-		return result
+		result.Variants = mt.buildUnionVariants(propSchema.OneOf)
+		result.BaseType = unionTypeString(result.Variants)
+		return optional
 	}
 
 	// check for anyOf polymorphism (multiple options)
 	if propSchema != nil && propSchema.AnyOf != nil && len(propSchema.AnyOf) > 1 {
-		result.Type = mt.buildUnionTypeString(propSchema.AnyOf)
-		if !requiredMap[propName] {
-			result.Type += "?"
-		}
-		return result
+		result.Variants = mt.buildUnionVariants(propSchema.AnyOf)
+		result.BaseType = unionTypeString(result.Variants)
+		return optional
 	}
 
 	// check for single-option oneOf (nullable reference pattern in OAS 3.0)
@@ -131,10 +192,10 @@ func (mt *MermaidTardis) determinePropertyType(
 		if singleOption != nil && singleOption.IsReference() {
 			result.IsRef = true
 			result.RefPath = singleOption.GetReference()
-			result.Type = sanitizeID(ExtractSchemaNameFromReference(result.RefPath))
+			result.BaseType = sanitizeID(ExtractSchemaNameFromReference(result.RefPath))
+			result.RefClass = result.BaseType
 			// single-option oneOf is typically nullable, so always add ?
-			result.Type += "?"
-			return result
+			return true
 		}
 	}
 
@@ -144,17 +205,17 @@ func (mt *MermaidTardis) determinePropertyType(
 		if singleOption != nil && singleOption.IsReference() {
 			result.IsRef = true
 			result.RefPath = singleOption.GetReference()
-			result.Type = sanitizeID(ExtractSchemaNameFromReference(result.RefPath))
+			result.BaseType = sanitizeID(ExtractSchemaNameFromReference(result.RefPath))
+			result.RefClass = result.BaseType
 			// single-option anyOf is typically nullable, so always add ?
-			result.Type += "?"
-			return result
+			return true
 		}
 	}
 
 	// check for allOf composition
 	if propSchema != nil && len(propSchema.AllOf) > 0 {
 		result.IsAllOf = true
-		result.Type = "allOf"
+		result.BaseType = "allOf"
 
 		// collect reference paths for allOf members
 		for _, allOfProxy := range propSchema.AllOf {
@@ -162,16 +223,12 @@ func (mt *MermaidTardis) determinePropertyType(
 				result.AllOfRefPaths = append(result.AllOfRefPaths, allOfProxy.GetReference())
 			}
 		}
-
-		if !requiredMap[propName] {
-			result.Type += "?"
-		}
-		return result
+		return optional
 	}
 
 	// fallback to property analyzer for simple types
-	result.Type = mt.propertyAnalyzer.GenerateTypeString(propSchema, propName, requiredMap)
-	return result
+	result.BaseType = mt.propertyAnalyzer.BaseTypeString(propSchema)
+	return mt.propertyAnalyzer.marksOptional(propSchema, !optional)
 }
 
 // createPropertyRelationships creates diagram relationships for a property based on its type.
@@ -233,31 +290,39 @@ func (mt *MermaidTardis) createPropertyRelationships(
 	}
 }
 
-// buildUnionTypeString builds a UML-style union type string from oneOf/anyOf variants.
-// For example: "string | file" or "Card | BankAccount"
+// buildUnionVariants lists the variants of a oneOf/anyOf union, the way the
+// UML-style type writes them: "string | file" or "Card | BankAccount".
 // Primitives are shown as type names, $refs as schema names.
-func (mt *MermaidTardis) buildUnionTypeString(variants []*base.SchemaProxy) string {
-	if len(variants) == 0 {
-		return "any"
-	}
-
-	var typeNames []string
+func (mt *MermaidTardis) buildUnionVariants(variants []*base.SchemaProxy) []MemberVariant {
+	out := make([]MemberVariant, 0, len(variants))
 	for _, variant := range variants {
 		if variant == nil {
 			continue
 		}
-
 		typeName := mt.getVariantTypeName(variant)
-		if typeName != "" {
-			typeNames = append(typeNames, typeName)
+		if typeName == "" {
+			continue
 		}
+		v := MemberVariant{Type: typeName}
+		// a $ref or a titled inline schema can be a class; a bare type is not
+		if variant.IsReference() || (variant.Schema() != nil && variant.Schema().Title != "") {
+			v.RefClass = typeName
+		}
+		out = append(out, v)
 	}
+	return out
+}
 
-	if len(typeNames) == 0 {
+// unionTypeString joins variants with " | ", or gives "any" when there are none.
+func unionTypeString(variants []MemberVariant) string {
+	if len(variants) == 0 {
 		return "any"
 	}
-
-	return strings.Join(typeNames, " | ")
+	names := make([]string, len(variants))
+	for i, v := range variants {
+		names[i] = v.Type
+	}
+	return strings.Join(names, " | ")
 }
 
 // getVariantTypeName returns the type name for a polymorphic variant.
@@ -286,7 +351,7 @@ func (mt *MermaidTardis) getVariantTypeName(variant *base.SchemaProxy) string {
 
 	// use the type
 	if len(schema.Type) > 0 {
-		return schema.Type[0]
+		return primaryType(schema.Type)
 	}
 
 	return "object"
@@ -322,7 +387,7 @@ func (mt *MermaidTardis) isSimpleScalarVariant(variant *base.SchemaProxy) bool {
 
 	// check for scalar types
 	if len(schema.Type) > 0 {
-		t := schema.Type[0]
+		t := primaryType(schema.Type)
 		switch t {
 		case "string", "number", "integer", "boolean", "null":
 			return true

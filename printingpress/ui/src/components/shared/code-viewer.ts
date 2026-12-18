@@ -1,4 +1,4 @@
-import {LitElement, html, nothing, PropertyValues} from 'lit';
+import {html, nothing, PropertyValues} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
 import {unsafeHTML} from 'lit/directives/unsafe-html.js';
 import Prism from 'prismjs';
@@ -7,9 +7,10 @@ import 'prismjs/components/prism-json.js';
 import 'prismjs/components/prism-yaml.js';
 import 'prismjs/components/prism-markup.js';
 import 'prismjs/components/prism-mermaid.js';
-import codeViewerCss from './code-viewer.css.js';
+import {displayJSON} from '../../utils/indent-json.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
-if (Prism.languages.mermaid && !Prism.languages.mermaid['class-declaration']) {
+if (Prism.languages.mermaid && !('class-declaration' in Prism.languages.mermaid)) {
     Prism.languages.insertBefore('mermaid', 'keyword', {
         'class-declaration': {
             pattern: /(^[ \t]*)class[ \t]+[\w$-]+/m,
@@ -43,8 +44,7 @@ if (Prism.languages.mermaid && !Prism.languages.mermaid['class-declaration']) {
 }
 
 @customElement('pp-code-viewer')
-export class PpCodeViewer extends LitElement {
-    static styles = [codeViewerCss];
+export class PpCodeViewer extends LightElement {
 
     @property() code = '';
     @property() language: 'json' | 'yaml' | 'xml' | 'mermaid' = 'json';
@@ -64,11 +64,32 @@ export class PpCodeViewer extends LitElement {
     };
     private _highlightCache: { spec: string; parsed: Set<number> } = { spec: '', parsed: new Set() };
 
+    // Server-written code is never highlighted again.
+    protected canReplaceServerMarkup(): boolean {
+        return false;
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+        if (this.serverRendered && this.hasAttribute('data-pp-highlight')) {
+            this.highlightInPlace();
+        }
+    }
+
+    /** highlightInPlace colours server-written code that the server left as text. */
+    private highlightInPlace() {
+        const code = this.querySelector('pre > code');
+        const prismLang = this.language === 'xml' ? 'markup' : this.language;
+        const grammar = Prism.languages[prismLang];
+        if (!code || !grammar) return;
+        code.innerHTML = Prism.highlight(code.textContent ?? '', grammar, prismLang);
+        this.removeAttribute('data-pp-highlight');
+    }
+
     get displayCode(): string {
         if (!this.code) return '';
         if (this.pretty && this.language === 'json') {
-            try { return JSON.stringify(JSON.parse(this.code), null, 2); }
-            catch { return this.code; }
+            return displayJSON(this.code);
         }
         return this.code;
     }
@@ -95,7 +116,10 @@ export class PpCodeViewer extends LitElement {
         try {
             const prismLang = this.language === 'xml' ? 'markup' : this.language;
             return Prism.highlight(code, Prism.languages[prismLang], prismLang);
-        } catch { return code; }
+        } catch {
+            // Both display modes consume highlighted HTML, even without a grammar.
+            return code.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        }
     }
 
     private splitHighlightedLines(html: string): string[] {

@@ -77,11 +77,6 @@ function getOrCreateBootstrapStore(): BootstrapStore {
   return created;
 }
 
-function shouldHoldNavPreview(): boolean {
-  const store = getBootstrapStore() as (BootstrapStore & {stopAtPreview?: boolean}) | null;
-  return store?.stopAtPreview === true;
-}
-
 async function loadHydrationPayload(assetBase: string, globalName: string, kind: 'shared' | 'page'): Promise<HydrationPayload | null> {
   const store = getBootstrapStore();
   const pending = kind === 'shared' ? store?.sharedPromise : store?.pagePromise;
@@ -348,10 +343,6 @@ function notifyHydrationComplete() {
 }
 
 export async function hydratePrintingPressPage() {
-  if (shouldHoldNavPreview()) {
-    logPerf('hydrate:skipped', {reason: 'preview-hold'});
-    return;
-  }
   const sharedAssetBase = getBodyData('ppShared');
   const sharedHash = getBodyData('ppSharedHash');
   const pageAssetBase = getBodyData('ppPage');

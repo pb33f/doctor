@@ -309,7 +309,7 @@ func (pp *PrintingPress) collectAsyncAPISchemaModel(name string, proxy *highbase
 					},
 				}, diagramatron.DefaultMermaidConfig())
 				if len(diagram.Relationships) > 0 {
-					page.MermaidDiagram = diagram.Render()
+					page.MermaidDiagram, page.ClassDiagram = renderClassDiagram(diagram)
 				}
 			}
 		}
@@ -696,7 +696,7 @@ func (pp *PrintingPress) asyncMessageMediaType(key string, msg *highasync.Messag
 	}
 	schema := payloadProxy.Schema()
 	if schema != nil {
-		if len(schema.Type) > 0 && schema.Type[0] == "array" && schema.Items != nil && schema.Items.IsA() {
+		if contentSchemaType(schema.Type).Is("array") && schema.Items != nil && schema.Items.IsA() && schema.Items.A != nil {
 			mt.IsArray = true
 			if schema.Items.A.IsReference() {
 				mt.ItemsRef = pp.resolveComponentLink(schema.Items.A.GetReference())
@@ -719,7 +719,7 @@ func (pp *PrintingPress) asyncMessageMediaType(key string, msg *highasync.Messag
 					},
 				}, diagramatron.DefaultMermaidConfig())
 				if len(diagram.Relationships) > 0 {
-					mt.MermaidDiagram = diagram.Render()
+					mt.MermaidDiagram, mt.ClassDiagram = renderClassDiagram(diagram)
 				}
 			}
 		}

@@ -4,29 +4,26 @@ import {hydratePrintingPressPage} from './utils/hydration.js';
 import {attentionInlineIcons} from './utils/attention-icons.js';
 import {enhanceContentCodeBlocks} from './utils/content-code-copy.js';
 import {printingPressStaticAssetHref} from './utils/static-assets.js';
+import {bindVersionMenus} from './utils/version-menu.js';
 
-// Import Shoelace components used by cowboy-components
-import '@shoelace-style/shoelace/dist/components/tag/tag.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
-import '@shoelace-style/shoelace/dist/components/icon/icon.js';
-import '@shoelace-style/shoelace/dist/components/split-panel/split-panel.js';
-import '@shoelace-style/shoelace/dist/components/drawer/drawer.js';
-import '@shoelace-style/shoelace/dist/components/details/details.js';
-import '@shoelace-style/shoelace/dist/components/popup/popup.js';
-import '@shoelace-style/shoelace/dist/components/breadcrumb/breadcrumb.js';
-import '@shoelace-style/shoelace/dist/components/breadcrumb-item/breadcrumb-item.js';
-import '@shoelace-style/shoelace/dist/components/spinner/spinner.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
-import '@shoelace-style/shoelace/dist/components/alert/alert.js';
-import '@shoelace-style/shoelace/dist/components/badge/badge.js';
-import '@shoelace-style/shoelace/dist/components/format-number/format-number.js';
-import { setBasePath } from '@shoelace-style/shoelace/dist/utilities/base-path.js';
-import { registerIconLibrary } from '@shoelace-style/shoelace/dist/utilities/icon-library.js';
-setBasePath(printingPressStaticAssetHref('shoelace'));
+// Web Awesome (the free package) components the page and theme markup use:
+// tooltips, menus, drawers, dialogs and split panels.
+import '@awesome.me/webawesome/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/tooltip/tooltip.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
+import '@awesome.me/webawesome/dist/components/dialog/dialog.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/details/details.js';
+import '@awesome.me/webawesome/dist/components/popup/popup.js';
+import '@awesome.me/webawesome/dist/components/spinner/spinner.js';
+import '@awesome.me/webawesome/dist/components/badge/badge.js';
+import '@awesome.me/webawesome/dist/components/format-number/format-number.js';
+import { useBootstrapIcons } from '@pb33f/printing-press-components/icons.js';
 
-// Inline shoelace icons, the ones we need.
+// Inline icons, the ones we need.
 const inlineIcons: Record<string, string> = {
   ...attentionInlineIcons,
   sun: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"> <path d="M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6m0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8M8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0m0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13m8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5M3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8m10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0m-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0m9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707M4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708"/></svg>`,
@@ -70,6 +67,7 @@ const inlineIcons: Record<string, string> = {
   'chevron-double-left': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"> <path fill-rule="evenodd" d="M8.354 1.646a.5.5 0 0 1 0 .708L2.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/> <path fill-rule="evenodd" d="M12.354 1.646a.5.5 0 0 1 0 .708L6.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/></svg>`,
   'chevron-double-right': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"> <path fill-rule="evenodd" d="M3.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L9.293 8 3.646 2.354a.5.5 0 0 1 0-.708"/> <path fill-rule="evenodd" d="M7.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L13.293 8 7.646 2.354a.5.5 0 0 1 0-.708"/></svg>`,
   'zoom-in': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6.5 12a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11M13 6.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0"/><path d="M10.344 11.742q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1 6.5 6.5 0 0 1-1.398 1.4z"/><path fill-rule="evenodd" d="M6.5 3a.5.5 0 0 1 .5.5V6h2.5a.5.5 0 0 1 0 1H7v2.5a.5.5 0 0 1-1 0V7H3.5a.5.5 0 0 1 0-1H6V3.5a.5.5 0 0 1 .5-.5"/></svg>`,
+  search: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/></svg>`,
   'zoom-out': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6.5 12a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11M13 6.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0"/><path d="M10.344 11.742q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1 6.5 6.5 0 0 1-1.398 1.4z"/><path fill-rule="evenodd" d="M3 6.5a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5"/></svg>`,
   'image-alt': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M7 2.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m4.225 4.053a.5.5 0 0 0-.577.093l-3.71 4.71-2.66-2.772a.5.5 0 0 0-.63.062L.002 13v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4.5z"/></svg>`,
   image: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/><path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1z"/></svg>`,
@@ -78,30 +76,21 @@ const inlineIcons: Record<string, string> = {
   'arrows-fullscreen': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5.828 10.172a.5.5 0 0 0-.707 0l-4.096 4.096V11.5a.5.5 0 0 0-1 0v3.975a.5.5 0 0 0 .5.5H4.5a.5.5 0 0 0 0-1H1.732l4.096-4.096a.5.5 0 0 0 0-.707m4.344 0a.5.5 0 0 1 .707 0l4.096 4.096V11.5a.5.5 0 1 1 1 0v3.975a.5.5 0 0 1-.5.5H11.5a.5.5 0 0 1 0-1h2.768l-4.096-4.096a.5.5 0 0 1 0-.707m0-4.344a.5.5 0 0 0 .707 0l4.096-4.096V4.5a.5.5 0 1 0 1 0V.525a.5.5 0 0 0-.5-.5H11.5a.5.5 0 0 0 0 1h2.768l-4.096 4.096a.5.5 0 0 0 0 .707m-4.344 0a.5.5 0 0 1-.707 0L1.025 1.732V4.5a.5.5 0 0 1-1 0V.525a.5.5 0 0 1 .5-.5H4.5a.5.5 0 0 1 0 1H1.732l4.096 4.096a.5.5 0 0 1 0 .707"/></svg>`,
   'filetype-svg': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2v-1a1 1 0 0 0 1-1V4.5h-2A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v9H2V2a2 2 0 0 1 2-2h5.5zM0 14.841a1.13 1.13 0 0 0 .401.823q.194.162.478.252.285.091.665.091.507 0 .858-.158.355-.158.54-.44a1.17 1.17 0 0 0 .187-.656q0-.336-.135-.56a1 1 0 0 0-.375-.357a2 2 0 0 0-.565-.21l-.621-.144a1 1 0 0 1-.405-.176.37.37 0 0 1-.143-.299q0-.234.184-.384.187-.152.513-.152.214 0 .37.068a.6.6 0 0 1 .245.181.56.56 0 0 1 .12.258h.75a1.1 1.1 0 0 0-.199-.566a1.2 1.2 0 0 0-.5-.41a1.8 1.8 0 0 0-.78-.152q-.44 0-.776.15-.337.149-.528.421-.19.273-.19.639 0 .302.123.524t.351.367q.229.143.54.213l.618.144q.31.073.462.193a.39.39 0 0 1 .153.326.5.5 0 0 1-.085.29.56.56 0 0 1-.256.193q-.167.07-.413.07-.176 0-.32-.04a.8.8 0 0 1-.248-.115.58.58 0 0 1-.255-.384zm4.575 1.09h.952l1.327-3.999h-.879l-.887 3.138H5.05l-.897-3.138h-.917zm5.483-3.293q.114.228.14.492h-.776a.8.8 0 0 0-.096-.249.7.7 0 0 0-.17-.19.7.7 0 0 0-.237-.126 1 1 0 0 0-.3-.044q-.427 0-.664.302-.235.3-.235.85v.497q0 .352.097.616a.9.9 0 0 0 .305.413.87.87 0 0 0 .518.146 1 1 0 0 0 .457-.097.67.67 0 0 0 .273-.263q.09-.164.09-.364v-.254h-.823v-.59h1.576v.798q0 .29-.096.55a1.3 1.3 0 0 1-.293.457 1.4 1.4 0 0 1-.495.314q-.296.111-.698.111a2 2 0 0 1-.752-.132 1.45 1.45 0 0 1-.534-.377 1.6 1.6 0 0 1-.319-.58 2.5 2.5 0 0 1-.105-.745v-.507q0-.54.199-.949.202-.406.583-.633.383-.228.926-.228.357 0 .635.1.282.1.48.275.2.176.314.407"/></svg>`,
 };
-registerIconLibrary('default', {
-  resolver: (name: string) => {
-    const svg = inlineIcons[name];
-    if (svg) return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-    return printingPressStaticAssetHref(`shoelace/assets/icons/${name}.svg`);
-  },
-});
+// Web Awesome draws Bootstrap icons: inline ones from here, the rest from the
+// icons folder the site ships.
+useBootstrapIcons(printingPressStaticAssetHref('icons'), inlineIcons);
 
-// Import cowboy-components
-import '@pb33f/cowboy-components/components/http-method/http-method.js';
-import '@pb33f/cowboy-components/components/render-operation-path/render-operation-path.js';
-import '@pb33f/cowboy-components/components/header/header.js';
-import '@pb33f/cowboy-components/components/theme-switcher/theme-switcher.js';
-import '@pb33f/cowboy-components/components/model-icon/model-icon.js';
-import '@pb33f/cowboy-components/components/attention-box/attention-box.js';
-import '@pb33f/cowboy-components/components/paginator/paginator.js';
-import '@pb33f/cowboy-components/components/terminal/terminal-example.js';
-import '@pb33f/cowboy-components/components/footer/footer.js';
+// Printing Press components: light DOM, on Web Awesome.
+import '@pb33f/printing-press-components';
 
 export { PpLayout } from './components/layout/layout.js';
 export { PpNav } from './components/nav/nav.js';
 export { PpNavTag } from './components/nav/nav-tag.js';
 export { PpNavModelGroup } from './components/nav/nav-model-group.js';
+export { PpNavModelTag } from './components/nav/nav-model-tag.js';
 export { PpNavOperation } from './components/nav/nav-operation.js';
+export { PpTryIt } from './components/try-it/try-it.js';
+export type { TryItOptions } from './components/try-it/request.js';
 export { PpCurlCommand } from './components/operations/curl-command.js';
 export { PpOperationParameters } from './components/operations/operation-parameters.js';
 export { PpOperationResponses } from './components/operations/operation-responses.js';
@@ -128,22 +117,15 @@ export { PpAsyncAPIProtocol } from './components/shared/asyncapi-protocol.js';
 export { PpRefList } from './components/shared/ref-list.js';
 export { PpDiagnosticsList } from './components/diagnostics/diagnostics-list.js';
 
-// Shoelace tab components for visualization section
-import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
-import '@shoelace-style/shoelace/dist/components/tab/tab.js';
-import '@shoelace-style/shoelace/dist/components/tab-panel/tab-panel.js';
+// Tab components for the visualization section
+import '@awesome.me/webawesome/dist/components/tab-group/tab-group.js';
+import '@awesome.me/webawesome/dist/components/tab/tab.js';
+import '@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js';
 
 // Visualization components (excluded in lite builds via VITE_BUNDLE_LITE=1)
 import './components/class-diagram/class-diagram.js';
 import './components/mermaid/mermaid.js';
 import './components/explorer/focused-explorer.js';
-
-type HostThemeName = 'dark' | 'light' | 'tektronix';
-
-const PB33F_THEME = 'pb33f-theme';
-const PB33F_BASE_THEME = 'pb33f-base-theme';
-const PB33F_THEME_CHANGE = 'pb33f-theme-change';
-const hostThemes = new Set<HostThemeName>(['dark', 'light', 'tektronix']);
 
 function expectedHostOrigin() {
   try {
@@ -153,40 +135,20 @@ function expectedHostOrigin() {
   }
 }
 
-function isHostThemeName(value: unknown): value is HostThemeName {
-  return typeof value === 'string' && hostThemes.has(value as HostThemeName);
-}
-
-function applyHostTheme(theme: HostThemeName) {
-  try {
-    localStorage.setItem(PB33F_THEME, theme);
-    if (theme !== 'tektronix') {
-      localStorage.setItem(PB33F_BASE_THEME, theme);
-    }
-  } catch {
-    // storage failures should not prevent the embedded page from matching its host.
-  }
-  document.documentElement.setAttribute('theme', theme);
-  if (theme === 'light') {
-    document.documentElement.classList.remove('sl-theme-dark');
-  } else {
-    document.documentElement.classList.add('sl-theme-dark');
-  }
-  window.dispatchEvent(new CustomEvent(PB33F_THEME_CHANGE, {detail: {theme}}));
-}
-
 window.addEventListener('message', (event) => {
   if (event.source !== window.parent || event.origin !== expectedHostOrigin()) {
     return;
   }
   const data = event.data as {type?: unknown; theme?: unknown};
-  if (!data || typeof data !== 'object' || data.type !== 'doctor:theme' || !isHostThemeName(data.theme)) {
+  if (!data || typeof data !== 'object' || data.type !== 'doctor:theme' || typeof data.theme !== 'string') {
     return;
   }
-  applyHostTheme(data.theme);
+  // pp-palette.js owns the palette; a name the theme does not have is ignored.
+  (window as {ppPalette?: {set(name: string): boolean}}).ppPalette?.set(data.theme);
 });
 
 function bootPrintingPressPage() {
+  bindVersionMenus();
   enhanceContentCodeBlocks();
   void hydratePrintingPressPage();
 }

@@ -1,0 +1,31 @@
+{{/* operation: one API operation from the site's API reference, linked to its full page. id="operationId" (or the first value). Add service="…" (the API's name in the nav) when the site has more than one API. */ -}}
+{{with .Operation}}
+<section class="pp-operation-embed{{if .Deprecated}} pp-operation-embed-deprecated{{end}}" aria-label="{{.Method}} {{.Path}}">
+	<div class="pp-operation-embed-head">{{httpMethod .Method}}<a class="pp-operation-embed-path" href="{{.Href}}">{{operationPath .Path false}}</a>{{if .Deprecated}}<span class="pp-operation-embed-flag">deprecated</span>{{end}}</div>
+	{{with .Summary}}<p class="pp-operation-embed-summary">{{.}}</p>{{end}}
+	{{if .Parameters}}
+	<div class="pp-operation-embed-section">
+		<p class="pp-operation-embed-label">Parameters</p>
+		<table class="pp-operation-embed-params">
+			<thead><tr><th>Name</th><th>In</th><th>Type</th><th>Description</th></tr></thead>
+			<tbody>{{range .Parameters}}<tr><td><code>{{.Name}}</code>{{if .Required}} <span class="pp-operation-embed-required">required</span>{{end}}</td><td>{{.In}}</td><td>{{.Type}}</td><td>{{.Description}}</td></tr>{{end}}</tbody>
+		</table>
+	</div>
+	{{end}}
+	{{with .RequestBody}}
+	<div class="pp-operation-embed-section">
+		<p class="pp-operation-embed-label">Request body{{if .Required}} <span class="pp-operation-embed-required">required</span>{{end}}</p>
+		<p class="pp-operation-embed-body">{{range $i, $media := .MediaTypes}}{{if $i}}, {{end}}<code>{{$media}}</code>{{end}}{{with .Description}} {{.}}{{end}}</p>
+	</div>
+	{{end}}
+	{{if .Responses}}
+	<div class="pp-operation-embed-section">
+		<p class="pp-operation-embed-label">Responses</p>
+		<ul class="pp-operation-embed-responses">{{range .Responses}}<li><code class="pp-operation-embed-status pp-operation-embed-status-{{.Class}}">{{.Status}}</code>{{with .Description}} {{.}}{{end}}</li>{{end}}</ul>
+	</div>
+	{{end}}
+	<p class="pp-operation-embed-more"><a href="{{.Href}}">Full operation reference</a></p>
+</section>
+{{else}}
+<div class="pp-shortcode-error pp-operation-embed-missing" role="note">{{.OperationError}}</div>
+{{end}}

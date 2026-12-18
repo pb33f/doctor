@@ -1,6 +1,7 @@
-import {LitElement, html, nothing} from 'lit';
+import {html, nothing} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import pageNavCss from './page-nav.css.js';
+import {readPreference, savePreference} from '../../utils/preferences.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface NavSection {
     label: string;
@@ -12,8 +13,7 @@ const COLLAPSED_KEY = 'pp-page-nav-collapsed';
 const HIDDEN_KEY = 'pp-page-nav-hidden';
 
 @customElement('pp-page-nav')
-export class PpPageNav extends LitElement {
-    static styles = [pageNavCss];
+export class PpPageNav extends LightElement {
 
     @property({attribute: 'page-title'}) pageTitle = '';
     @property({attribute: 'sections-json'}) sectionsJson = '';
@@ -31,8 +31,12 @@ export class PpPageNav extends LitElement {
 
     connectedCallback() {
         super.connectedCallback();
-        this.collapsed = localStorage.getItem(COLLAPSED_KEY) === 'true';
-        this.navHidden = localStorage.getItem(HIDDEN_KEY) === 'true';
+        this.collapsed = readPreference(COLLAPSED_KEY) ?? false;
+        // The reader's own choice wins. Without one, a theme may start the
+        // panel folded to its edge tab (--pp-page-nav-start: hidden), when
+        // its pages have no free column for it.
+        this.navHidden = readPreference(HIDDEN_KEY) ??
+            getComputedStyle(this).getPropertyValue('--pp-page-nav-start').trim() === 'hidden';
         document.addEventListener('pp:hydrated', this.boundHydrationHandler);
     }
 
@@ -93,7 +97,7 @@ export class PpPageNav extends LitElement {
     private setupScrollSpy() {
         this.scrollContainer?.removeEventListener('scroll', this.boundScrollHandler);
         const layout = document.querySelector('pp-layout');
-        this.scrollContainer = layout?.shadowRoot?.querySelector('.content-panel') || null;
+        this.scrollContainer = layout?.querySelector('.content-panel') || null;
         if (!this.scrollContainer) return;
         this.scrollContainer.addEventListener('scroll', this.boundScrollHandler, {passive: true});
     }
@@ -161,8 +165,8 @@ export class PpPageNav extends LitElement {
         const el = document.getElementById(id);
         if (el) return el;
         const respComp = document.getElementById('section-responses');
-        if (respComp?.shadowRoot) {
-            return respComp.shadowRoot.getElementById(id);
+        if (respComp) {
+            return respComp.querySelector(`#${CSS.escape(id)}`);
         }
         return null;
     }
@@ -174,9 +178,9 @@ export class PpPageNav extends LitElement {
         const el = this.findElement(id);
         if (!el) return;
 
-        const details = el.closest('sl-details') as any;
+        const details = el.closest('wa-details') as any;
         if (details && !details.open) {
-            details.addEventListener('sl-after-show', () => {
+            details.addEventListener('wa-after-show', () => {
                 el.scrollIntoView({behavior: 'auto', block: 'center'});
             }, {once: true});
             details.open = true;
@@ -187,16 +191,16 @@ export class PpPageNav extends LitElement {
 
     private toggleCollapsed() {
         this.collapsed = !this.collapsed;
-        localStorage.setItem(COLLAPSED_KEY, String(this.collapsed));
+        savePreference(COLLAPSED_KEY, this.collapsed);
     }
 
     private toggleNavHidden() {
-        const tab = this.shadowRoot?.querySelector('.collapse-tab') as HTMLElement;
+        const tab = this.querySelector('.collapse-tab') as HTMLElement;
         if (tab) {
             tab.addEventListener('animationend', () => tab.classList.remove('flashing'), {once: true});
             tab.classList.add('flashing');
         }
-        const container = this.shadowRoot?.querySelector('.nav-container') as HTMLElement;
+        const container = this.querySelector('.nav-container') as HTMLElement;
         if (!this.navHidden && container) {
             // capture current height before hiding so the tab keeps the same size
             container.style.height = container.offsetHeight + 'px';
@@ -205,7 +209,7 @@ export class PpPageNav extends LitElement {
             container.style.height = '';
         }
         this.navHidden = !this.navHidden;
-        localStorage.setItem(HIDDEN_KEY, String(this.navHidden));
+        savePreference(HIDDEN_KEY, this.navHidden);
     }
 
     private handleTabKeydown(e: KeyboardEvent) {
@@ -231,7 +235,7 @@ export class PpPageNav extends LitElement {
                     <div class="nav-header" @click=${this.toggleCollapsed}
                          aria-expanded=${!this.collapsed}>
                         <span class="nav-title">${this.pageTitle}</span>
-                        <sl-icon name=${this.collapsed ? 'chevron-right' : 'chevron-down'}></sl-icon>
+                        <wa-icon name=${this.collapsed ? 'chevron-right' : 'chevron-down'}></wa-icon>
                     </div>
                     ${this.collapsed ? nothing : html`
                         <ul class="nav-sections">
@@ -247,7 +251,7 @@ export class PpPageNav extends LitElement {
                                         <ul class="nav-children">
                                             ${s.children.map(c => html`
                                                 <li>
-                                                    <sl-icon name="chevron-right"></sl-icon>
+                                                    <wa-icon name="chevron-right"></wa-icon>
                                                     <a href="#${c.id}"
                                                        class="${c.id === this.activeId ? 'active' : ''} ${this.statusColorClass(c.label)}"
                                                        @click=${(e: Event) => { e.preventDefault(); this.navigateTo(c.id); }}>
@@ -268,7 +272,7 @@ export class PpPageNav extends LitElement {
                      aria-label=${this.navHidden ? 'Expand navigation' : 'Collapse navigation'}
                      @click=${this.toggleNavHidden}
                      @keydown=${this.handleTabKeydown}>
-                    <sl-icon name=${this.navHidden ? 'chevron-left' : 'chevron-right'}></sl-icon>
+                    <wa-icon name=${this.navHidden ? 'chevron-left' : 'chevron-right'}></wa-icon>
                 </div>
             </div>
         `;

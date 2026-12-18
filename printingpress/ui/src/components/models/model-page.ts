@@ -1,10 +1,9 @@
-import {LitElement, html, nothing} from 'lit';
+import {html, nothing} from 'lit';
 import {customElement, property, state, query} from 'lit/decorators.js';
-import sharedCss from '../../styles/shared.css.js';
-import constraintsCss from '../../styles/constraints.css.js';
-import modelPageCss from './model-page.css.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
+import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import '@awesome.me/webawesome/dist/components/tooltip/tooltip.js';
+import {elementID} from '../../utils/icon-button.js';
 import '../shared/inline-code.js';
 import '../shared/code-viewer.js';
 import '../shared/schema-properties.js';
@@ -12,6 +11,8 @@ import '../shared/example-selector.js';
 import '../shared/media-type-selector.js';
 
 import {TYPE_SLUG_PATH_ITEMS, collectConstraints} from '../../utils/schema.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
+import {bindSplits, SCHEMA_SPLIT_POSITION} from '../../utils/content-behaviour.js';
 
 const refSegmentToTypeSlug: Record<string, string> = {
   schemas: 'schemas',
@@ -27,8 +28,7 @@ const refSegmentToTypeSlug: Record<string, string> = {
 };
 
 @customElement('pp-model-page')
-export class PpModelPage extends LitElement {
-  static styles = [sharedCss, constraintsCss, modelPageCss];
+export class PpModelPage extends LightElement {
 
   @property({attribute: 'model-json'}) modelJson = '';
   @property() name = '';
@@ -54,6 +54,7 @@ export class PpModelPage extends LitElement {
   private paneResizeObserver: ResizeObserver | null = null;
   private _sizePending = false;
   private _rafId = 0;
+  private readonly ids = elementID('pp-model-page');
   private _splitRepositioning = false;
   private _splitRepositionTimer = 0;
   @query('.schema-split') splitPanel!: HTMLElement;
@@ -64,8 +65,17 @@ export class PpModelPage extends LitElement {
   private observedPropsContent: Element | null = null;
   private observedExampleContent: Element | null = null;
 
+  // The server wrote this page's content; the component only gives it behaviour.
+  protected canReplaceServerMarkup(): boolean {
+    return false;
+  }
+
   connectedCallback() {
     super.connectedCallback();
+    if (this.serverRendered) {
+      bindSplits(this);
+      return;
+    }
     this.wide = this.offsetWidth >= 900;
     if (typeof ResizeObserver === 'undefined') return;
     this.resizeObserver = new ResizeObserver((entries) => {
@@ -436,14 +446,14 @@ export class PpModelPage extends LitElement {
   private renderSchemaSplit(heading: string) {
     const splitStyle = this.estimatedSplitHeight > 0 ? `height: ${this.estimatedSplitHeight}px;` : '';
     const splitClass = this.exampleHidden ? 'schema-split example-hidden' : 'schema-split';
-    const position = this.exampleHidden ? '100' : '60';
+    const position = this.exampleHidden ? 100 : SCHEMA_SPLIT_POSITION;
     return html`
-      <sl-split-panel class=${splitClass} position=${position} style=${splitStyle} @sl-reposition=${this.handleSplitReposition}>
+      <wa-split-panel class=${splitClass} position=${position} style=${splitStyle} @wa-reposition=${(event: Event) => event.target === event.currentTarget && this.handleSplitReposition()}>
         <div slot="start" class="split-pane schema-props-pane">
           <h2>${heading}</h2>
           <pp-schema-properties schema-json=${this.modelJson} compact></pp-schema-properties>
         </div>
-        <sl-icon slot="divider" name="grip-vertical"></sl-icon>
+        <wa-icon slot="divider" name="grip-vertical"></wa-icon>
         <div slot="end" class="split-pane schema-example-pane">
           ${this.exampleHidden ? this.renderExampleRestore() : html`
             <pp-example-selector mode="inline" mock-json=${this.exampleJson} hide-label show-expand
@@ -452,7 +462,7 @@ export class PpModelPage extends LitElement {
               @pp-hide-example=${this.hideExamplePane}></pp-example-selector>
           `}
         </div>
-      </sl-split-panel>
+      </wa-split-panel>
     `;
   }
 
@@ -464,14 +474,12 @@ export class PpModelPage extends LitElement {
     this.exampleHidden = false;
   }
 
+  // The restore button is the one the server writes, with a tooltip.
   private renderExampleRestore() {
-    return html`
-      <sl-tooltip class="example-restore-tooltip" content="show example">
-        <sl-icon-button name="eye" label="Show example"
-          class="example-restore"
-          @click=${this.showExamplePane}></sl-icon-button>
-      </sl-tooltip>
-    `;
+    const id = `${this.ids}-restore`;
+    return html`<button type="button" id=${id} class="example-restore" aria-label="Show example"
+      @click=${this.showExamplePane}><wa-icon name="eye" aria-hidden="true"></wa-icon></button><wa-tooltip
+      for=${id}>Show example</wa-tooltip>`;
   }
 
   private renderSchemaStacked(heading: string) {

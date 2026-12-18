@@ -5,26 +5,34 @@
 package printingpress
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"html/template"
+	"io/fs"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	texttemplate "text/template"
+	"time"
 
-	"github.com/a-h/templ"
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
+	"github.com/pb33f/doctor/printingpress/theme"
 	"golang.org/x/sync/errgroup"
 )
 
 //go:embed static/*
 //go:embed static/fonts/*
-//go:embed static/shoelace/assets/icons/*
+//go:embed static/icons/*
 var staticFS embed.FS
 
 type htmlWriteJob struct {
@@ -32,7 +40,8 @@ type htmlWriteJob struct {
 	pageTitle  string
 	activeSlug string
 	params     pageParams
-	content    templ.Component
+	content    render.Body
+	prepare    func() render.Body
 }
 
 type htmlHydrationJob struct {
@@ -137,7 +146,7 @@ func countRenderableTagPages(tags []*ppmodel.NavTag) int {
 		if tag == nil {
 			continue
 		}
-		if !(tag.IsNavOnly && len(tag.Operations) == 0 && len(tag.Children) == 0 && tag.DescHTML == "") {
+		if render.TagHasPage(tag) {
 			total++
 		}
 		total += countRenderableTagPages(tag.Children)
@@ -182,6 +191,12 @@ func WriteHTMLSite(site *ppmodel.Site, outputDir, baseURL string) error {
 }
 
 func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progress writeProgressFunc) ([]string, error) {
+	return writeSiteHTML(site, outputDir, baseURL, progress, nil, false, printingPressParallelism())
+}
+
+// A directory build owns one set of theme files at the catalog root. A
+// standalone artifact owns its theme even if the host serves the runtime.
+func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress writeProgressFunc, catalogTheme *theme.Stack, markdown bool, workers int) ([]string, error) {
 	if site == nil {
 		return nil, ErrNilSite
 	}
@@ -210,6 +225,14 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		return nil, fmt.Errorf("cleaning generated hydration assets: %w", err)
 	}
 	progressTracker.advance("cleaning old html artifacts")
+
+	themeStack := catalogTheme
+	if themeStack == nil {
+		themeStack, err = render.LoadTheme(site.Theme, site.SiteLayouts)
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	// only materialize the embedded static asset tree when the host has not
 	// taken responsibility for serving it. when SharedAssetBaseURL is set the
@@ -246,6 +269,23 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		staticPaths = append(staticPaths, copied...)
 		progressTracker.advance("copying static assets")
 	}
+	if catalogTheme == nil {
+		themeAssets, copyErr := writeThemeAssets(resolvedOutputDir, themeStack)
+		if copyErr != nil {
+			return nil, fmt.Errorf("copying theme assets: %w", copyErr)
+		}
+		staticPaths = append(staticPaths, themeAssets...)
+		iconFiles, copyErr := writeIconSheet(resolvedOutputDir, themeStack, "")
+		if copyErr != nil {
+			return nil, fmt.Errorf("writing the icon sheet: %w", copyErr)
+		}
+		staticPaths = append(staticPaths, iconFiles...)
+		styleFiles, copyErr := writeSiteStyles(resolvedOutputDir, "")
+		if copyErr != nil {
+			return nil, copyErr
+		}
+		staticPaths = append(staticPaths, styleFiles...)
+	}
 	assetMode := resolveHTMLAssetMode(site)
 	sharedPayload := buildSharedHydrationPayload(site)
 	sharedDataHash, err := hashHydrationPayload(sharedPayload)
@@ -281,7 +321,18 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		ArchiveExportURL:   site.ArchiveExportURL,
 		Footer:             site.Footer,
 		SharedAssetBaseURL: site.SharedAssetBaseURL,
+		CatalogAssets:      catalogTheme != nil,
 		HasContentPages:    hasContentPagesForNav(site.ContentPages),
+		Theme:              themeStack,
+		DocsSite:           site.DocsSite,
+		OutputDir:          resolvedOutputDir,
+		Nav: render.NavMarkupParams{
+			Tags:        site.NavTags,
+			ModelGroups: site.NavModelGroups,
+			Webhooks:    site.NavWebhooks,
+			Pages:       contentPagesForNav(site.ContentPages),
+			Now:         time.Now(),
+		},
 	}
 
 	var jobs []htmlWriteJob
@@ -300,7 +351,7 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 				payload:  buildRootHydrationPayload(site.Root, sourceCache),
 			}
 		}
-		rootContent := render.RootPageTempl(site.Root, templateDocBaseURL(p.AssetMode, p.BaseURL))
+		rootContent := render.RootBody(site.Root, templateDocBaseURL(p.AssetMode, p.BaseURL))
 		staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, hydration, htmlWriteJob{
 			path:      filepath.Join(resolvedOutputDir, pppaths.FileIndexHTML),
 			pageTitle: title,
@@ -313,19 +364,38 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 	}
 
 	// Write convention-discovered content pages.
+	var guidePaths []string
 	for _, page := range site.ContentPages {
-		if page == nil {
+		if page == nil || !page.Audience.ForHumans() {
 			continue
 		}
-		assetPaths, err := writeContentPageAssets(resolvedOutputDir, page)
+		assetPaths, err := writeContentPageAssets(resolvedOutputDir, page, aggregateOutputSelection{html: true, llm: markdown})
 		if err != nil {
 			return nil, err
 		}
 		staticPaths = append(staticPaths, assetPaths...)
+		guidePaths = append(guidePaths, page.Href)
+		for _, asset := range page.Assets {
+			if asset != nil && asset.Audience.ForHumans() {
+				guidePaths = append(guidePaths, asset.Href)
+			}
+		}
 		p := *params
 		p.BaseURL = resolveBase(resolvedBaseURL, contentPageDepth(page.Href))
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressIndexCSS)}
-		content := render.ContentPageTempl(page, templateDocBaseURL(p.AssetMode, p.BaseURL))
+		p.Description = page.Description
+		// Guide Markdown already contains page-relative image and link URLs.
+		// A document base would resolve those paths a second time.
+		p.pageRelative = true
+		p.AssetBaseURL = p.BaseURL
+		if page.Audience.ForAgents() && page.MarkdownHref != "" {
+			// A standalone PrintHTML may follow a separate PrintLLM. Link only
+			// companions already present or selected in this directory build.
+			if markdown || (catalogTheme == nil && regularFile(filepath.Join(resolvedOutputDir, filepath.FromSlash(page.MarkdownHref)))) {
+				p.MarkdownHref = path.Base(page.MarkdownHref)
+			}
+		}
+		content := render.ContentPageBody(page, p.BaseURL)
 		jobs = append(jobs, htmlWriteJob{
 			path:       filepath.Join(resolvedOutputDir, filepath.FromSlash(page.Href)),
 			pageTitle:  fmt.Sprintf("%s - %s", page.Title, title),
@@ -337,11 +407,12 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 	}
 
 	// Write generated guides index page.
-	if len(site.ContentPages) > 0 {
+	if hasContentPagesForNav(site.ContentPages) {
+		guidePaths = append(guidePaths, pppaths.GuidesIndexHTML())
 		p := *params
 		p.BaseURL = resolvedBaseURL
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressIndexCSS)}
-		content := render.ContentIndexTempl(site.ContentPages, render.GuidesIndexBreadcrumb(), templateDocBaseURL(p.AssetMode, p.BaseURL))
+		content := render.ContentIndexBody(contentPagesForNav(site.ContentPages), render.GuidesIndexBreadcrumb(), templateDocBaseURL(p.AssetMode, p.BaseURL))
 		jobs = append(jobs, htmlWriteJob{
 			path:       filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.GuidesIndexHTML())),
 			pageTitle:  "Guides - " + title,
@@ -352,13 +423,28 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		progressTracker.advance("preparing guides index")
 	}
 
+	contentRefs := contentRefIndex(site)
+	// Pages can outlive a print in a server. Build the rendered fields only
+	// while a worker owns the page, leaving the shared site reusable.
+	operationJob := func(source *ppmodel.OperationPage, base string, tryIt bool) func() render.Body {
+		return func() render.Body {
+			op := *source
+			highlightCodeSamplesForHTML(&op)
+			c := &contentRenderer{noMermaid: site.NoMermaid, base: base, refs: contentRefs}
+			op.Content = c.operationContent(&op)
+			if tryIt && !op.SpecKind.IsAsyncAPI() && op.AsyncAPI == nil {
+				op.Content.TryItJSON = tryItJSON(&op, site.Root, contentRefs)
+			}
+			return render.OperationBody(&op, base)
+		}
+	}
+
 	// Write operation pages (1 level deep: operations/)
 	for _, op := range site.Operations {
 		p := *params
 		p.BaseURL = resolveBase(resolvedBaseURL, 1)
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressOperationCSS)}
-		highlightCodeSamplesForHTML(op)
-		opContent := render.OperationPageTempl(op, templateDocBaseURL(p.AssetMode, p.BaseURL))
+		opBase := templateDocBaseURL(p.AssetMode, p.BaseURL)
 		pageTitle := fmt.Sprintf("%s %s - %s", op.Method, op.Path, title)
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.OperationHTML(op.Slug)))
 		staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
@@ -369,7 +455,8 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 			path:       path,
 			pageTitle:  pageTitle,
 			activeSlug: op.Slug,
-			content:    opContent,
+			content:    render.Body{Template: render.TemplateOperation},
+			prepare:    operationJob(op, opBase, site.TryIt),
 		})
 		if err != nil {
 			return nil, err
@@ -409,7 +496,7 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 				}
 				staticPaths = append(staticPaths, graphAssetPaths...)
 			}
-			modelContent := render.ModelPageTempl(page, templateDocBaseURL(p.AssetMode, p.BaseURL))
+			linkBase := templateDocBaseURL(p.AssetMode, p.BaseURL)
 			pageTitle := fmt.Sprintf("%s - %s", page.Name, title)
 			path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelHTML(typeSlug, page.Slug)))
 			activeModelSlug := page.TypeSlug + "/" + page.Slug
@@ -421,7 +508,11 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 				path:       path,
 				pageTitle:  pageTitle,
 				activeSlug: activeModelSlug,
-				content:    modelContent,
+				content:    render.Body{Template: render.TemplateModel},
+				prepare: func() render.Body {
+					c := &contentRenderer{noMermaid: site.NoMermaid, base: linkBase, refs: contentRefs}
+					return c.modelBody(*page)
+				},
 			})
 			if err != nil {
 				return nil, err
@@ -435,12 +526,13 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		p := *params
 		p.BaseURL = resolveBase(resolvedBaseURL, 1)
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressIndexCSS)}
-		indexContent := render.ModelsIndexTempl(site.NavModelGroups, render.ModelsIndexBreadcrumb(), templateDocBaseURL(p.AssetMode, p.BaseURL))
+		indexContent := render.ModelsIndexBody(site.NavModelGroups, render.ModelsIndexBreadcrumb(), templateDocBaseURL(p.AssetMode, p.BaseURL))
 		jobs = append(jobs, htmlWriteJob{
-			path:      filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelsIndexHTML())),
-			pageTitle: "Models - " + title,
-			params:    p,
-			content:   indexContent,
+			path:       filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelsIndexHTML())),
+			pageTitle:  "Models - " + title,
+			activeSlug: "index:models",
+			params:     p,
+			content:    indexContent,
 		})
 		progressTracker.advance("preparing models index")
 	}
@@ -451,14 +543,15 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		p.BaseURL = resolveBase(resolvedBaseURL, 2)
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressIndexCSS)}
 		bc := render.ModelTypeIndexBreadcrumb(group.Name)
-		content := render.ModelTypeIndexTempl(group, bc, templateDocBaseURL(p.AssetMode, p.BaseURL))
+		content := render.ModelTypeIndexBody(group, bc, templateDocBaseURL(p.AssetMode, p.BaseURL))
 		pageTitle := fmt.Sprintf("%s - %s", group.Name, title)
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelTypeIndexHTML(group.TypeSlug)))
 		jobs = append(jobs, htmlWriteJob{
-			path:      path,
-			pageTitle: pageTitle,
-			params:    p,
-			content:   content,
+			path:       path,
+			pageTitle:  pageTitle,
+			activeSlug: "index:models/" + group.TypeSlug,
+			params:     p,
+			content:    content,
 		})
 		progressTracker.advance("preparing model type indexes")
 	}
@@ -476,7 +569,7 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 			path:       filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.DiagnosticsHTMLPath())),
 			pageTitle:  "Diagnostics - " + title,
 			activeSlug: pppaths.DiagnosticsSlug,
-			content:    render.DiagnosticsPageTempl(site.Diagnostics),
+			content:    render.DiagnosticsBody(site.Diagnostics),
 		})
 		if err != nil {
 			return nil, err
@@ -501,21 +594,22 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 	var collectTagJobs func([]*ppmodel.NavTag)
 	collectTagJobs = func(tags []*ppmodel.NavTag) {
 		for _, tag := range tags {
-			if tag.IsNavOnly && len(tag.Operations) == 0 && len(tag.Children) == 0 && tag.DescHTML == "" {
+			if !render.TagHasPage(tag) {
 				continue
 			}
 			p := *params
 			p.BaseURL = resolveBase(resolvedBaseURL, 1)
 			p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressIndexCSS)}
 			bc := render.TagIndexBreadcrumb(tag, tagParentMap)
-			content := render.TagIndexTempl(tag, bc, templateDocBaseURL(p.AssetMode, p.BaseURL))
+			content := render.TagIndexBody(tag, bc, templateDocBaseURL(p.AssetMode, p.BaseURL))
 			pageTitle := fmt.Sprintf("%s - %s", tag.DisplayName(), title)
 			path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.TagHTML(tag.Slug)))
 			jobs = append(jobs, htmlWriteJob{
-				path:      path,
-				pageTitle: pageTitle,
-				params:    p,
-				content:   content,
+				path:       path,
+				pageTitle:  pageTitle,
+				activeSlug: "index:tags/" + tag.Slug,
+				params:     p,
+				content:    content,
 			})
 			progressTracker.advance("preparing tag pages")
 			collectTagJobs(tag.Children)
@@ -528,8 +622,7 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		p := *params
 		p.BaseURL = resolveBase(resolvedBaseURL, 1)
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressOperationCSS)}
-		highlightCodeSamplesForHTML(wh)
-		whContent := render.OperationPageTempl(wh, templateDocBaseURL(p.AssetMode, p.BaseURL))
+		whBase := templateDocBaseURL(p.AssetMode, p.BaseURL)
 		pageTitle := fmt.Sprintf("Webhook: %s %s - %s", wh.Method, wh.Path, title)
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.OperationHTML(wh.Slug)))
 		staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
@@ -540,7 +633,8 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 			path:       path,
 			pageTitle:  pageTitle,
 			activeSlug: wh.Slug,
-			content:    whContent,
+			content:    render.Body{Template: render.TemplateOperation},
+			prepare:    operationJob(wh, whBase, false),
 		})
 		if err != nil {
 			return nil, err
@@ -548,32 +642,64 @@ func writeHTMLSiteDetailed(site *ppmodel.Site, outputDir, baseURL string, progre
 		progressTracker.advance("preparing webhook pages")
 	}
 
-	var g errgroup.Group
-	g.SetLimit(printingPressParallelism())
-	totalJobs := len(jobs)
-	for _, job := range jobs {
-		job := job
-		g.Go(func() error {
-			if err := writeTemplPage(job.path, job.pageTitle, job.activeSlug, &job.params, job.content); err != nil {
-				return fmt.Errorf("writing %s: %w", job.path, err)
+	// Hydration is now serialized. Release the source and line index before
+	// rendering operation and model bodies in parallel.
+	sourceCache.Close()
+	if err := writeHTMLJobs(jobs, workers, progressTracker); err != nil {
+		var failure *pageRenderError
+		if errors.As(err, &failure) {
+			// Only the pages using the failed body are invalid. A failure
+			// in the outer layout affects every page in the entry.
+			for _, job := range jobs {
+				if failure.body != "" && job.content.Template != failure.body {
+					continue
+				}
+				failure.affected = append(failure.affected, job.path)
 			}
-			progressTracker.advance("writing html pages")
-			return nil
-		})
-	}
-	if err := g.Wait(); err != nil {
+			if catalogTheme == nil {
+				failure.invalidate(resolvedOutputDir, resolvedOutputDir)
+			}
+		}
 		return nil, err
 	}
-	if totalJobs == 0 {
+	if len(jobs) == 0 {
 		progressTracker.advance("writing html pages")
 	}
 
+	if err := updateContentState(resolvedOutputDir, pppaths.FileCatalogContentStateJSON, guidePaths); err != nil {
+		return nil, err
+	}
 	written := make([]string, 0, len(staticPaths)+len(jobs))
 	written = append(written, staticPaths...)
 	for _, job := range jobs {
 		written = append(written, job.path)
 	}
 	return written, nil
+}
+
+func writeHTMLJobs(jobs []htmlWriteJob, workers int, progressTracker *htmlProgressTracker) error {
+	g, ctx := errgroup.WithContext(context.Background())
+	g.SetLimit(max(1, min(workers, printingPressParallelism(), len(jobs))))
+	for _, job := range jobs {
+		if ctx.Err() != nil {
+			break
+		}
+		g.Go(func() error {
+			// A blocked submit can resume after another worker failed.
+			if ctx.Err() != nil {
+				return nil
+			}
+			if job.prepare != nil {
+				job.content = job.prepare()
+			}
+			if err := writeAPIPage(job.path, job.pageTitle, job.activeSlug, &job.params, job.content); err != nil {
+				return fmt.Errorf("writing %s: %w", job.path, err)
+			}
+			progressTracker.advance("writing html pages")
+			return nil
+		})
+	}
+	return g.Wait()
 }
 
 func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) error {
@@ -584,7 +710,9 @@ func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) er
 		filepath.Join(outputDir, filepath.FromSlash(pppaths.StaticAsset("page-viz"))),
 	}
 	if removeSharedStatic {
-		cleanupDirs = append(cleanupDirs, filepath.Join(outputDir, filepath.FromSlash(pppaths.DirStatic)))
+		if err := removeEmbeddedStatic(outputDir); err != nil {
+			return err
+		}
 	}
 	for _, target := range cleanupDirs {
 		if err := os.RemoveAll(target); err != nil {
@@ -698,8 +826,9 @@ func validateExplicitBaseURL(baseURL string) error {
 	return fmt.Errorf("%w: %s", ErrInvalidBaseURL, explicitBaseURLRequirements)
 }
 
-// pageParams holds the shared parameters for writing a templ page.
+// pageParams holds the shared parameters for writing an API page.
 type pageParams struct {
+	pageRelative       bool
 	SiteTitle          string
 	BaseURL            string
 	AssetBaseURL       string
@@ -722,20 +851,126 @@ type pageParams struct {
 	ArchiveExportURL   string
 	Footer             *ppmodel.FooterConfig
 	SharedAssetBaseURL string
+	CatalogAssets      bool
 	HasContentPages    bool
+	Description        string
+	MarkdownHref       string
+	// Nav is the site's navigation; each page writes the part it shows.
+	Nav render.NavMarkupParams
+	// Theme draws the page.
+	Theme *theme.Stack
+	// DocsSite is the docs site the reference is part of, or nil.
+	DocsSite *ppmodel.SiteDocsContext
+	// OutputDir is the reference's output folder, for the page paths the docs
+	// chrome needs.
+	OutputDir string
 }
 
-func writeTemplPage(path, pageTitle, activeSlug string, p *pageParams, content templ.Component) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
+func regularFile(file string) bool {
+	info, err := os.Stat(file)
+	return err == nil && info.Mode().IsRegular()
+}
 
-	layout := render.LayoutPage(render.LayoutPageParams{
+type pageRenderError struct {
+	page, theme string
+	cause       error
+	body        string
+	affected    []string
+}
+
+func (e *pageRenderError) Error() string {
+	return fmt.Sprintf("rendering %s with theme %q: %v", e.page, e.theme, e.cause)
+}
+func (e *pageRenderError) Unwrap() error { return e.cause }
+
+// invalidate maps failed jobs back to the published entry. Never promote a
+// partial stage or remove unrelated files beside a generated page.
+func (e *pageRenderError) invalidate(stage, live string) {
+	if len(e.affected) == 0 {
+		e.affected = []string{e.page}
+	}
+	root, err := os.OpenRoot(live)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		e.cause = errors.Join(e.cause, err)
+	}
+	if root != nil {
+		defer root.Close()
+	}
+	for _, name := range e.affected {
+		rel, err := filepath.Rel(stage, name)
+		if err != nil || !filepath.IsLocal(rel) {
+			continue
+		}
+		if name == e.page {
+			e.page = filepath.Join(live, rel)
+		}
+		if root != nil {
+			if err := root.Remove(rel); err != nil && !errors.Is(err, os.ErrNotExist) {
+				e.cause = errors.Join(e.cause, err)
+			}
+		}
+	}
+}
+
+func failedPage(filePath string, stack *theme.Stack, cause error) *pageRenderError {
+	if err := os.Remove(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		cause = errors.Join(cause, err)
+	}
+	return &pageRenderError{page: filePath, theme: stack.Name(), cause: cause}
+}
+
+// Render into a buffer so a template failure cannot publish a partial page.
+func writeThemePage(filePath string, stack *theme.Stack, view *theme.PageView) error {
+	var html bytes.Buffer
+	if err := stack.Render(&html, view); err != nil {
+		return failedPage(filePath, stack, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filePath, html.Bytes(), 0o644)
+}
+
+// writeAPIPage draws one API page through the theme.
+func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body render.Body) error {
+	stack := p.Theme
+	if stack == nil {
+		stack = render.MustLoadDefaultTheme()
+	}
+	emitBase := !p.pageRelative && shouldEmitBaseHref(p.AssetMode, p.BaseURL)
+	var docs *render.DocsChrome
+	if p.DocsSite != nil {
+		sitePath := docsSitePagePath(p.DocsSite, p.OutputDir, filePath)
+		linkDir := path.Dir(sitePath)
+		if emitBase {
+			linkDir = strings.Trim(p.DocsSite.SpecPath, "/")
+		}
+		docs = docsChromeForAPIPage(p.DocsSite, sitePath, linkDir)
+		if docs.Kind != ppmodel.SiteKindCatalog {
+			if title := strings.TrimSpace(p.DocsSite.Title); title != "" && !strings.HasSuffix(pageTitle, " - "+title) {
+				pageTitle += " - " + title
+			}
+			body = body.WithBreadcrumbPrefix(docsAPIBreadcrumb(p.DocsSite, sitePath))
+		}
+	}
+	content, err := stack.RenderTemplate(body.Template, body.Data)
+	if err != nil {
+		failure := failedPage(filePath, stack, err)
+		// A nested partial can be shared by several types of page.
+		var execution texttemplate.ExecError
+		if errors.As(err, &execution) && execution.Name == body.Template {
+			failure.body = body.Template
+		}
+		return failure
+	}
+	var breadcrumb template.HTML
+	if crumbs, ok := body.Breadcrumb(); ok {
+		breadcrumb, err = stack.RenderTemplate("api/partials/breadcrumb.html", crumbs)
+		if err != nil {
+			return failedPage(filePath, stack, err)
+		}
+	}
+	view, err := render.APIPageView(render.LayoutPageParams{
 		PageTitle:          pageTitle,
 		SiteTitle:          p.SiteTitle,
 		BaseURL:            p.BaseURL,
@@ -744,7 +979,7 @@ func writeTemplPage(path, pageTitle, activeSlug string, p *pageParams, content t
 		ActiveSlug:         activeSlug,
 		SpecFormat:         p.SpecFormat,
 		AssetMode:          p.AssetMode,
-		EmitBaseHref:       shouldEmitBaseHref(p.AssetMode, p.BaseURL),
+		EmitBaseHref:       emitBase,
 		SharedDataBase:     p.SharedDataBase,
 		SharedDataHash:     p.SharedDataHash,
 		PageDataBase:       p.PageDataBase,
@@ -762,9 +997,18 @@ func writeTemplPage(path, pageTitle, activeSlug string, p *pageParams, content t
 		ArchiveExportURL:   p.ArchiveExportURL,
 		Footer:             p.Footer,
 		SharedAssetBaseURL: p.SharedAssetBaseURL,
+		CatalogAssets:      p.CatalogAssets,
 		HasContentPages:    p.HasContentPages,
-	}, content)
-	return layout.Render(context.Background(), f)
+		Description:        p.Description,
+		MarkdownHref:       p.MarkdownHref,
+		Nav:                p.Nav,
+		Docs:               docs,
+		Breadcrumb:         breadcrumb,
+	}, content, stack.AssetDir())
+	if err != nil {
+		return err
+	}
+	return writeThemePage(filePath, stack, view)
 }
 
 func resolveHTMLAssetMode(site *ppmodel.Site) string {
@@ -799,15 +1043,33 @@ func staticAssetBaseURLForPage(assetMode string, baseURL string, assetBaseURL st
 	return strings.TrimSpace(baseURL)
 }
 
+func (c *contentRenderer) modelBody(page ppmodel.ModelPage) render.Body {
+	page.ContentHTML, page.ContentWritten = c.modelPageContent(&page)
+	if page.AsyncAPI != nil && len(page.AsyncAPI.Content) > 0 {
+		message := *page.AsyncAPI
+		message.ContentHTML = c.mediaTypeSelector(message.Content, mediaTypeOptions{Owner: "page", ID: "pp-message-content"})
+		page.AsyncAPI = &message
+	}
+	page.ExtensionsHTML = c.extensions(page.Extensions, "page")
+	page.CrossRefsHTML = c.crossRefs(page.CrossRefs, page.CrossRefsJSON, crossRefsMinHeight(&page))
+	if page.ComponentType == "securitySchemes" && page.SchemaJSON != "" {
+		page.SecuritySchemeHTML = securityScheme(page.SchemaJSON)
+	}
+	return render.ModelBody(&page, c.base)
+}
+
 func highlightCodeSamplesForHTML(op *ppmodel.OperationPage) {
 	if op == nil {
 		return
 	}
-	for _, sample := range op.CodeSamples {
+	op.CodeSamples = slices.Clone(op.CodeSamples)
+	for i, sample := range op.CodeSamples {
 		if sample == nil || sample.Source == "" || sample.HighlightedHTML != "" {
 			continue
 		}
-		sample.HighlightedHTML, _ = highlightCode(sample.Source, codeSampleHighlightLanguage(sample))
+		local := *sample
+		local.HighlightedHTML, _ = highlightCode(sample.Source, codeSampleHighlightLanguage(sample))
+		op.CodeSamples[i] = &local
 	}
 }
 
@@ -824,25 +1086,50 @@ func resolveBase(baseURL string, depth int) string {
 	return strings.Repeat("../", depth)
 }
 
-func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage) ([]string, error) {
+func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage, selected aggregateOutputSelection) ([]string, error) {
 	if page == nil {
 		return nil, nil
 	}
 	var written []string
 	for _, asset := range page.Assets {
-		if asset == nil || asset.Href == "" {
+		if asset == nil || asset.Href == "" || !(selected.html && asset.Audience.ForHumans() || selected.llm && asset.Audience.ForAgents()) {
 			continue
 		}
 		assetPath := filepath.Join(outputDir, filepath.FromSlash(asset.Href))
 		if err := os.MkdirAll(filepath.Dir(assetPath), 0o755); err != nil {
 			return nil, fmt.Errorf("creating content asset directory: %w", err)
 		}
-		if err := os.WriteFile(assetPath, asset.Data, 0o644); err != nil {
+		if err := writeContentAsset(assetPath, asset); err != nil {
 			return nil, fmt.Errorf("writing content asset %s: %w", asset.Href, err)
 		}
 		written = append(written, assetPath)
 	}
 	return written, nil
+}
+
+// Earlier portable builds have no runtime manifest. Only the files in
+// the shared bundle and their gzip copies belong to the runtime.
+func removeEmbeddedStatic(outputDir string) error {
+	root, err := os.OpenRoot(filepath.Join(outputDir, pppaths.DirStatic))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return fs.WalkDir(SharedAssets, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		local := filepath.FromSlash(name)
+		for _, file := range []string{local, local + ".gz"} {
+			if err := root.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func copyEmbeddedStatic(outputDir string) ([]string, error) {

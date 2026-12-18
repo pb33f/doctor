@@ -1,44 +1,46 @@
-import {LitElement, html, nothing} from 'lit';
+import {html, nothing} from 'lit';
 import {customElement, property, query, state} from 'lit/decorators.js';
-import '@pb33f/cowboy-components/components/mermaid/mermaid-renderer.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
-import '@shoelace-style/shoelace/dist/components/icon/icon.js';
-import '@shoelace-style/shoelace/dist/components/split-panel/split-panel.js';
-import '@shoelace-style/shoelace/dist/components/dialog/dialog.js';
-import type {MermaidRenderer} from '@pb33f/cowboy-components/components/mermaid/mermaid-renderer.js';
-import '../shared/code-viewer.js';
-import styles from '../class-diagram/class-diagram.css.js';
+import '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import {diagramSplit, mermaidCode} from './diagram-split.js';
+import type {MermaidRenderer} from '@pb33f/printing-press-components/mermaid/mermaid-renderer.js';
+import {observeWidth} from '../../utils/observe-width.js';
+import {readPreference, savePreference} from '../../utils/preferences.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
+import {elementID, iconButton} from '../../utils/icon-button.js';
+import {openExpandedDialog} from '../../utils/expanded-dialog.js';
+
+/** True when a mutation adds or removes a data script. */
+function touchesDataScript(record: MutationRecord): boolean {
+    return [...record.addedNodes, ...record.removedNodes].some((node) => node instanceof HTMLScriptElement && node.matches('script.pp-mermaid-data'));
+}
 
 const diagramHiddenKey = 'pp-inline-mermaid-hidden';
 
-type DialogElement = HTMLElement & {
-    label: string;
-    show: () => void | Promise<void>;
-};
-
 @customElement('pp-mermaid')
-export class PpMermaid extends LitElement {
-    static styles = styles;
+export class PpMermaid extends LightElement {
+    protected static keepChildren = true;
 
     @property({attribute: false}) diagram = '';
     @state() private rendererDiagram = '';
     @state() wide = false;
     @state() private renderFailed = false;
     @state() private sourceOpen = false;
-    @state() private diagramHidden = localStorage.getItem(diagramHiddenKey) === 'true';
+    @state() private diagramHidden = readPreference(diagramHiddenKey) ?? false;
 
-    @query('pb33f-mermaid-renderer')
+    @query('pp-mermaid-renderer')
     renderer!: MermaidRenderer;
 
-    private resizeObserver: ResizeObserver | null = null;
+    private stopObservingWidth?: () => void;
     private embeddedDataObserver: MutationObserver | null = null;
     private expandedDialog: HTMLElement | null = null;
+    private readonly ids = elementID('pp-mermaid');
     private renderCheckInterval = 0;
     private renderScheduleHandle = 0;
+    private renderFrame = 0;
 
     private hydrateEmbeddedData() {
-        const scriptEl = this.querySelector<HTMLScriptElement>('script.pp-mermaid-data');
+        const scriptEl = this.querySelector<HTMLScriptElement>(':scope > script.pp-mermaid-data');
         const diagram = this.readEmbeddedDiagram(scriptEl);
         if (diagram === this.diagram) return;
         this.diagram = diagram;
@@ -64,21 +66,23 @@ export class PpMermaid extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         setTimeout(() => {
+            if (!this.isConnected || this.stopObservingWidth) return;
             this.hydrateEmbeddedData();
             this.wide = this.offsetWidth >= 900;
 
-            this.embeddedDataObserver = new MutationObserver(() => {
-                this.hydrateEmbeddedData();
+            // The component renders into itself, so only a change to its
+            // data script is a reason to read the data again.
+            this.embeddedDataObserver = new MutationObserver((records) => {
+                if (records.some(touchesDataScript)) {
+                    this.hydrateEmbeddedData();
+                }
             });
             this.embeddedDataObserver.observe(this, {childList: true});
 
-            this.resizeObserver = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    this.wide = entry.contentRect.width >= 900;
-                }
+            this.stopObservingWidth = observeWidth(this, width => {
+                this.wide = width >= 900;
                 this.scheduleRenderer();
             });
-            this.resizeObserver.observe(this);
             this.scheduleRenderer();
         }, 0);
     }
@@ -89,8 +93,8 @@ export class PpMermaid extends LitElement {
         this.clearScheduledRender();
         this.embeddedDataObserver?.disconnect();
         this.embeddedDataObserver = null;
-        this.resizeObserver?.disconnect();
-        this.resizeObserver = null;
+        this.stopObservingWidth?.();
+        this.stopObservingWidth = undefined;
         this.expandedDialog?.remove();
         this.expandedDialog = null;
     }
@@ -135,6 +139,8 @@ export class PpMermaid extends LitElement {
     private clearScheduledRender() {
         clearTimeout(this.renderScheduleHandle);
         this.renderScheduleHandle = 0;
+        cancelAnimationFrame(this.renderFrame);
+        this.renderFrame = 0;
     }
 
     private canRenderDiagram(): boolean {
@@ -147,6 +153,7 @@ export class PpMermaid extends LitElement {
 
     private scheduleRenderer() {
         this.clearScheduledRender();
+        if (!this.isConnected) return;
         if (!this.diagram || this.diagramHidden) {
             this.clearRendererPolling();
             this.rendererDiagram = '';
@@ -160,22 +167,20 @@ export class PpMermaid extends LitElement {
         }
 
         let attempts = 0;
-        const tryRender = () => {
-            if (!this.diagram || this.diagramHidden || this.renderFailed) return;
-            if (this.canRenderDiagram()) {
-                if (this.rendererDiagram !== this.diagram) {
-                    this.rendererDiagram = this.diagram;
-                }
-                return;
-            }
-            if (attempts > 120) {
-                this.renderScheduleHandle = window.setTimeout(() => requestAnimationFrame(tryRender), 500);
-                return;
-            }
-            attempts += 1;
-            this.renderScheduleHandle = window.setTimeout(() => requestAnimationFrame(tryRender), 50);
+        const queueFrame = () => {
+            this.renderScheduleHandle = 0;
+            if (this.isConnected) this.renderFrame = requestAnimationFrame(tryRender);
         };
-        this.renderScheduleHandle = window.setTimeout(() => requestAnimationFrame(tryRender), 0);
+        const tryRender = () => {
+            this.renderFrame = 0;
+            if (!this.isConnected || !this.diagram || this.diagramHidden || this.renderFailed) return;
+            if (this.canRenderDiagram()) {
+                this.rendererDiagram = this.diagram;
+                return;
+            }
+            this.renderScheduleHandle = window.setTimeout(queueFrame, attempts++ < 120 ? 50 : 500);
+        };
+        this.renderScheduleHandle = window.setTimeout(queueFrame, 0);
     }
 
     private watchRenderer(renderer: MermaidRenderer) {
@@ -187,9 +192,8 @@ export class PpMermaid extends LitElement {
                 return;
             }
             attempts += 1;
-            const root = renderer.shadowRoot;
-            const hasError = !!root?.querySelector('.error');
-            const hasSVG = !!root?.querySelector('svg');
+            const hasError = !!renderer.querySelector('.pp-mermaid__error');
+            const hasSVG = !!renderer.svg;
             if (hasError) {
                 this.clearRendererPolling();
                 this.setRenderFailed(true);
@@ -211,14 +215,14 @@ export class PpMermaid extends LitElement {
     private toggleSource(event: Event) {
         const trigger = event.currentTarget as HTMLElement;
         if (trigger.matches(':focus-within') && !trigger.classList.contains('source-toggle')) {
-            this.shadowRoot?.querySelector<HTMLButtonElement>('.source-toggle')?.focus();
+            this.querySelector<HTMLElement>('.source-toggle')?.focus();
         }
         this.sourceOpen = !this.sourceOpen;
     }
 
     private toggleDiagram() {
         this.diagramHidden = !this.diagramHidden;
-        localStorage.setItem(diagramHiddenKey, String(this.diagramHidden));
+        savePreference(diagramHiddenKey, this.diagramHidden);
         this.clearScheduledRender();
         this.clearRendererPolling();
         this.setRenderFailed(false);
@@ -242,125 +246,51 @@ export class PpMermaid extends LitElement {
             this.expandedDialog.remove();
         }
 
-        const dialog = document.createElement('sl-dialog') as DialogElement;
-        dialog.label = 'DIAGRAM';
-        dialog.classList.add('pp-expanded-diagram-dialog');
-        this.expandedDialog = dialog;
-
-        const toolbar = document.createElement('div');
-        toolbar.className = 'expanded-toolbar';
-
-        const wrapTooltip = (el: HTMLElement, tip: string) => {
-            const tooltip = document.createElement('sl-tooltip');
-            tooltip.setAttribute('content', tip);
-            tooltip.appendChild(el);
-            return tooltip;
-        };
-        const makeIconBtn = (name: string, label: string, tip: string, handler: () => void) => {
-            const btn = document.createElement('sl-icon-button');
-            btn.setAttribute('name', name);
-            btn.setAttribute('label', label);
-            btn.addEventListener('click', handler);
-            return wrapTooltip(btn, tip);
-        };
-
-        const mermaidRenderer = document.createElement('pb33f-mermaid-renderer') as MermaidRenderer;
+        const mermaidRenderer = document.createElement('pp-mermaid-renderer') as MermaidRenderer;
         mermaidRenderer.diagram = this.diagram;
         mermaidRenderer.setAttribute('fit-width', '');
 
-        toolbar.appendChild(makeIconBtn('zoom-in', 'Zoom In', 'zoom in', () => mermaidRenderer.zoomIn()));
-        toolbar.appendChild(makeIconBtn('zoom-out', 'Zoom Out', 'zoom out', () => mermaidRenderer.zoomOut()));
-
-        const diagramArea = document.createElement('div');
-        diagramArea.className = 'expanded-diagram-area';
-        diagramArea.appendChild(mermaidRenderer);
-
-        dialog.appendChild(toolbar);
-        dialog.appendChild(diagramArea);
-        dialog.addEventListener('sl-hide', (event: Event) => {
-            if (event.target !== dialog) return;
-            document.body.classList.remove('pp-dialog-open');
-            this.expandedDialog?.remove();
-            this.expandedDialog = null;
+        this.expandedDialog = openExpandedDialog({
+            title: 'DIAGRAM',
+            buttons: [
+                {icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => mermaidRenderer.zoomIn()},
+                {icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => mermaidRenderer.zoomOut()},
+            ],
+            content: mermaidRenderer,
+            onClosed: () => {
+                this.expandedDialog = null;
+            },
         });
-
-        document.body.classList.add('pp-dialog-open');
-        document.body.appendChild(dialog);
-        requestAnimationFrame(() => void dialog.show());
     }
 
     renderToolbar() {
+        const ids = this.ids;
         return html`
             <div class="toolbar">
-                <sl-tooltip content=${this.diagramHidden ? 'show diagram' : 'hide diagram'}>
-                    <sl-icon-button name=${this.diagramHidden ? 'eye-slash' : 'eye'}
-                        label=${this.diagramHidden ? 'Show Diagram' : 'Hide Diagram'}
-                        class=${this.diagramHidden ? 'hide-toggle hidden' : 'hide-toggle'}
-                        @click=${this.toggleDiagram}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="zoom in">
-                    <sl-icon-button name="zoom-in" label="Zoom In"
-                        @click=${this.zoomIn}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="zoom out">
-                    <sl-icon-button name="zoom-out" label="Zoom Out"
-                        @click=${this.zoomOut}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="expand fullscreen">
-                    <sl-icon-button name="arrows-fullscreen" label="Expand"
-                        @click=${this.openExpanded}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content="copy mermaid source to clipboard">
-                    <sl-icon-button name="copy" label="Copy Mermaid source to clipboard"
-                        @click=${this.copySource}></sl-icon-button>
-                </sl-tooltip>
-                <sl-tooltip content=${this.sourceOpen ? 'hide source' : 'show source'}>
-                    <button type="button" class="source-toggle" aria-expanded=${this.sourceOpen}
-                        aria-label=${this.sourceOpen ? 'Hide Source' : 'Show Source'} @click=${this.toggleSource}>
-                        <sl-icon name="braces"></sl-icon>
-                    </button>
-                </sl-tooltip>
+                ${iconButton({id: `${ids}-hide`, icon: this.diagramHidden ? 'eye-slash' : 'eye',
+                    label: this.diagramHidden ? 'Show Diagram' : 'Hide Diagram',
+                    tip: this.diagramHidden ? 'Show diagram' : 'Hide diagram',
+                    className: this.diagramHidden ? 'hide-toggle hidden' : 'hide-toggle', onClick: () => this.toggleDiagram()})}
+                ${iconButton({id: `${ids}-zoom-in`, icon: 'zoom-in', label: 'Zoom In', tip: 'Zoom in', onClick: () => this.zoomIn()})}
+                ${iconButton({id: `${ids}-zoom-out`, icon: 'zoom-out', label: 'Zoom Out', tip: 'Zoom out', onClick: () => this.zoomOut()})}
+                ${iconButton({id: `${ids}-expand`, icon: 'arrows-fullscreen', label: 'Expand', tip: 'Expand fullscreen', onClick: () => this.openExpanded()})}
+                ${iconButton({id: `${ids}-copy`, icon: 'copy', label: 'Copy Mermaid source to clipboard', tip: 'Copy Mermaid source to clipboard',
+                    onClick: () => this.copySource()})}
+                <button type="button" class="source-toggle" aria-expanded=${this.sourceOpen}
+                    aria-label=${this.sourceOpen ? 'Hide Source' : 'Show Source'} @click=${this.toggleSource}>
+                    <wa-icon name="braces" aria-hidden="true"></wa-icon>
+                </button>
             </div>
         `;
     }
 
-    renderCode() {
-        return html`<pp-code-viewer .code=${this.diagram} language="mermaid" embedded></pp-code-viewer>`;
-    }
-
     renderWide() {
+        const view = html`<pp-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pp-mermaid-renderer>`;
         return html`
             <div class="diagram-wrapper">
                 <h2>DIAGRAM</h2>
                 ${this.renderToolbar()}
-                <sl-split-panel class="diagram-split" .position=${this.sourceOpen ? 60 : 100} ?disabled=${!this.sourceOpen}>
-                    <div slot="start" class="diagram-view">
-                        <pb33f-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pb33f-mermaid-renderer>
-                        ${this.sourceOpen ? nothing : html`
-                            <button type="button" class="collapse-tab" aria-label="Show Mermaid source" aria-expanded="false" @click=${this.toggleSource}>
-                                <sl-icon name="chevron-left"></sl-icon>
-                            </button>
-                        `}
-                    </div>
-                    ${this.sourceOpen ? html`
-                        <sl-icon slot="divider" name="grip-vertical"></sl-icon>
-                        <div slot="end" class="code-view">
-                            <div class="code-header">
-                                MERMAID SOURCE
-                                <sl-tooltip class="copy-source-btn" content="copy mermaid source to clipboard">
-                                    <sl-icon-button name="copy" label="Copy Mermaid source to clipboard"
-                                        @click=${this.copySource}></sl-icon-button>
-                                </sl-tooltip>
-                                <sl-icon-button name="chevron-right" label="Collapse source"
-                                    class="collapse-btn"
-                                    @click=${this.toggleSource}></sl-icon-button>
-                            </div>
-                            <div class="code-content">
-                                ${this.renderCode()}
-                            </div>
-                        </div>
-                    ` : nothing}
-                </sl-split-panel>
+                ${diagramSplit(view, this.sourceOpen ? this.diagram : null, this.ids, this.toggleSource)}
             </div>
         `;
     }
@@ -370,10 +300,10 @@ export class PpMermaid extends LitElement {
             <div class="diagram-wrapper">
                 <h2>DIAGRAM</h2>
                 <div class="diagram-area">
-                    <pb33f-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pb33f-mermaid-renderer>
+                    <pp-mermaid-renderer .diagram=${this.rendererDiagram} fit-width></pp-mermaid-renderer>
                 </div>
                 ${this.renderToolbar()}
-                ${this.sourceOpen ? this.renderCode() : nothing}
+                ${this.sourceOpen ? mermaidCode(this.diagram) : nothing}
             </div>
         `;
     }
@@ -386,7 +316,7 @@ export class PpMermaid extends LitElement {
                     <h2>DIAGRAM</h2>
                     ${this.renderToolbar()}
                     ${this.renderFailed ? html`<p role="status">Could not render this diagram.</p>` : nothing}
-                    ${this.sourceOpen ? this.renderCode() : nothing}
+                    ${this.sourceOpen ? mermaidCode(this.diagram) : nothing}
                 </div>
             `;
         }

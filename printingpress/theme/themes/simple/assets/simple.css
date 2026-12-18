@@ -1,0 +1,518 @@
+/* simple: a traditional docs theme. Left navigation, a wide reading column,
+   and an "On this page" table of contents. No JavaScript. Every colour and
+   size is a token below; the light and dark palettes follow the system. */
+
+:root {
+  --simple-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --simple-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --simple-size-base: 16px;
+  --simple-size-small: 0.875rem;
+  --simple-size-tiny: 0.75rem;
+  --simple-size-h1: 2.1rem;
+  --simple-size-h2: 1.5rem;
+  --simple-size-h3: 1.2rem;
+  --simple-size-brand: 1.05rem;
+  --simple-line: 1.65;
+  --simple-radius: 10px;
+  --simple-header-height: 60px;
+  --simple-sidebar-width: 270px;
+  --simple-toc-width: 230px;
+  --simple-measure: 760px;
+  --simple-gap: 24px;
+
+  --simple-bg: #ffffff;
+  --simple-bg-soft: #f6f7f9;
+  --simple-text: #1c2024;
+  --simple-text-soft: #5b6470;
+  --simple-border: #e3e6ea;
+  --simple-accent: #3b5bdb;
+  --simple-accent-soft: #edf1ff;
+  --simple-code-bg: #f3f4f6;
+}
+
+:root:where([data-pp-scheme="dark"]) {
+    --simple-bg: #111316;
+    --simple-bg-soft: #181b1f;
+    --simple-text: #e6e8eb;
+    --simple-text-soft: #9aa3ad;
+    --simple-border: #2a2f36;
+    --simple-accent: #8ea4ff;
+    --simple-accent-soft: #1d2440;
+    --simple-code-bg: #1b1f24;
+  }
+
+* { box-sizing: border-box; }
+
+html { font-size: var(--simple-size-base); }
+
+body.simple {
+  margin: 0;
+  background: var(--simple-bg);
+  color: var(--simple-text);
+  font-family: var(--simple-font-sans);
+  line-height: var(--simple-line);
+}
+
+.simple a { color: var(--simple-accent); text-decoration: none; }
+.simple a:hover { text-decoration: underline; }
+
+/* Header */
+.simple-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--simple-gap);
+  height: var(--simple-header-height);
+  padding: 0 var(--simple-gap);
+  background: var(--simple-bg);
+  border-bottom: 1px solid var(--simple-border);
+}
+.simple-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--simple-text);
+  font-weight: 650;
+  font-size: var(--simple-size-brand);
+  white-space: nowrap;
+}
+.simple-brand:hover { text-decoration: none; }
+.simple-logo { height: 28px; width: auto; }
+.simple-tabs { display: flex; gap: 4px; overflow-x: auto; }
+.simple-tabs a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--simple-text-soft);
+  font-size: var(--simple-size-small);
+  white-space: nowrap;
+}
+.simple-tabs a:hover { background: var(--simple-bg-soft); text-decoration: none; }
+.simple-tabs a.active { background: var(--simple-accent-soft); color: var(--simple-accent); font-weight: 600; }
+.simple-links { margin-left: auto; display: flex; gap: 16px; font-size: var(--simple-size-small); }
+.simple-links a { color: var(--simple-text-soft); }
+
+/* Body grid */
+.simple-body {
+  display: grid;
+  grid-template-columns: var(--simple-sidebar-width) minmax(0, 1fr) var(--simple-toc-width);
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* Sidebar */
+.simple-sidebar {
+  position: sticky;
+  top: var(--simple-header-height);
+  align-self: start;
+  max-height: calc(100vh - var(--simple-header-height));
+  overflow-y: auto;
+  padding: var(--simple-gap) 16px var(--simple-gap) var(--simple-gap);
+  border-right: 1px solid var(--simple-border);
+  font-size: var(--simple-size-small);
+}
+/* A tab with no sections keeps the column, without its rule. */
+.simple-sidebar-empty { border-right: 0; }
+.simple-nav-section + .simple-nav-section { margin-top: 20px; }
+.simple-nav-section h2 {
+  margin: 0 0 6px;
+  font-size: var(--simple-size-tiny);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--simple-text-soft);
+}
+.simple-nav-section h2 a { color: inherit; }
+.simple-sidebar ul { list-style: none; margin: 0; padding: 0; }
+.simple-sidebar ul ul { padding-left: 12px; border-left: 1px solid var(--simple-border); margin: 2px 0 2px 8px; }
+.simple-sidebar li a, .simple-sidebar li span {
+  display: block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--simple-text);
+}
+.simple-sidebar li span { color: var(--simple-text-soft); font-weight: 600; }
+.simple-sidebar li a:hover { background: var(--simple-bg-soft); text-decoration: none; }
+.simple-sidebar a.active { background: var(--simple-accent-soft); color: var(--simple-accent); font-weight: 600; }
+
+/* Main column */
+.simple-main {
+  min-width: 0;
+  max-width: var(--simple-measure);
+  width: 100%;
+  margin: 0 auto;
+  padding: 40px var(--simple-gap) 80px;
+}
+.simple-main h1 { font-size: var(--simple-size-h1); line-height: 1.2; margin: 0 0 12px; }
+.simple-main h2 { font-size: var(--simple-size-h2); margin: 40px 0 12px; }
+.simple-main h3 { font-size: var(--simple-size-h3); margin: 28px 0 8px; }
+.simple-main h2, .simple-main h3 { scroll-margin-top: calc(var(--simple-header-height) + 16px); }
+.simple-main p, .simple-main li { color: var(--simple-text); }
+.simple-main code {
+  font-family: var(--simple-font-mono);
+  font-size: var(--simple-size-small);
+  background: var(--simple-code-bg);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.simple-main pre {
+  background: var(--simple-code-bg);
+  border: 1px solid var(--simple-border);
+  border-radius: var(--simple-radius);
+  padding: 16px;
+  overflow-x: auto;
+}
+.simple-main pre code { background: none; padding: 0; }
+.simple-main img { max-width: 100%; height: auto; border-radius: var(--simple-radius); }
+.simple-main table { border-collapse: collapse; width: 100%; }
+.simple-main th, .simple-main td { border: 1px solid var(--simple-border); padding: 8px 10px; text-align: left; }
+.simple-main blockquote {
+  margin: 16px 0;
+  padding: 8px 16px;
+  border-left: 3px solid var(--simple-accent);
+  background: var(--simple-bg-soft);
+  color: var(--simple-text-soft);
+}
+
+/* Engine page bodies inside the simple layout. Content pages load no engine
+   script and show no breadcrumb; API pages keep both. */
+.simple:not(.simple-api) .pp-breadcrumb { display: none; }
+.simple:not(.simple-api) wa-icon { display: none; }
+.simple .pp-content-page-header h1 { margin-bottom: 6px; }
+.simple .pp-content-page-description { color: var(--simple-text-soft); margin: 0 0 24px; font-size: var(--simple-size-h3); }
+.simple .pp-content-page-header + .pp-content-page-body > h1:first-child { display: none; }
+.simple .pp-catalog-hero { margin-bottom: 24px; }
+.simple .pp-catalog-subtitle { color: var(--simple-text-soft); }
+.simple .pp-content-index h1 { font-size: var(--simple-size-h2); margin: 40px 0 16px; }
+.simple .pp-guide-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.simple .pp-guide-card {
+  display: block;
+  padding: 16px;
+  border: 1px solid var(--simple-border);
+  border-radius: var(--simple-radius);
+  background: var(--simple-bg);
+  color: var(--simple-text);
+}
+.simple .pp-guide-card:hover { border-color: var(--simple-accent); text-decoration: none; }
+.simple .pp-guide-card strong { color: var(--simple-text); }
+.simple .pp-guide-card p { margin: 6px 0 0; color: var(--simple-text-soft); font-size: var(--simple-size-small); }
+.simple .pp-content-neighbours { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--simple-border); }
+.simple .pp-content-neighbours .pp-guide-card[rel="next"] { text-align: right; }
+.simple .pp-content-neighbours .pp-guide-card-title strong {
+  color: var(--simple-text-soft);
+  font-size: var(--simple-size-tiny);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.simple .pp-content-neighbours .pp-guide-card p { color: var(--simple-accent); font-size: var(--simple-size-base); font-weight: 600; }
+
+/* Table of contents */
+.simple-toc {
+  position: sticky;
+  top: var(--simple-header-height);
+  align-self: start;
+  padding: 40px var(--simple-gap) 0 8px;
+  font-size: var(--simple-size-small);
+}
+.simple-toc h2 {
+  margin: 0 0 8px;
+  font-size: var(--simple-size-tiny);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--simple-text-soft);
+}
+.simple-toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--simple-border); }
+.simple-toc li a { display: block; padding: 3px 12px; color: var(--simple-text-soft); }
+.simple-toc li.level-3 a { padding-left: 24px; }
+.simple-toc li a:hover { color: var(--simple-accent); text-decoration: none; }
+
+/* Footer */
+.simple-footer {
+  border-top: 1px solid var(--simple-border);
+  padding: 20px var(--simple-gap);
+  color: var(--simple-text-soft);
+  font-size: var(--simple-size-small);
+  text-align: center;
+}
+
+/* Narrow screens: one column. */
+@media (max-width: 1100px) {
+  .simple-body { grid-template-columns: var(--simple-sidebar-width) minmax(0, 1fr); }
+  .simple-toc { display: none; }
+}
+/* The pages button and its checkbox. Without JavaScript, the checkbox opens
+   the page list on narrow screens; it is hidden from sight, not from the
+   keyboard. */
+.simple-nav-toggle,
+.simple-menu-button { display: none; }
+
+@media (max-width: 760px) {
+  .simple-header {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    height: auto;
+    min-height: var(--simple-header-height);
+    padding: 10px 16px;
+  }
+  .simple-nav-toggle {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .simple-menu-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-left: -8px;
+    border-radius: var(--simple-radius);
+    color: var(--simple-text);
+    cursor: pointer;
+  }
+  .simple-nav-toggle:focus-visible + .simple-header .simple-menu-button {
+    outline: 2px solid var(--simple-accent);
+  }
+  .simple-nav-toggle:checked + .simple-header .simple-menu-button {
+    background: var(--simple-accent-soft);
+    color: var(--simple-accent);
+  }
+  .simple-brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Tabs wrap onto more lines on phones, so the open tab is never out of
+     sight in a scrolled row. */
+  .simple-tabs {
+    order: 3;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+    padding-bottom: 2px;
+    overflow: visible;
+  }
+  .simple-body { display: block; }
+  .simple-sidebar {
+    display: none;
+    position: static;
+    max-height: none;
+    border-right: none;
+    border-bottom: 1px solid var(--simple-border);
+  }
+  .simple-nav-toggle:checked ~ .simple-body .simple-sidebar:not(.simple-sidebar-empty) { display: block; }
+  .simple-links { display: none; }
+  .simple-main { padding: var(--simple-gap) 16px 48px; }
+}
+
+/*
+ * API reference pages. They use simple's header, tabs and sidebar; the
+ * sidebar holds the tab's sections, then the API navigation. The engine's
+ * page and component tokens take simple's values here, so API content wears
+ * simple's palette, light and dark.
+ */
+:root {
+  --background-color: var(--simple-bg);
+  --card-background-color: var(--simple-bg-soft);
+  --terminal-background: var(--simple-bg-soft);
+  --terminal-text: var(--simple-text);
+  --font-color: var(--simple-text);
+  --font-color-sub1: var(--simple-text-soft);
+  --font-color-sub2: var(--simple-text-soft);
+  --hrcolor: var(--simple-border);
+  --code-border: var(--simple-border);
+  --primary-color: var(--simple-accent);
+  --primary-color-dimmer: color-mix(in srgb, var(--simple-accent) 70%, transparent);
+  --primary-color-lowalpha: color-mix(in srgb, var(--simple-accent) 25%, transparent);
+  --primary-color-verylowalpha: color-mix(in srgb, var(--simple-accent) 10%, transparent);
+  --primary-color-text-shadow: none;
+  --secondary-color: var(--simple-text-soft);
+  --secondary-color-dimmer: var(--simple-border);
+  --secondary-color-lowalpha: var(--simple-border);
+  --secondary-color-very-lowalpha: var(--simple-bg-soft);
+  --secondary-color-text-shadow: none;
+  --secondary-color-text-shadow-outer: none;
+  --tertiary-color: var(--simple-accent);
+  --error-color: #c92a2a;
+  --error-color-dimmed: color-mix(in srgb, #c92a2a 70%, transparent);
+  --error-color-lowalpha: color-mix(in srgb, #c92a2a 20%, transparent);
+  --error-color-verylowalpha: color-mix(in srgb, #c92a2a 8%, transparent);
+  --warn-color: #b35c00;
+  --warn-400: #b35c00;
+  --warning-color: #b35c00;
+  --warn-color-lowalpha: color-mix(in srgb, #b35c00 20%, transparent);
+  --ok-color-lowalpha: color-mix(in srgb, #2b8a3e 20%, transparent);
+  --string-literal: #2b8a3e;
+  --font-stack: var(--simple-font-sans);
+  --font-stack-bold: var(--simple-font-sans);
+  --font-stack-italic: var(--simple-font-sans);
+  --font-stack-mono: var(--simple-font-mono);
+  --font-size-small: var(--simple-size-small);
+  --smallest-font: var(--simple-size-tiny);
+  --h1-size: var(--simple-size-h1);
+  --h3-size: var(--simple-size-h3);
+  --label-spacing: 0.04em;
+  --title-spacing: 0.04em;
+  --header-spacing: 0;
+  --scroll-margin: calc(var(--simple-header-height) + 16px);
+  --chroma-bg: var(--simple-code-bg);
+  --chroma-gradient-start: var(--simple-code-bg);
+  --chroma-comment: var(--simple-text-soft);
+  --chroma-keyword-decl: var(--simple-accent);
+  --chroma-operator: var(--simple-text-soft);
+  --chroma-highlight: var(--simple-accent-soft);
+
+  --pp-font-mono: var(--simple-font-mono);
+  --pp-font-mono-bold: var(--simple-font-mono);
+  --pp-color-text: var(--simple-text);
+  --pp-color-text-sub1: var(--simple-text-soft);
+  --pp-color-text-sub2: var(--simple-text-soft);
+  --pp-color-background: var(--simple-bg);
+  --pp-color-surface: var(--simple-bg-soft);
+  --pp-color-border: var(--simple-border);
+  --pp-color-primary: var(--simple-accent);
+  --pp-color-primary-soft: var(--simple-accent-soft);
+  --pp-color-secondary: var(--simple-text-soft);
+  --pp-color-tertiary: var(--simple-accent);
+  --pp-color-ok: #2b8a3e;
+  /* Reference edges in the explorer keep simple's text colour. */
+  --pp-graph-ref-edge-color: var(--simple-text);
+  --pp-color-warn: #b35c00;
+  --pp-color-error: #c92a2a;
+  --pp-glow: 0;
+}
+
+:root:where([data-pp-scheme="dark"]) {
+    --error-color: #ff8787;
+    --warn-color: #ffc078;
+    --warn-400: #ffc078;
+    --warning-color: #ffc078;
+    --string-literal: #8ce99a;
+    --pp-color-ok: #8ce99a;
+    --pp-color-warn: #ffc078;
+    --pp-color-error: #ff8787;
+  }
+
+.simple-api-body {
+  grid-template-columns: var(--simple-sidebar-width) minmax(0, 1fr);
+}
+
+.simple-api-main {
+  min-width: 0;
+  padding: var(--simple-gap) 40px 64px;
+}
+
+.simple-api-nav {
+  margin: 20px 0 0 -8px;
+}
+
+.simple-api-sidebar .simple-nav-section + .simple-api-nav {
+  padding-top: 16px;
+  border-top: 1px solid var(--simple-border);
+}
+
+@media (max-width: 760px) {
+  /* A long path or name in a table cell wraps, so the page never scrolls sideways. */
+  :is(.simple-main, .simple-api-main) td code { overflow-wrap: anywhere; }
+  .simple-api-main { padding: var(--simple-gap) 16px 48px; }
+}
+
+/* Built-in shortcodes, in simple's look. */
+.simple .pp-callout { margin: 24px 0; padding: 14px 18px; border: 1px solid var(--simple-border); border-left: 4px solid var(--simple-accent); border-radius: var(--simple-radius); background: var(--simple-bg-soft); }
+.simple .pp-callout-tip { border-left-color: #2b8a3e; }
+.simple .pp-callout-warning { border-left-color: #e67700; }
+.simple .pp-callout-danger { border-left-color: #c92a2a; }
+.simple .pp-callout-title { margin: 0 0 6px; font-weight: 650; }
+.simple .pp-callout-body > :first-child, .simple .pp-step-body > :first-child, .simple .pp-card-body > :first-child, .simple .pp-accordion-body > :first-child, .simple .pp-tabs-panel > :first-child { margin-top: 0; }
+.simple .pp-callout-body > :last-child, .simple .pp-step-body > :last-child, .simple .pp-card-body > :last-child, .simple .pp-accordion-body > :last-child, .simple .pp-tabs-panel > :last-child { margin-bottom: 0; }
+.simple .pp-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 24px 0; }
+.simple .pp-tabs-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.simple .pp-tabs-label { padding: 6px 12px; border-radius: 999px; color: var(--simple-text-soft); font-size: var(--simple-size-small); cursor: pointer; }
+.simple .pp-tabs-input:checked + .pp-tabs-label { background: var(--simple-accent-soft); color: var(--simple-accent); font-weight: 600; }
+.simple .pp-tabs-input:focus-visible + .pp-tabs-label { outline: 2px solid var(--simple-accent); }
+.simple .pp-tabs-panel { display: none; order: 1; width: 100%; margin-top: 8px; padding: 16px; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); }
+.simple .pp-tabs-input:checked + .pp-tabs-label + .pp-tabs-panel { display: block; }
+.simple .pp-code-group .pp-tabs-panel { padding: 0; border: 0; }
+.simple ol.pp-steps { margin: 24px 0; padding: 0; list-style: none; counter-reset: pp-step; }
+.simple li.pp-step { position: relative; margin: 0 0 0 14px; padding: 0 0 22px 28px; border-left: 2px solid var(--simple-border); counter-increment: pp-step; }
+.simple li.pp-step:last-child { border-left-color: transparent; }
+.simple li.pp-step::before { content: counter(pp-step); position: absolute; top: 0; left: -15px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--simple-accent); color: var(--simple-bg); font-size: var(--simple-size-small); font-weight: 650; }
+.simple .pp-step-title, .simple .pp-card-title { margin: 2px 0 6px; font-weight: 650; color: var(--simple-text); }
+.simple .pp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 24px 0; }
+.simple .pp-card { display: block; padding: 16px; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); color: var(--simple-text); }
+.simple a.pp-card:hover { border-color: var(--simple-accent); text-decoration: none; }
+.simple .pp-accordion { margin: 24px 0; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); }
+.simple .pp-accordion-item + .pp-accordion-item { border-top: 1px solid var(--simple-border); }
+.simple .pp-accordion-item > summary { padding: 12px 16px; font-weight: 600; cursor: pointer; }
+.simple .pp-accordion-body { padding: 0 16px 14px; }
+.simple .pp-figure, .simple .pp-video { margin: 24px 0; }
+.simple .pp-figure img, .simple .pp-video video { display: block; max-width: 100%; height: auto; border-radius: var(--simple-radius); }
+.simple .pp-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--simple-radius); }
+.simple .pp-figure figcaption, .simple .pp-video figcaption { margin-top: 8px; color: var(--simple-text-soft); font-size: var(--simple-size-small); }
+
+/* operation embed: one API operation drawn in a content page, by the operation shortcode. */
+.simple .pp-operation-embed { margin: 24px 0; padding: 16px 18px; border: 1px solid var(--simple-border); border-radius: var(--simple-radius); background: var(--simple-bg); }
+.simple .pp-operation-embed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.simple .pp-operation-embed-path { min-width: 0; overflow-wrap: anywhere; font-family: var(--simple-font-mono); color: var(--simple-text); }
+.simple .pp-operation-embed-path:hover { color: var(--simple-accent); text-decoration: none; }
+.simple .pp-operation-embed-flag, .simple .pp-operation-embed-required { font-size: var(--simple-size-tiny); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #c92a2a; }
+.simple .pp-operation-embed-flag { color: #e67700; }
+.simple .pp-operation-embed-summary { margin: 10px 0 0; }
+.simple .pp-operation-embed-section { margin-top: 14px; }
+.simple .pp-operation-embed-label { margin: 0 0 6px; font-size: var(--simple-size-small); font-weight: 650; color: var(--simple-text-soft); }
+.simple .pp-operation-embed-params { display: block; width: 100%; margin: 0; overflow-x: auto; font-size: var(--simple-size-small); }
+.simple .pp-operation-embed-params th, .simple .pp-operation-embed-params td { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; }
+.simple .pp-operation-embed-params td:nth-child(2), .simple .pp-operation-embed-params td:nth-child(3) { white-space: nowrap; }
+.simple .pp-operation-embed-body, .simple .pp-operation-embed-responses { margin: 0; font-size: var(--simple-size-small); }
+.simple .pp-operation-embed-responses { padding-left: 0; list-style: none; }
+.simple .pp-operation-embed-responses li + li { margin-top: 4px; }
+.simple .pp-operation-embed-status-2xx { color: #2b8a3e; }
+.simple .pp-operation-embed-status-4xx, .simple .pp-operation-embed-status-5xx { color: #c92a2a; }
+.simple .pp-operation-embed-more { margin: 14px 0 0; font-size: var(--simple-size-small); }
+.simple .pp-shortcode-error { padding: 10px 14px; border: 1px dashed #c92a2a; border-radius: var(--simple-radius); color: #c92a2a; }
+
+/* API page titles: a heading line-height, not the body's, so a long
+   operation name wraps tight; the icon and the raw view button sit on the
+   first line. */
+.simple-api pp-icon-title { align-items: flex-start; gap: 12px; }
+.simple-api pp-icon-title h1 { margin: 0; line-height: 1.2; text-wrap: balance; }
+.simple-api pp-icon-title pp-model-icon { margin-top: 0.15em; }
+.simple-api .name-path-block > pp-raw-viewer-btn { margin: 4px 0 0 16px; }
+
+/*
+ * Web Awesome. Drawers, dialogs, menus, tooltips and checkboxes take
+ * simple's palette, light and dark: Web Awesome reads these tokens, and the
+ * --simple-* values change with the colour scheme.
+ */
+:root {
+  color-scheme: light;
+  --wa-color-surface-raised: var(--simple-bg);
+  --wa-color-surface-default: var(--simple-bg);
+  --wa-color-surface-border: var(--simple-border);
+  --wa-color-text-normal: var(--simple-text);
+  --wa-color-text-quiet: var(--simple-text-soft);
+  --wa-color-overlay-modal: rgb(0 0 0 / 28%);
+  --wa-color-focus: var(--simple-accent);
+  --wa-color-neutral-border-normal: var(--simple-border);
+  --wa-color-neutral-fill-quiet: var(--simple-bg-soft);
+  --wa-color-neutral-fill-normal: var(--simple-bg-soft);
+  --wa-color-neutral-on-quiet: var(--simple-text-soft);
+  --wa-form-control-background-color: var(--simple-bg);
+  --wa-form-control-border-color: var(--simple-border);
+  --wa-form-control-value-color: var(--simple-text);
+  --wa-form-control-activated-color: var(--simple-accent);
+  --wa-tooltip-background-color: var(--simple-text);
+  --wa-tooltip-content-color: var(--simple-bg);
+  --wa-tooltip-border-color: var(--simple-text);
+  --wa-tooltip-border-style: solid;
+  --wa-tooltip-border-radius: 0.25rem;
+}
+
+:root:where([data-pp-scheme="dark"]) {
+    color-scheme: dark;
+    --wa-color-overlay-modal: rgb(0 0 0 / 50%);
+  }

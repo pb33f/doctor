@@ -34,12 +34,20 @@ func (d *ArchiveVariantDirs) Cleanup() {
 // ArchiveRenderOptions controls portable archive variant rendering for the
 // local preview server.
 type ArchiveRenderOptions struct {
-	Title                              string
-	BasePath                           string
-	SpecPath                           string
-	SpecURL                            string
-	SpecBytes                          []byte
-	IncludeSpec                        bool
+	Title       string
+	BasePath    string
+	SpecPath    string
+	SpecURL     string
+	SpecBytes   []byte
+	IncludeSpec bool
+	// Theme and SiteLayouts provide the same layouts and shortcodes as the preview.
+	Theme, SiteLayouts string
+	// AppURL resolves links back to the application from guide shortcodes.
+	AppURL string
+	// EnableContentPages includes local guides in the portable downloads.
+	EnableContentPages bool
+	// GuidesFromDocsOnly limits enabled guide discovery to the docs/ directory.
+	GuidesFromDocsOnly                 bool
 	LintResults                        []*v3.RuleFunctionResult
 	Footer                             *ppmodel.FooterConfig
 	MaxPatternRepeatBudget             int
@@ -115,6 +123,9 @@ func RenderArchiveVariants(opts ArchiveRenderOptions) (*ArchiveVariantDirs, erro
 func renderArchiveVariant(opts ArchiveRenderOptions, outputDir string, developerMode bool, lintResults []*v3.RuleFunctionResult, includeLLM bool) error {
 	pp, err := printingpress.CreatePrintingPressFromBytes(opts.SpecBytes, &printingpress.PrintingPressConfig{
 		Title:                              opts.Title,
+		Theme:                              opts.Theme,
+		SiteLayouts:                        opts.SiteLayouts,
+		AppURL:                             opts.AppURL,
 		BasePath:                           opts.BasePath,
 		SpecPath:                           opts.SpecPath,
 		SpecURL:                            opts.SpecURL,
@@ -135,17 +146,20 @@ func renderArchiveVariant(opts ArchiveRenderOptions, outputDir string, developer
 		LLMMaxAggregateFileBytes:           opts.LLMMaxAggregateFileBytes,
 		LLMGenerateMonoliths:               opts.LLMGenerateMonoliths,
 		IncludeSpec:                        opts.IncludeSpec,
+		EnableContentPages:                 opts.EnableContentPages,
+		GuidesFromDocsOnly:                 opts.GuidesFromDocsOnly,
 	})
 	if err != nil {
 		return fmt.Errorf("create archive printing press: %w", err)
 	}
-	if _, err := pp.PrintHTML(); err != nil {
-		return fmt.Errorf("render archive html: %w", err)
-	}
+	// HTML advertises a guide's Markdown only when the file exists.
 	if includeLLM {
 		if _, err := pp.PrintLLM(); err != nil {
 			return fmt.Errorf("render archive llm: %w", err)
 		}
+	}
+	if _, err := pp.PrintHTML(); err != nil {
+		return fmt.Errorf("render archive html: %w", err)
 	}
 	return nil
 }

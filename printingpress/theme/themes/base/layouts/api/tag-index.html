@@ -1,0 +1,16 @@
+{{/* tag-index.html is one tag's page. Data: render.PageData of *model.NavTag. */}}
+{{$base := .Base}}
+<div class="pp-root">
+	{{template "api/partials/breadcrumb.html" .Crumbs}}
+	{{with .Page}}
+		{{iconTitle "operation" .DisplayName}} {{if .DescHTML}}<div class="pp-description">{{raw .DescHTML}}</div>{{end}}
+		{{/* Child tags are cards that open their own pages. This page lists
+		     only the tag's own operations. */}}
+		{{with tagCards .Children $base}}{{if .Tags}}{{template "api/partials/tag-cards.html" .}}{{end}}{{end}}
+		{{if .Operations}}
+			<ul class="pp-operation-list">
+				{{range .Operations}}{{template "api/partials/operation-item.html" (opItem . $base)}}{{end}}
+			</ul>
+		{{end}}
+	{{end}}
+</div>

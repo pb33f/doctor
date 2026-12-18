@@ -1,0 +1,81 @@
+/*
+ * ref-popover.css. The build wraps this sheet in an @scope block for each
+ * component that lists it in styles/components.json, : :scope is the
+ * component, or a pp-slot holding content its template wrote. Rules about the
+ * component itself use :where(:scope:not(pp-slot)), so a parent can still
+ * style it, as it could a shadow host.
+ */
+
+:where(:scope:not(pp-slot)) {
+    display: inline;
+    position: relative;
+    --ref-popover-default-width: 650px;
+    --ref-popover-width: var(--ref-popover-default-width);
+    --ref-popover-max-width: calc(100vw - var(--global-padding-double));
+    --ref-popover-max-height: min(70vh, 600px);
+}
+
+.trigger {
+    display: inline;
+}
+
+wa-popup::part(popup) {
+    z-index: 10000;
+}
+
+.pp-ref-popover-content {
+    width: min(var(--ref-popover-width), var(--ref-popover-max-width));
+    max-width: var(--ref-popover-max-width);
+    max-height: var(--ref-popover-max-height);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    /* The card is the theme's: fill, edge, corners, shadow, padding and an
+       entry animation. The defaults are the pb33f look. */
+    box-sizing: border-box;
+    background: var(--pp-popover-background, var(--background-color));
+    border: var(--pp-popover-border, 1px var(--pp-rule-dashed) var(--secondary-color));
+    border-radius: var(--pp-popover-radius, 0);
+    box-shadow: var(--pp-popover-shadow, none);
+    padding: var(--pp-popover-padding, var(--global-padding));
+    animation: var(--pp-popover-animation, none);
+    text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pp-ref-popover-content {
+        animation: none;
+    }
+}
+
+.popover-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: var(--global-padding);
+}
+
+.popover-header pp-icon-title {
+    --pp-icon-title-color: var(--font-color);
+    --icon-title-icon-offset: 0.15em;
+}
+
+.popover-body {
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
+    padding-top: var(--global-padding);
+}
+
+.popover-example {
+    border-top: 1px var(--pp-rule-dotted) var(--hrcolor);
+    margin-top: var(--global-padding);
+    padding-top: var(--global-padding);
+}
+
+.example-label {
+    font-family: var(--font-stack), monospace;
+    color: var(--font-color-sub1);
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+    margin-bottom: var(--global-padding);
+    text-align: left;
+}

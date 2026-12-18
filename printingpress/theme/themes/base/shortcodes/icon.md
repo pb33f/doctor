@@ -1,0 +1,1 @@
+{{/* An icon is decoration: the page's Markdown leaves it out. */}}

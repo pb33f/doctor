@@ -1,20 +1,15 @@
 UI_DIR   = ui
-STATIC   = static
-TEMPL    = $(wildcard templ_*.templ)
 
-.PHONY: all clean deps build-ui templ site watch
+.PHONY: all clean deps build-ui site watch
 
-all: deps build-ui templ
+all: deps build-ui
 
 deps:
-	cd $(UI_DIR) && npm install
+	cd $(UI_DIR) && npm ci --ignore-scripts
 
 build-ui:
 	cd $(UI_DIR) && npm run build
-	cp $(UI_DIR)/dist/printing-press.js $(STATIC)/printing-press.js
-
-templ:
-	cd .. && templ generate $(addprefix printingpress/,$(TEMPL))
+	cd $(UI_DIR) && npm run build:lite
 
 site:
 ifndef SPEC
@@ -44,7 +39,6 @@ endif
 	@fswatch -o $(UI_DIR)/src | while read; do \
 		echo "--- change detected, rebuilding ---"; \
 		(cd $(PP_DIR)/$(UI_DIR) && npm run build --silent 2>&1) \
-		&& cp $(PP_DIR)/$(UI_DIR)/dist/printing-press.js $(PP_DIR)/$(STATIC)/printing-press.js \
 		&& (cd $(PP_DIR)/.. && go run ./printingpress/cmd/press/main.go \
 			-spec $(SPEC) $(if $(BASEPATH),-base-path $(BASEPATH)) -out $(OUT) -title "$(TITLE)" 2>&1) \
 		&& echo "--- done ---" \

@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/pb33f/doctor/printingpress/internal/textlimit"
 )
 
 const (
@@ -51,7 +53,7 @@ func Bound(slug string) string {
 	}
 	hash := slugHash(slug)
 	prefixLimit := MaxSlugLength - len(hash) - 1
-	prefix := strings.Trim(slug[:prefixLimit], "-")
+	prefix := strings.Trim(textlimit.Bytes(slug, prefixLimit), "-")
 	return prefix + "-" + hash
 }
 
@@ -109,7 +111,7 @@ func appendSlugSuffix(slug string, count int) string {
 	if len(slug)+len(suffix) <= MaxSlugLength {
 		return slug + suffix
 	}
-	return strings.Trim(slug[:MaxSlugLength-len(suffix)], "-") + suffix
+	return strings.Trim(textlimit.Bytes(slug, MaxSlugLength-len(suffix)), "-") + suffix
 }
 
 func slugHash(slug string) string {

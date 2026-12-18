@@ -1,0 +1,10 @@
+<header class="corporate-pagebar">
+<label class="corporate-menu-button" for="simple-nav-toggle" aria-hidden="true"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor"><path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/></svg></label>
+{{/* An API page has the engine's breadcrumb; it goes here, in the page bar, and the copy in the page is hidden. Other pages show the site trail. */}}{{if .Engine.Breadcrumb}}<div class="corporate-crumbs corporate-crumbs-engine">{{.Engine.Breadcrumb}}</div>{{else}}<nav class="corporate-crumbs" aria-label="Breadcrumb">{{$tab := false}}{{with .Site.Nav}}{{$tab = .Current}}{{end}}
+<a href="{{.Page.HomeHref}}">{{.Site.Title}}</a>
+{{with $tab}}{{if and (not .IsHome) .Href}}<span aria-hidden="true">/</span><a href="{{.Href}}">{{.Title}}</a>{{end}}{{end}}
+{{with .Page.Heading}}{{if ne . $.Site.Title}}<span aria-hidden="true">/</span><span class="corporate-crumb-current" aria-current="page">{{.}}</span>{{end}}{{end}}
+</nav>{{end}}
+{{with .Engine.HeaderTools}}<div class="corporate-tools">{{.}}</div>{{end}}
+{{with .Page.MarkdownHref}}<a class="corporate-md" href="{{.}}" title="This page as Markdown, for agents">Markdown</a>{{end}}
+</header>

@@ -49,6 +49,8 @@ type PrintingPressConfig struct {
 	// and docs/guide.md keep built-in defaults, and front matter can override
 	// title, label, slug, order, description, and hidden.
 	EnableContentPages bool
+	// GuidesFromDocsOnly limits enabled guide discovery to the docs/ directory.
+	GuidesFromDocsOnly bool
 
 	// MaxPatternRepeatBudget limits regex repeat work for generated mock strings.
 	// A zero or negative value uses DefaultMaxPatternRepeatBudget.
@@ -92,9 +94,8 @@ type PrintingPressConfig struct {
 	//      into OutputDir
 	//   2. emit references to those assets at this URL prefix in generated HTML
 	//
-	// Per-artifact files (HTML, page-data JSON, page-viz JSON, the nav cache
-	// JSON under data/) continue to be written into OutputDir and referenced
-	// via BaseURL.
+	// Each output still contains its theme, icon and site stylesheets, HTML
+	// and data files. Pages resolve these files against BaseURL.
 	//
 	// Use case: a host application mounts the renderer's SharedAssets FS at a
 	// known URL (e.g. /ppress/static/{contentVersion}) and wants every artifact
@@ -104,6 +105,22 @@ type PrintingPressConfig struct {
 	contentDiscoveryEnabled bool
 	contentBasePath         string
 	contentSpecPath         string
+
+	// Theme is the theme selection: a built-in theme name or a theme folder.
+	// Empty selects the default theme.
+	Theme string
+	// SiteLayouts is the site's own layouts folder, which wins over the theme.
+	SiteLayouts string
+	// AppURL is the address of the product the docs describe. Shortcodes link
+	// into it with AppLink (a Try it card's "open" action, for example).
+	// Empty leaves those actions without a link.
+	AppURL string
+	// TryIt adds an interactive request editor to hosted OpenAPI operations. The default is off.
+	TryIt bool
+
+	// mockSeed fixes the mock generators' random source. Package tests set it
+	// so golden output is byte-stable between builds; zero keeps random mocks.
+	mockSeed int64
 }
 
 const (
@@ -401,6 +418,7 @@ func (pp *PrintingPress) prepareEngineConfig(job *activityJob) (*pressEngineConf
 		Title:                              pp.config.Title,
 		SpecURL:                            pp.config.SpecURL,
 		ContentDiscoveryEnabled:            pp.config.contentDiscoveryEnabled,
+		GuidesFromDocsOnly:                 pp.config.GuidesFromDocsOnly,
 		ContentBasePath:                    pp.config.contentBasePath,
 		ContentSpecPath:                    pp.config.contentSpecPath,
 		Logger:                             slog.Default(),
@@ -421,6 +439,11 @@ func (pp *PrintingPress) prepareEngineConfig(job *activityJob) (*pressEngineConf
 		LLMAggregateSpecSizeThresholdBytes: pp.config.LLMAggregateSpecSizeThresholdBytes,
 		LLMMaxAggregateFileBytes:           pp.config.LLMMaxAggregateFileBytes,
 		LLMGenerateMonoliths:               pp.config.LLMGenerateMonoliths,
+		mockSeed:                           pp.config.mockSeed,
+		Theme:                              pp.config.Theme,
+		SiteLayouts:                        pp.config.SiteLayouts,
+		AppURL:                             pp.config.AppURL,
+		TryIt:                              pp.config.TryIt,
 		SyntheticTagFallback: &SyntheticTagFallbackConfig{
 			Enabled:         true,
 			MaxDistinctTags: 2,

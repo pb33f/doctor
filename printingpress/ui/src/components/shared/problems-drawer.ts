@@ -1,11 +1,14 @@
-import {LitElement, html, nothing} from 'lit';
+import {html, nothing} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
 import type {PageProblem, ProblemMetadata, YamlSliceData} from '../../utils/page-payload.js';
-import markdownCss from '../../styles/markdown.css.js';
 import {renderMarkdown} from '../../utils/markdown.js';
 import {problemSeverityClass, problemSeverityIcon, problemSeverityLabel} from '../../utils/violations.js';
-import problemsDrawerCss from './problems-drawer.css.js';
 import './code-viewer.js';
+import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
+import type WaDrawer from '@awesome.me/webawesome/dist/components/drawer/drawer.js';
+import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import {elementID, iconButton} from '../../utils/icon-button.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface ShowProblemsDetail {
   scopeLabel?: string;
@@ -18,11 +21,17 @@ interface ShowProblemsDetail {
   metadata?: Record<string, ProblemMetadata>;
 }
 
-@customElement('pp-problems-drawer')
-export class PpProblemsDrawer extends LitElement {
-  static styles = [markdownCss, problemsDrawerCss];
+declare global {
+  interface WindowEventMap {
+    'pp-show-problems': CustomEvent<ShowProblemsDetail>;
+  }
+}
 
-  @query('sl-drawer') private drawer: any;
+@customElement('pp-problems-drawer')
+export class PpProblemsDrawer extends LightElement {
+
+  @query('wa-drawer') private drawer?: WaDrawer;
+  private readonly ids = elementID('pp-problems-drawer');
   @query('pp-code-viewer') private viewer?: {scrollToLine(line: number): void};
   @state() private scopeLabel = 'Diagnostics';
   @state() private method = '';
@@ -35,12 +44,12 @@ export class PpProblemsDrawer extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    window.addEventListener('pp-show-problems', this.handleShowProblems as EventListener);
+    window.addEventListener('pp-show-problems', this.handleShowProblems);
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    window.removeEventListener('pp-show-problems', this.handleShowProblems as EventListener);
+    window.removeEventListener('pp-show-problems', this.handleShowProblems);
   }
 
   private handleShowProblems = async (event: CustomEvent<ShowProblemsDetail>) => {
@@ -55,27 +64,24 @@ export class PpProblemsDrawer extends LitElement {
     this.selectedID = this.problems[0]?.id || '';
     await this.updateComplete;
     this.closeExampleDrawer();
-    if (this.drawer?.show) {
-      this.drawer.show();
-      await this.waitForDrawerShown();
+    if (this.drawer) {
+      await this.showDrawer(this.drawer);
       this.scrollSelectedIntoView();
     }
   };
 
   private closeExampleDrawer() {
     const example = document.querySelector('pp-example-drawer') as HTMLElement | null;
-    const drawer = example?.shadowRoot?.querySelector('sl-drawer') as any;
-    drawer?.hide?.();
+    const drawer = example?.querySelector('wa-drawer');
+    if (drawer) drawer.open = false;
   }
 
-  private waitForDrawerShown(): Promise<void> {
+  // showDrawer opens the drawer and resolves once it is shown.
+  private showDrawer(drawer: WaDrawer): Promise<void> {
+    if (drawer.open) return Promise.resolve();
     return new Promise((resolve) => {
-      const drawer = this.drawer as HTMLElement | undefined;
-      if (!drawer) {
-        resolve();
-        return;
-      }
-      drawer.addEventListener('sl-after-show', () => resolve(), {once: true});
+      drawer.addEventListener('wa-after-show', () => resolve(), {once: true});
+      drawer.open = true;
     });
   }
 
@@ -120,15 +126,15 @@ export class PpProblemsDrawer extends LitElement {
     if (this.method && this.path) {
       return html`
         <div class="rich-header">
-          <pb33f-http-method method=${this.method}></pb33f-http-method>
-          <pb33f-render-operation-path path=${this.path} nowrap></pb33f-render-operation-path>
+          <pp-http-method method=${this.method}></pp-http-method>
+          <pp-render-operation-path path=${this.path} nowrap></pp-render-operation-path>
         </div>
       `;
     }
     if (this.componentType) {
       return html`
         <div class="component-header">
-          <pb33f-model-icon icon=${this.componentType} size="large"></pb33f-model-icon>
+          <pp-model-icon icon=${this.componentType} size="large"></pp-model-icon>
           <span class="drawer-component-title">${this.scopeLabel}</span>
         </div>
       `;
@@ -140,7 +146,7 @@ export class PpProblemsDrawer extends LitElement {
     const selected = this.selectedProblem;
     const slice = this.selectedSlice;
     return html`
-      <sl-drawer placement="bottom" no-header label="Diagnostics" style="--size: 50vh">
+      <wa-drawer placement="bottom" without-header light-dismiss label="Diagnostics" style="--size: 50vh">
         <div class="drawer-header">
           <div class="drawer-title">
             ${this.renderHeaderContext()}
@@ -149,9 +155,10 @@ export class PpProblemsDrawer extends LitElement {
               <span class="count-label">problem${this.problems.length === 1 ? '' : 's'}</span>
             </span>
           </div>
-          <sl-icon-button name="x-lg" label="Close" @click=${() => this.drawer?.hide()}></sl-icon-button>
+          ${iconButton({id: `${this.ids}-close`, icon: 'x-lg', label: 'Close', className: 'close-btn',
+            onClick: () => { if (this.drawer) this.drawer.open = false; }})}
         </div>
-        <sl-split-panel position="35" class="split">
+        <wa-split-panel position="35" class="split">
           <div slot="start" class="problem-list">
             ${this.problems.map((problem) => html`
               <button
@@ -159,16 +166,16 @@ export class PpProblemsDrawer extends LitElement {
                 @click=${() => this.selectProblem(problem)}
               >
                 <span class="line">${problem.startLineNumber || '-'}</span>
-                <sl-icon
+                <wa-icon
                   class="severity-icon"
                   name=${problemSeverityIcon(problem.severity)}
                   label=${problemSeverityLabel(problem.severity)}
-                ></sl-icon>
+                ></wa-icon>
                 ${renderMarkdown(problem.message, {className: 'message pp-markdown-inline', inline: true})}
               </button>
             `)}
           </div>
-          <sl-icon slot="divider" name="grip-vertical"></sl-icon>
+          <wa-icon slot="divider" name="grip-vertical"></wa-icon>
           <div slot="end" class="slice-panel">
             ${slice && selected
               ? html`
@@ -184,8 +191,8 @@ export class PpProblemsDrawer extends LitElement {
               `
               : html`<div class="empty">No source slice available</div>`}
           </div>
-        </sl-split-panel>
-      </sl-drawer>
+        </wa-split-panel>
+      </wa-drawer>
     `;
   }
 }

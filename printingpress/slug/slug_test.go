@@ -7,6 +7,7 @@ package slug
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestSanitize(t *testing.T) {
@@ -118,5 +119,18 @@ func TestOperationSlug(t *testing.T) {
 func TestComponentKey(t *testing.T) {
 	if got := ComponentKey("schemas", "User"); got != "#/components/schemas/User" {
 		t.Fatalf("ComponentKey = %q, want #/components/schemas/User", got)
+	}
+}
+
+func TestBoundKeepsCompleteRunes(t *testing.T) {
+	for _, char := range []string{"é", "日", "🐦"} {
+		full := strings.Repeat(char, MaxSlugLength/len(char))
+		registry := NewSlugRegistry()
+		for _, preferred := range []string{full, full, full + char} {
+			got := registry.Register("pages", preferred)
+			if !utf8.ValidString(got) || len(got) > MaxSlugLength {
+				t.Fatalf("invalid slug %q (%d bytes)", got, len(got))
+			}
+		}
 	}
 }

@@ -19,11 +19,10 @@ const (
 	// DirStatic are global to a build (JS bundle, CSS, fonts, icons) and are
 	// served by the host at a single URL prefix; they are never written per
 	// artifact.
-	DirStatic   = "static"
-	DirFonts    = "fonts"
-	DirShoelace = "shoelace"
-	DirAssets   = "assets"
-	DirIcons    = "icons"
+	DirStatic = "static"
+	DirFonts  = "fonts"
+	DirAssets = "assets"
+	DirIcons  = "icons"
 
 	DirOperations = "operations"
 	DirModels     = "models"
@@ -55,10 +54,10 @@ const (
 	FileAgentsGuide             = "AGENTS.md"
 	FileStateSQLite             = ".printingpress-state.db"
 	FileCatalogContentStateJSON = ".printingpress-catalog-content.json"
+	// FileCatalogAgentContentStateJSON lists the page.md files a directory
+	// build wrote, so the next build removes those it no longer has.
+	FileCatalogAgentContentStateJSON = ".printingpress-catalog-agent-content.json"
 
-	FilePB33FThemeCSS             = "pb33f-theme.css"
-	FileCowboyComponentsCSS       = "cowboy-components.css"
-	FileShoelaceDarkCSS           = "shoelace-dark.css"
 	FilePrintingPressCSS          = "printing-press.css"
 	FileChromaCSS                 = "chroma.css"
 	FilePrintingPressIndexCSS     = "printing-press-index.css"
@@ -67,6 +66,12 @@ const (
 	FilePrintingPressModelCSS     = "printing-press-model.css"
 	FilePrintingPressJS           = "printing-press.js"
 	FilePrintingPressLiteJS       = "printing-press-lite.js"
+	// FilePrintingPressIconsCSS draws every icon of the site and the theme
+	// by name. A build writes it from the icon files it finds.
+	FilePrintingPressIconsCSS = "pp-icons.css"
+	// FilePrintingPressSiteCSS is the site's own stylesheet: the CSS files
+	// in the site's assets/css folder, in one file, after the theme's.
+	FilePrintingPressSiteCSS = "pp-site.css"
 
 	// NavCacheBaseName is the basename (no extension) of the per-artifact
 	// navigation/registry hydration asset; writeHydrationAsset appends .json
@@ -88,12 +93,13 @@ func StaticFontsDir() string {
 	return path.Join(DirStatic, DirFonts)
 }
 
-func StaticShoelaceIconsDir() string {
-	return path.Join(DirStatic, DirShoelace, DirAssets, DirIcons)
+// StaticIconsDir holds the Bootstrap icon files the components load by name.
+func StaticIconsDir() string {
+	return path.Join(DirStatic, DirIcons)
 }
 
 func StaticDirs() []string {
-	return []string{DirStatic, StaticFontsDir(), StaticShoelaceIconsDir()}
+	return []string{DirStatic, StaticFontsDir(), StaticIconsDir()}
 }
 
 // NavCacheBase is the per-artifact path (no extension) for the navigation and

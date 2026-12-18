@@ -575,6 +575,8 @@ func TestTruncateDesc(t *testing.T) {
 	assert.Equal(t, "hello world", truncateDesc("hello\nworld", 100))
 	assert.Equal(t, "hel", truncateDesc("hello", 3))
 	assert.Equal(t, "hello", truncateDesc("hello", 0))
+	assert.Equal(t, "東京...", truncateDesc("東京の駅と空港", 5))
+	assert.Equal(t, "東京", truncateDesc("東京駅", 2))
 }
 
 func TestDeterministicOutput(t *testing.T) {
@@ -1490,4 +1492,24 @@ func TestNavModel_Description(t *testing.T) {
 
 	assert.Contains(t, idx, "[AGENTS.md](AGENTS.md)")
 	assert.Contains(t, idx, "[User](models/schemas/user.md) — A user account")
+}
+
+func TestRenderSchemaSummaryMD_PreservesNumericText(t *testing.T) {
+	schema := `{"type":"number","example":1.0e+3,"default":2.50,"enum":[9223372036854775807,0.1234567890123456789012345]}`
+	md := renderSchemaSummaryMD(rootLLMRenderContext(&Site{}), schema, nil, nil)
+	for _, value := range []string{"1.0e+3", "2.50", "9223372036854775807", "0.1234567890123456789012345"} {
+		assert.Contains(t, md, "`"+value+"`")
+	}
+}
+
+func TestComponentReferencesWithTheSameName(t *testing.T) {
+	refs := []*ComponentRef{
+		{Name: "Note", ComponentType: "schemas"},
+		{Name: "Note", ComponentType: "parameters"},
+		{Name: "Address", ComponentType: "schemas"},
+	}
+	sortComponentRefs(refs)
+	require.Equal(t, "Address", refs[0].Name)
+	require.Equal(t, "parameters", refs[1].ComponentType)
+	require.Equal(t, "schemas", refs[2].ComponentType)
 }

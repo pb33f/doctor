@@ -5,8 +5,6 @@
 package printingpress
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -20,7 +18,6 @@ import (
 
 	"github.com/pb33f/doctor/printingpress/curl"
 	. "github.com/pb33f/doctor/printingpress/model"
-	"github.com/pb33f/doctor/printingpress/render"
 	"github.com/pb33f/testify/assert"
 	"github.com/pb33f/testify/require"
 )
@@ -360,13 +357,14 @@ paths:
 	assert.NotContains(t, op.CurlJSON, "externalValue")
 
 	markdown := renderOperationMD(operationFileRenderContext(site), op)
-	var html bytes.Buffer
-	require.NoError(t, render.OperationPageTempl(op, "").Render(context.Background(), &html))
+	outputDir := t.TempDir()
+	require.NoError(t, WriteHTMLSite(site, outputDir, ""))
+	html := readOutput(t, outputDir, "operations/"+op.Slug+".html")
 	for _, path := range []string{"parameter.txt", "request.json", "response.json"} {
 		assert.Contains(t, markdown, "[External example](<"+server.URL+"/"+path+">) (not fetched)")
-		assert.Contains(t, html.String(), `href="`+server.URL+"/"+path+`"`)
+		assert.Contains(t, html, `href="`+server.URL+"/"+path+`"`)
 	}
-	assert.Contains(t, html.String(), "External examples:")
+	assert.Contains(t, html, "External examples:")
 	assert.Zero(t, requests.Load())
 
 	// an inline value takes precedence even if an invalid producer also sets externalValue.

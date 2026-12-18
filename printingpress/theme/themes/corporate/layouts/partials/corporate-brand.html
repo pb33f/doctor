@@ -1,0 +1,1 @@
+{{/* The brand row: the site logo, then the site title. Child themes replace this partial. */}}<a class="corporate-brand" href="{{.Page.HomeHref}}">{{with .Site.Brand}}{{with .Logo}}<img class="corporate-logo" src="{{$.Page.SiteAsset .}}" alt="">{{end}}{{end}}<span class="corporate-brand-name">{{.Site.Title}}</span></a>

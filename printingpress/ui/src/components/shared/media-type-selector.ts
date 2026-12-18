@@ -1,14 +1,13 @@
-import {LitElement, html, nothing, PropertyValues} from 'lit';
+import {html, nothing, PropertyValues} from 'lit';
 import {customElement, property, state, query} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/dropdown/dropdown.js';
-import '@shoelace-style/shoelace/dist/components/menu/menu.js';
-import '@shoelace-style/shoelace/dist/components/menu-item/menu-item.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/icon-button/icon-button.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
-import sharedCss from '../../styles/shared.css.js';
-import refLinkCss from '../../styles/ref-link.css.js';
-import mediaTypeSelectorCss from './media-type-selector.css.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/split-panel/split-panel.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import '@awesome.me/webawesome/dist/components/tooltip/tooltip.js';
+import {observeWidth} from '../../utils/observe-width.js';
+import {elementID} from '../../utils/icon-button.js';
 import {MediaTypeData} from '../../utils/schema.js';
 import {renderComponentRefLink} from '../../utils/render-helpers.js';
 import '../shared/schema-properties.js';
@@ -17,15 +16,17 @@ import '../shared/extensions.js';
 import '../shared/example-selector.js';
 import '../class-diagram/class-diagram.js';
 import '../shared/code-viewer.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
+import {bindMediaTypeChoice, bindSplits, SCHEMA_SPLIT_POSITION} from '../../utils/content-behaviour.js';
 
 @customElement('pp-media-type-selector')
-export class PpMediaTypeSelector extends LitElement {
-    static styles = [sharedCss, refLinkCss, mediaTypeSelectorCss];
+export class PpMediaTypeSelector extends LightElement {
 
     @property({attribute: 'content-json'}) contentJson = '';
     @property({attribute: 'hide-ref-links', type: Boolean}) hideRefLinks = false;
     @state() private mediaTypes: MediaTypeData[] = [];
     @state() private selectedIndex = 0;
+    private readonly ids = elementID('pp-media-type-selector');
     @state() private schemasIdentical = false;
     @state() private wide = false;
     @state() private exampleHidden = false;
@@ -34,7 +35,7 @@ export class PpMediaTypeSelector extends LitElement {
     @query('.schema-props-pane') propsPane!: HTMLElement;
     @query('.schema-example-pane') examplePane!: HTMLElement;
 
-    private resizeObserver: ResizeObserver | null = null;
+    private stopObservingWidth?: () => void;
     private paneResizeObserver: ResizeObserver | null = null;
     private _sizePending = false;
     private _rafId = 0;
@@ -45,29 +46,41 @@ export class PpMediaTypeSelector extends LitElement {
     private observedPropsContent: Element | null = null;
     private observedExampleContent: Element | null = null;
 
+    // Server-written content is never drawn again.
+    protected canReplaceServerMarkup(): boolean {
+        return false;
+    }
+
     connectedCallback() {
         super.connectedCallback();
+        if (this.serverRendered) {
+            bindMediaTypeChoice(this);
+            bindSplits(this);
+            return;
+        }
         setTimeout(() => {
+            if (!this.isConnected || this.stopObservingWidth) return;
             this.wide = this.offsetWidth >= 900;
             if (typeof ResizeObserver === 'undefined') return;
-            this.resizeObserver = new ResizeObserver((entries) => {
-                for (const entry of entries) {
-                    this.wide = entry.contentRect.width >= 900;
-                }
+            this.stopObservingWidth = observeWidth(this, width => {
+                this.wide = width >= 900;
             });
-            this.resizeObserver.observe(this);
             this.paneResizeObserver = new ResizeObserver(() => {
                 this.sizeSplitPanel();
             });
+            // The panes may already be present when a split reconnects at the same width.
+            this.syncPaneObservers();
         }, 0);
     }
 
     disconnectedCallback() {
         super.disconnectedCallback();
         cancelAnimationFrame(this._rafId);
+        this._sizePending = false;
         window.clearTimeout(this._splitRepositionTimer);
-        this.resizeObserver?.disconnect();
-        this.resizeObserver = null;
+        this._splitRepositioning = false;
+        this.stopObservingWidth?.();
+        this.stopObservingWidth = undefined;
         this.paneResizeObserver?.disconnect();
         this.paneResizeObserver = null;
         this.observedPropsPane = null;
@@ -277,7 +290,7 @@ export class PpMediaTypeSelector extends LitElement {
 
     private renderDiagram(mt: MediaTypeData) {
         if (!mt.mermaidDiagram) return nothing;
-        return html`<pp-class-diagram name=${mt.mediaType} .diagram=${mt.mermaidDiagram}></pp-class-diagram>`;
+        return html`<pp-class-diagram name=${mt.mediaType} .diagram=${mt.mermaidDiagram} .classData=${mt.classDiagram ?? null}></pp-class-diagram>`;
     }
 
     private renderRawSchema(mt: MediaTypeData) {
@@ -303,14 +316,12 @@ export class PpMediaTypeSelector extends LitElement {
     private renderDropdown(mt: MediaTypeData) {
         return html`
             <div class="media-type-ref">
-                <sl-dropdown skidding="5" distance="5">
-                    <sl-button slot="trigger" caret>${mt.mediaType}</sl-button>
-                    <sl-menu @sl-select=${this.handleSelect}>
-                        ${this.mediaTypes.map((m, i) => html`
-                            <sl-menu-item value="${i}">${m.mediaType}</sl-menu-item>
-                        `)}
-                    </sl-menu>
-                </sl-dropdown>
+                <wa-dropdown skidding="5" distance="5" @wa-select=${this.handleSelect}>
+                    <wa-button slot="trigger" with-caret>${mt.mediaType}</wa-button>
+                    ${this.mediaTypes.map((m, i) => html`
+                        <wa-dropdown-item value="${i}">${m.mediaType}</wa-dropdown-item>
+                    `)}
+                </wa-dropdown>
                 ${this.renderRefInfo(mt)}
             </div>
         `;
@@ -331,13 +342,13 @@ export class PpMediaTypeSelector extends LitElement {
         const hasExamples = mt.examples && Object.keys(mt.examples).length > 0;
         const title = mt.mediaType || 'Example';
         const splitClass = this.exampleHidden ? 'schema-split example-hidden' : 'schema-split';
-        const position = this.exampleHidden ? '100' : '60';
+        const position = this.exampleHidden ? 100 : SCHEMA_SPLIT_POSITION;
         return html`
-            <sl-split-panel class=${splitClass} position=${position} @sl-reposition=${this.handleSplitReposition}>
+            <wa-split-panel class=${splitClass} position=${position} @wa-reposition=${(event: Event) => event.target === event.currentTarget && this.handleSplitReposition()}>
                 <div slot="start" class="split-pane schema-props-pane">
                     <pp-schema-properties schema-json=${schemaJson || ''} compact constrained></pp-schema-properties>
                 </div>
-                <sl-icon slot="divider" name="grip-vertical"></sl-icon>
+                <wa-icon slot="divider" name="grip-vertical"></wa-icon>
                 <div slot="end" class="split-pane schema-example-pane">
                     ${this.exampleHidden ? this.renderExampleRestore() : html`
                         <pp-example-selector mode="inline" code-language=${language}
@@ -349,7 +360,7 @@ export class PpMediaTypeSelector extends LitElement {
                             @pp-hide-example=${this.hideExamplePane}></pp-example-selector>
                     `}
                 </div>
-            </sl-split-panel>
+            </wa-split-panel>
         `;
     }
 
@@ -361,14 +372,12 @@ export class PpMediaTypeSelector extends LitElement {
         this.exampleHidden = false;
     }
 
+    // The restore button is the one the server writes, with a tooltip.
     private renderExampleRestore() {
-        return html`
-            <sl-tooltip class="example-restore-tooltip" content="show example">
-                <sl-icon-button name="eye" label="Show example"
-                    class="example-restore"
-                    @click=${this.showExamplePane}></sl-icon-button>
-            </sl-tooltip>
-        `;
+        const id = `${this.ids}-restore`;
+        return html`<button type="button" id=${id} class="example-restore" aria-label="Show example"
+            @click=${this.showExamplePane}><wa-icon name="eye" aria-hidden="true"></wa-icon></button><wa-tooltip
+            for=${id}>Show example</wa-tooltip>`;
     }
 
     render() {

@@ -1,18 +1,17 @@
-import {LitElement, html, nothing, TemplateResult} from 'lit';
+import {html, nothing, TemplateResult} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/dropdown/dropdown.js';
-import '@shoelace-style/shoelace/dist/components/menu/menu.js';
-import '@shoelace-style/shoelace/dist/components/menu-item/menu-item.js';
-import '@shoelace-style/shoelace/dist/components/checkbox/checkbox.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/icon/icon.js';
-import '@shoelace-style/shoelace/dist/components/spinner/spinner.js';
-import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
-import navCss from './nav.css.js';
-import tooltipCss from '../../styles/tooltip.css.js';
-import {docHref, overviewHref} from '../../utils/doc-links.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/checkbox/checkbox.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/icon/icon.js';
+import '@awesome.me/webawesome/dist/components/spinner/spinner.js';
+import '@awesome.me/webawesome/dist/components/tooltip/tooltip.js';
+import {docHref, modelHref, operationHref, overviewHref} from '../../utils/doc-links.js';
+import {navOperationTooltip} from './nav-tag.js';
 import type {ViolationCounts} from '../../utils/violations.js';
 import {multiContractGroups, type SiteContractGroup, type SiteContractLink} from '../../utils/contract-navigation.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 interface NavTag {
     name: string;
@@ -26,6 +25,7 @@ interface NavTag {
 }
 
 interface NavOperation {
+    specKind?: string;
     method: string;
     path: string;
     operationId: string;
@@ -62,8 +62,7 @@ interface NavContentPage {
 let navInstanceID = 0;
 
 @customElement('pp-nav')
-export class PpNav extends LitElement {
-    static styles = [navCss, tooltipCss];
+export class PpNav extends LightElement {
 
     @property({attribute: 'data-nav'}) navJson = '';
     @property({attribute: 'data-pages'}) pagesJson = '';
@@ -78,6 +77,9 @@ export class PpNav extends LitElement {
     @state() private modelGroups: NavModelGroup[] = [];
     @state() private webhooks: NavOperation[] = [];
     @state() private expiryTick = 0;
+    /** The filter box's text. Rows match when every word is in them. */
+    @state() private filter = '';
+    private filterSelection?: [number, number, 'forward' | 'backward' | 'none'];
     @state() private hostedArchiveControls = false;
     @state() private archiveFormat: 'zip' | 'tar.gz' = 'zip';
     @state() private includeDiagnostics = false;
@@ -93,6 +95,8 @@ export class PpNav extends LitElement {
     private loggedContentState = false;
     private readonly hostMessageHandler = (event: MessageEvent) => this.handleHostMessage(event);
     private readonly contractNavigationID = `pp-contract-navigation-${++navInstanceID}`;
+    // The archive checkboxes' ids, which their tooltips name.
+    private readonly archiveID = `pp-nav-archive-${navInstanceID}`;
 
     private logPerf(stage: string, detail?: unknown) {
         const logger = (globalThis as Record<string, unknown>).__PP_LOG as ((stage: string, detail?: unknown) => void) | undefined;
@@ -119,6 +123,18 @@ export class PpNav extends LitElement {
 
     private hasNavContent(): boolean {
         return this.tags.length > 0 || this.pages.length > 0 || this.modelGroups.length > 0 || this.webhooks.length > 0;
+    }
+
+    // The server wrote this page's navigation; it stays until the nav data
+    // arrives and the same markup can be rendered in its place.
+    protected canReplaceServerMarkup(): boolean {
+        // A held nav (a docs or catalog page) keeps the markup the server wrote.
+        if (this.previewHoldEnabled()) {
+            return false;
+        }
+        // Lit asks before willUpdate parses the data, so this reads the
+        // attributes the cache script sets, not the parsed lists.
+        return this.hasHydratedNav();
     }
 
     private archiveControlsEnabled(): boolean {
@@ -189,48 +205,46 @@ export class PpNav extends LitElement {
             <div class="host-archive-controls" aria-label="Documentation archive export">
                 <div class="host-archive-controls-title">export documentation</div>
                 <div class="host-archive-control-row">
-                    <sl-tooltip
-                        class="archive-option-tooltip"
-                        content="INCLUDE QUALITY DIAGNOSTICS IN GENERATED DOCS"
-                        placement="top">
-                        <sl-checkbox
-                            ?checked=${this.includeDiagnostics}
-                            @sl-change=${this.handleIncludeDiagnosticsChange}>
-                            diagnostics?
-                        </sl-checkbox>
-                    </sl-tooltip>
-                    <sl-tooltip
-                        class="archive-option-tooltip"
-                        content="INCLUDE llms.txt & AGENTIC READY VERSION OF DOCUMENTATION"
-                        placement="top">
-                        <sl-checkbox
-                            ?checked=${this.includeAIDocs}
-                            @sl-change=${this.handleIncludeAIDocsChange}>
-                            AI docs?
-                        </sl-checkbox>
-                    </sl-tooltip>
-                    <sl-dropdown class="archive-format-dropdown" skidding="0" distance="4" hoist>
-                        <sl-button slot="trigger" class="archive-format-trigger" size="small" caret>
-                            <sl-icon slot="prefix" name="download"></sl-icon>
+                    <wa-checkbox
+                        id=${`${this.archiveID}-diagnostics`}
+                        class="archive-option"
+                        ?checked=${this.includeDiagnostics}
+                        @change=${this.handleIncludeDiagnosticsChange}>
+                        diagnostics?
+                    </wa-checkbox>
+                    <wa-tooltip class="archive-option-tooltip" for=${`${this.archiveID}-diagnostics`} placement="top">
+                        Include quality diagnostics in generated docs
+                    </wa-tooltip>
+                    <wa-checkbox
+                        id=${`${this.archiveID}-ai-docs`}
+                        class="archive-option"
+                        ?checked=${this.includeAIDocs}
+                        @change=${this.handleIncludeAIDocsChange}>
+                        AI docs?
+                    </wa-checkbox>
+                    <wa-tooltip class="archive-option-tooltip" for=${`${this.archiveID}-ai-docs`} placement="top">
+                        INCLUDE llms.txt & AGENTIC READY VERSION OF DOCUMENTATION
+                    </wa-tooltip>
+                    <wa-dropdown class="archive-format-dropdown" skidding="0" distance="4" @wa-select=${this.handleArchiveFormatSelect}>
+                        <wa-button slot="trigger" class="archive-format-trigger" size="small" with-caret>
+                            <wa-icon slot="start" name="download"></wa-icon>
                             ${this.archiveFormat}
-                        </sl-button>
-                        <sl-menu @sl-select=${this.handleArchiveFormatSelect}>
-                            <sl-menu-item value="zip" type="checkbox" .checked=${this.archiveFormat === 'zip'}>
-                                zip
-                            </sl-menu-item>
-                            <sl-menu-item value="tar.gz" type="checkbox" .checked=${this.archiveFormat === 'tar.gz'}>
-                                tar.gz
-                            </sl-menu-item>
-                        </sl-menu>
-                    </sl-dropdown>
-                    <sl-button
+                        </wa-button>
+                        <wa-dropdown-item value="zip" type="checkbox" .checked=${this.archiveFormat === 'zip'}>
+                            zip
+                        </wa-dropdown-item>
+                        <wa-dropdown-item value="tar.gz" type="checkbox" .checked=${this.archiveFormat === 'tar.gz'}>
+                            tar.gz
+                        </wa-dropdown-item>
+                    </wa-dropdown>
+                    <wa-button
                         class="archive-download-button"
                         ?disabled=${this.archiveExporting}
                         aria-busy=${this.archiveExporting ? 'true' : 'false'}
                         @click=${this.requestArchiveExport}
                         aria-label=${this.archiveExporting ? 'Exporting documentation archive' : 'Download documentation archive'}>
-                        ${this.archiveExporting ? html`<sl-spinner></sl-spinner>` : 'export'}
-                    </sl-button>
+                        ${this.archiveExporting ? html`<wa-spinner></wa-spinner>` : 'export'}
+                    </wa-button>
                 </div>
                 ${this.archiveExportError ? html`<p role="alert">${this.archiveExportError}</p>` : ''}
             </div>
@@ -418,7 +432,7 @@ export class PpNav extends LitElement {
         const local = html`
             <div class="pp-nav-fallback-home">${this.overviewLabel()}</div>
             ${this.developerMode()
-                ? html`<div class="pp-nav-fallback-home diagnostics">DIAGNOSTICS</div>`
+                ? html`<div class="pp-nav-fallback-home diagnostics">Diagnostics</div>`
                 : nothing}
             ${this.hasContentPagesFallback
                 ? html`
@@ -456,7 +470,7 @@ export class PpNav extends LitElement {
     }
 
     private overviewLabel(): string {
-        return document.body?.dataset.ppOverviewLabel?.trim() || 'API OVERVIEW';
+        return document.body?.dataset.ppOverviewLabel?.trim() || 'API overview';
     }
 
     private contractGroups(): SiteContractGroup[] {
@@ -477,29 +491,25 @@ export class PpNav extends LitElement {
         }
         const currentVersion = contract.currentVersion || versions.find((version) => version.active)?.label || '';
         return html`
-            <sl-dropdown class="contract-version-dropdown" skidding="0" distance="4" hoist>
-                <sl-button
+            <wa-dropdown class="contract-version-dropdown" skidding="0" distance="4" @wa-select=${this.handleContractVersionSelect}>
+                <wa-button
                     slot="trigger"
                     class="contract-version-trigger"
                     size="small"
-                    caret
+                    with-caret
                     aria-label=${`Select version for ${contract.label}, current version ${currentVersion}`}>
                     ${currentVersion}
-                </sl-button>
-                <sl-menu
-                    class="contract-version-menu"
-                    aria-label=${`Versions for ${contract.label}`}
-                    @sl-select=${this.handleContractVersionSelect}>
-                    ${versions.map((version) => html`
-                        <sl-menu-item
-                            value=${docHref(version.href)}
-                            type="checkbox"
-                            .checked=${Boolean(version.active)}
-                            aria-current=${version.active ? 'page' : nothing}>
-                            ${version.label}
-                        </sl-menu-item>`)}
-                </sl-menu>
-            </sl-dropdown>`;
+                </wa-button>
+                ${versions.map((version) => html`
+                    <wa-dropdown-item
+                        class="contract-version-item"
+                        value=${docHref(version.href)}
+                        type="checkbox"
+                        .checked=${Boolean(version.active)}
+                        aria-current=${version.active ? 'page' : nothing}>
+                        ${version.label}
+                    </wa-dropdown-item>`)}
+            </wa-dropdown>`;
     }
 
     private renderContractNavigation(groups: SiteContractGroup[], localNavigation: TemplateResult, fallback = false) {
@@ -535,11 +545,22 @@ export class PpNav extends LitElement {
             </nav>`;
     }
 
+    /** The server's nav preview, among the nodes written inside the element. */
+    private authoredPreview(): Element | null {
+        for (const node of this.authored) {
+            if (node instanceof Element) {
+                const preview = node.matches('.pp-nav-preview') ? node : node.querySelector('.pp-nav-preview');
+                if (preview) return preview;
+            }
+        }
+        return null;
+    }
+
     connectedCallback() {
         super.connectedCallback();
         window.addEventListener('message', this.hostMessageHandler);
         this.ensureExpiryTimer();
-        const preview = this.querySelector('.pp-nav-preview');
+        const preview = this.authoredPreview();
         this.logPerf('nav:connected', {
             activeSlug: this.activeSlug,
             cached: this.hasAttribute('data-pp-nav-cached'),
@@ -555,6 +576,16 @@ export class PpNav extends LitElement {
     }
 
     willUpdate(changed: Map<string, unknown>) {
+        if (!this.hasUpdated) {
+            // Text typed into the server-written box before the script ran.
+            const input = this.querySelector<HTMLInputElement>('.nav-filter-input');
+            if (input) {
+                this.filter = input.value;
+                if (input === document.activeElement) {
+                    this.filterSelection = [input.selectionStart ?? 0, input.selectionEnd ?? 0, input.selectionDirection ?? 'none'];
+                }
+            }
+        }
         if (changed.has('navJson')) {
             try {
                 this.tags = this.navJson ? JSON.parse(this.navJson) || [] : [];
@@ -588,6 +619,14 @@ export class PpNav extends LitElement {
         }
     }
 
+    protected firstUpdated() {
+        if (!this.filterSelection) return;
+        const input = this.querySelector<HTMLInputElement>('.nav-filter-input');
+        input?.focus({preventScroll: true});
+        input?.setSelectionRange(...this.filterSelection);
+        this.filterSelection = undefined;
+    }
+
     updated() {
         const hasContent = this.tags.length > 0 || this.pages.length > 0 || this.modelGroups.length > 0 || this.webhooks.length > 0;
         if (!hasContent && !this.loggedEmptyState) {
@@ -606,7 +645,7 @@ export class PpNav extends LitElement {
                 this.logPerf('nav-preview:hold-active', {source: 'shadow-nav'});
                 return;
             }
-            const preview = this.querySelector('.pp-nav-preview');
+            const preview = this.authoredPreview();
             if (preview) {
                 preview.remove();
                 this.logPerf('nav-preview:removed', {source: 'shadow-nav'});
@@ -615,17 +654,21 @@ export class PpNav extends LitElement {
     }
 
     private renderLocalNavigation() {
+        const terms = this.filterTerms();
+        const results = terms.length ? this.filterResults(terms) : undefined;
+        const count = results ? results.ops.length + results.models.length : 0;
         return html`
-            <a class="nav-home ${!this.activeSlug ? 'active' : ''}" href=${overviewHref()}>
-                <sl-icon name="chevron-right" class="nav-home-chevron"></sl-icon>
+            <a class="nav-home ${!this.activeSlug ? 'active' : ''}" href=${overviewHref()}
+               aria-current=${!this.activeSlug ? 'page' : nothing}>
+                <wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>
                 ${this.overviewLabel()}
             </a>
             ${this.developerMode()
                 ? html`
                     <a class="nav-home diagnostics ${this.activeSlug === 'diagnostics' ? 'active' : ''}"
-                       href=${docHref('diagnostics.html')}>
-                        <sl-icon name="chevron-right" class="nav-home-chevron"></sl-icon>
-                        DIAGNOSTICS
+                       href=${docHref('diagnostics.html')} aria-current=${this.activeSlug === 'diagnostics' ? 'page' : nothing}>
+                        <wa-icon name="chevron-right" class="nav-home-chevron"></wa-icon>
+                        Diagnostics
                     </a>
                 `
                 : nothing}
@@ -638,8 +681,9 @@ export class PpNav extends LitElement {
                                 const active = this.activeSlug === `content/${page.slug}`;
                                 return html`
                                     <li>
-                                        <a class="nav-page-link ${active ? 'active' : ''}" href=${docHref(page.href || '')}>
-                                            <sl-icon name="chevron-right" class="nav-page-chevron"></sl-icon>
+                                        <a class="nav-page-link ${active ? 'active' : ''}" href=${docHref(page.href || '')}
+                                           aria-current=${active ? 'page' : nothing}>
+                                            <wa-icon name="chevron-right" class="nav-page-chevron"></wa-icon>
                                             <span>${page.label || page.title || page.slug}</span>
                                         </a>
                                     </li>
@@ -649,6 +693,117 @@ export class PpNav extends LitElement {
                     </div>
                 `
                 : nothing}
+            ${this.hasFilterableRows() ? this.renderFilter() : nothing}
+            <div role="status">${!results ? nothing : count
+                ? html`<span class="nav-filter-count">${count} ${count === 1 ? 'result' : 'results'}</span>`
+                : html`<p class="nav-filter-empty">Nothing matches “${this.filter.trim()}”.</p>`}</div>
+            ${results ? this.renderFilterResults(results) : this.renderSections()}
+        `;
+    }
+
+    private hasFilterableRows(): boolean {
+        return this.tags.length > 0 || this.modelGroups.length > 0 || this.webhooks.length > 0;
+    }
+
+    private filterTerms(): string[] {
+        return this.filter.toLowerCase().split(/\s+/).filter(Boolean);
+    }
+
+    /** The filter box. The server writes the same markup, so it is there before the script runs. */
+    private renderFilter() {
+        return html`
+            <div class="nav-filter">
+                <wa-icon name="search" class="nav-filter-icon"></wa-icon>
+                <input type="search" class="nav-filter-input" placeholder="Filter" aria-label="Filter operations and models"
+                       autocomplete="off" spellcheck="false" .value=${this.filter}
+                       @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value; }}
+                       @keydown=${this.handleFilterKey}>
+            </div>
+        `;
+    }
+
+    private readonly handleFilterKey = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && this.filter) {
+            event.preventDefault();
+            this.filter = '';
+        } else if (event.key === 'Enter') {
+            const first = this.querySelector<HTMLAnchorElement>('.nav-filter-list a');
+            if (first) {
+                event.preventDefault();
+                first.click();
+            }
+        }
+    };
+
+    /** Every operation and webhook, with the tag it sits in. */
+    private filterableOperations(): {op: NavOperation; tag: string}[] {
+        const out: {op: NavOperation; tag: string}[] = [];
+        const walk = (tags: NavTag[]) => {
+            for (const tag of tags) {
+                for (const op of tag.operations ?? []) out.push({op, tag: tag.name});
+                if (tag.children) walk(tag.children);
+            }
+        };
+        walk(this.tags);
+        for (const op of this.webhooks) out.push({op, tag: 'Webhooks'});
+        return out;
+    }
+
+    /** The rows that match the filter, in navigation order, as one flat list per kind. */
+    private filterResults(terms: string[]) {
+        const matches = (text: string) => {
+            const lower = text.toLowerCase();
+            return terms.every((term) => lower.includes(term));
+        };
+        const ops = this.filterableOperations().filter(({op, tag}) =>
+            matches([op.summary, op.path, op.method, op.operationId, tag].join(' ')));
+        const models = this.modelGroups.flatMap((group) => (group.models ?? [])
+            .filter((model) => matches(`${model.name} ${group.name}`)));
+        return {ops, models};
+    }
+
+    private renderFilterResults({ops, models}: ReturnType<PpNav['filterResults']>) {
+        return html`
+            ${ops.length
+                ? html`
+                    <div class="nav-section nav-filter-results">
+                        <h4>Operations</h4>
+                        <ul class="nav-filter-list">
+                            ${ops.map(({op}) => html`
+                                <li>
+                                    <a href=${operationHref(op.slug)} class="${op.deprecated ? 'deprecated' : ''} ${op.slug === this.activeSlug ? 'active' : ''}" title=${navOperationTooltip(op)}
+                                       aria-current=${op.slug === this.activeSlug ? 'page' : nothing}>
+                                        <span class="op-title">${op.summary || op.path}</span>
+                                        ${op.specKind === 'asyncapi'
+                                            ? html`<pp-asyncapi-action action=${op.method} size="small"></pp-asyncapi-action>`
+                                            : html`<pp-http-method mode="nav-naked" method=${op.method}></pp-http-method>`}
+                                    </a>
+                                </li>`)}
+                        </ul>
+                    </div>
+                `
+                : nothing}
+            ${models.length
+                ? html`
+                    <div class="nav-section nav-filter-results">
+                        <h4>Models</h4>
+                        <ul class="nav-filter-list">
+                            ${models.map((model) => html`
+                                <li>
+                                    <a href=${modelHref(model.typeSlug, model.slug)} class="${`${model.typeSlug}/${model.slug}` === this.activeSlug ? 'active' : ''}" title=${model.name}
+                                       aria-current=${`${model.typeSlug}/${model.slug}` === this.activeSlug ? 'page' : nothing}>
+                                        <span class="model-name">${model.name}</span>
+                                    </a>
+                                </li>`)}
+                        </ul>
+                    </div>
+                `
+                : nothing}
+        `;
+    }
+
+    private renderSections() {
+        return html`
             ${this.tags.length
                 ? html`
                     <div class="nav-section nav-operations-section">
@@ -690,8 +845,7 @@ export class PpNav extends LitElement {
 
     render() {
         if (this.previewHoldEnabled()) {
-            return html`
-                <slot></slot>`;
+            return this.slotted();
         }
         if (!this.hasNavContent() && !this.hasHydratedNav()) {
             return this.renderFallbackNav();

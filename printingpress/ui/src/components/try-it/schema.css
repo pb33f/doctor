@@ -1,0 +1,82 @@
+/*
+ * Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+ * https://pb33f.io
+ * SPDX-License-Identifier: Apache-2.0
+ */
+:where(:scope:not(pp-slot)) { display: block; min-width: 0; }
+.schema-line, .title, button { display: flex; align-items: center; gap: 8px; }
+.schema-line { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
+.model, .title { font: 500 13.5px/1.5 var(--editor-mono); overflow-wrap: anywhere; min-width: 0; }
+a, a:visited { color: var(--active); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--corporate-accent-line, currentColor); }
+a:hover { text-decoration-color: currentColor; }
+a wa-icon { font-size: 11px; margin-inline-start: 5px; }
+button {
+    padding: 5px 8px;
+    gap: 6px;
+    border: 0;
+    border-radius: 6px;
+    min-height: 30px;
+    color: var(--secondary);
+    background: transparent;
+    font: 500 13px/1.4 var(--ui);
+    cursor: pointer;
+}
+button wa-icon { font-size: 14px; }
+button:hover, .inspect:first-child, .schema-line:has(:popover-open) .inspect {
+    color: var(--active);
+    background: var(--tint);
+}
+:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+[popover] {
+    --width: min(var(--preview-width, 560px), 100vw - 32px);
+    box-sizing: border-box;
+    position: fixed;
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+    inset: var(--top) auto auto clamp(16px, var(--left), 100vw - var(--width) - 16px);
+    width: var(--width);
+    max-height: var(--height);
+    overflow: hidden;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    color: var(--text-ink);
+    background: var(--entry);
+    box-shadow: 0 14px 45px rgb(0 0 0 / 22%);
+    font: 400 14px/1.5 var(--ui);
+    white-space: normal;
+}
+[popover]:popover-open { display: flex; flex-direction: column; }
+.title { justify-content: space-between; padding: 9px 10px 9px 16px; border-bottom: 1px solid var(--line-rule); }
+.title button { flex: none; }
+.legend { display: none; }
+[popover]:has(.property .required-badge) .legend {
+    display: var(--pp-field-legend, none);
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    margin-left: auto;
+    color: var(--secondary);
+    font: 400 12px/1.4 var(--ui);
+}
+.legend .required-badge-placeholder { margin-left: 6px; }
+@container (max-width: 360px) {
+    .title { flex-wrap: wrap; row-gap: 2px; }
+    .title button { margin-left: auto; }
+    .title > a { min-width: 0; flex: 1; }
+    [popover]:has(.property .required-badge) .legend { order: 1; flex-basis: 100%; margin: 0 0 4px; }
+}
+.fields { overflow: auto; overscroll-behavior: contain; padding: 0 18px 12px; overflow-wrap: anywhere; }
+.fields:focus-visible { outline-offset: -3px; }
+.fields > span { display: block; padding-top: 12px; }
+.fields .pp-markdown { color: var(--secondary); font-size: 13.5px; }
+.fields .pp-markdown p { margin: 12px 0; }
+@media (max-width: 740px) {
+    button { min-height: 40px; }
+    [popover] {
+        inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
+        width: auto;
+        max-height: 78dvh;
+        box-shadow: 0 0 0 100vmax rgb(0 0 0 / 32%);
+    }
+}

@@ -77,33 +77,38 @@ export async function loadSchemaModelByRef(ref: string): Promise<CanonicalModelD
     return loadSchemaModel(ref.replace('#/components/', ''));
 }
 
-export async function preloadSchemaReferences(schema: any, visited = new Set<string>()): Promise<void> {
-    const refs = collectSchemaRefs(schema);
+/** Previews merge allOf ancestors but leave models reached through fields on demand. */
+export async function preloadSchemaReferences(schema: unknown, visited = new Set<string>(),
+    scope: 'all' | 'composition' = 'all'): Promise<void> {
+    const refs = collectSchemaRefs(schema, new Set(), scope === 'composition');
     for (const ref of refs) {
         if (visited.has(ref)) continue;
         visited.add(ref);
-        const model = await loadSchemaModelByRef(ref);
-        if (!model?.schemaJson) continue;
         try {
+            const model = await loadSchemaModelByRef(ref);
+            if (!model?.schemaJson) continue;
             const parsed = JSON.parse(model.schemaJson);
-            await preloadSchemaReferences(parsed, visited);
+            await preloadSchemaReferences(parsed, visited, scope);
         } catch {
-            // ignore malformed cached schema
+            // Keep the reference link if a model asset is missing or malformed.
         }
     }
 }
 
-function collectSchemaRefs(value: any, refs = new Set<string>()): Set<string> {
+function collectSchemaRefs(value: any, refs: Set<string>, compositionOnly: boolean): Set<string> {
     if (!value || typeof value !== 'object') return refs;
     if (Array.isArray(value)) {
-        for (const item of value) collectSchemaRefs(item, refs);
+        for (const item of value) collectSchemaRefs(item, refs, compositionOnly);
         return refs;
     }
     if (typeof value.$ref === 'string') {
         refs.add(value.$ref);
     }
-    for (const child of Object.values(value)) {
-        collectSchemaRefs(child, refs);
+    if (compositionOnly) {
+        collectSchemaRefs(value.allOf, refs, true);
+        collectSchemaRefs(value.items, refs, true);
+    } else {
+        for (const child of Object.values(value)) collectSchemaRefs(child, refs, false);
     }
     return refs;
 }

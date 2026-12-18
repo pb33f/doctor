@@ -7,8 +7,11 @@ package printingpress
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"strconv"
 	"strings"
 
+	"github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/go-yaml"
 	highbase "github.com/pb33f/libopenapi/datamodel/high/base"
 )
@@ -24,15 +27,85 @@ func DetectSpecFormat(data []byte) string {
 
 // yamlToJSON converts raw YAML bytes to a JSON string.
 func yamlToJSON(yamlBytes []byte) (string, error) {
-	var intermediate any
-	if err := yaml.Unmarshal(yamlBytes, &intermediate); err != nil {
+	var node yaml.Node
+	if err := yaml.Unmarshal(yamlBytes, &node); err != nil {
 		return "", err
 	}
-	jsonBytes, err := json.Marshal(intermediate)
-	if err != nil {
+	return marshalYAMLJSON(&node, false)
+}
+
+// yamlNodeToJSON writes an example with the indentation used by the drawers.
+func yamlNodeToJSON(node *yaml.Node) string {
+	if node == nil {
+		return ""
+	}
+	value, _ := marshalYAMLJSON(node, true)
+	return value
+}
+
+func marshalYAMLJSON(node *yaml.Node, pretty bool) (string, error) {
+	var value any
+	if err := node.Decode(&value); err != nil {
 		return "", err
 	}
-	return string(jsonBytes), nil
+	value = restoreJSONNumbers(node, value)
+	var raw []byte
+	var err error
+	if pretty {
+		raw, err = json.MarshalIndent(value, "", "  ")
+	} else {
+		raw, err = json.Marshal(value)
+	}
+	return string(raw), err
+}
+
+// restoreJSONNumbers keeps YAML decoding for tags, aliases and YAML-specific
+// numbers like 0x10. Where a scalar was a JSON number, use its source digits
+// instead of rounding it through float64. Never mutate the shared YAML nodes.
+func restoreJSONNumbers(node *yaml.Node, value any) any {
+	if node == nil || value == nil {
+		return value
+	}
+	switch node.Kind {
+	case yaml.DocumentNode:
+		if len(node.Content) > 0 {
+			return restoreJSONNumbers(node.Content[0], value)
+		}
+	case yaml.AliasNode:
+		return restoreJSONNumbers(node.Alias, value)
+	case yaml.MappingNode:
+		if obj, ok := value.(map[string]any); ok {
+			for i := 0; i+1 < len(node.Content); i += 2 {
+				key := node.Content[i].Value
+				if child, exists := obj[key]; exists {
+					obj[key] = restoreJSONNumbers(node.Content[i+1], child)
+				}
+			}
+		}
+	case yaml.SequenceNode:
+		if items, ok := value.([]any); ok && len(items) == len(node.Content) {
+			for i, child := range items {
+				items[i] = restoreJSONNumbers(node.Content[i], child)
+			}
+		}
+	case yaml.ScalarNode:
+		// libopenapi also produces untagged numeric nodes for constraints.
+		// Integers already keep their digits when marshaled.
+		_, number := value.(float64)
+		// YAML resolves a plain exponent outside float64 range to a string.
+		// A quoted string or an explicit !!str must stay text.
+		if _, text := value.(string); text && node.Style == 0 && len(node.Value) > 0 {
+			first := node.Value[0]
+			if first == '-' || first >= '0' && first <= '9' {
+				_, err := strconv.ParseFloat(node.Value, 64)
+				number = errors.Is(err, strconv.ErrRange)
+			}
+		}
+		if number && json.Valid([]byte(node.Value)) {
+			return json.Number(node.Value)
+		}
+	}
+	return value
 }
 
 // isComplexSchemaJSON returns true if the schema JSON represents a complex type
@@ -84,9 +157,9 @@ func isComplexSchema(sch *highbase.Schema) bool {
 // mockLanguageForMediaType returns the mock language ("json", "yaml", or "xml")
 // based on the media type string.
 func mockLanguageForMediaType(mediaType string) string {
-	mt := strings.ToLower(mediaType)
+	mt := model.MediaTypeName(mediaType)
 	switch {
-	case strings.Contains(mt, "yaml") || strings.Contains(mt, "x-yaml"):
+	case strings.Contains(mt, "yaml"):
 		return "yaml"
 	case strings.Contains(mt, "xml"):
 		return "xml"

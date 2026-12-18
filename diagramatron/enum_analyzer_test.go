@@ -83,6 +83,13 @@ func TestEnumAnalyzer_AnalyzeEnum_WithNullable(t *testing.T) {
 
 	require.NotNil(t, info)
 	assert.True(t, info.Nullable)
+
+	schema.Nullable = nil
+	schema.Type = []string{"null", "string"}
+	info = analyzer.AnalyzeEnum(schema, "grade")
+	require.NotNil(t, info)
+	assert.Equal(t, "string", info.Type)
+	assert.True(t, info.Nullable)
 }
 
 func TestEnumAnalyzer_AnalyzeEnum_WithDefault(t *testing.T) {

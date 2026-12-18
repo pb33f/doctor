@@ -148,35 +148,21 @@ func (ap *AggregatePrintingPress) PrintSelectedOutputs(options AggregateRenderOp
 		return nil, fmt.Errorf("printingpress: creating aggregate output dir: %w", err)
 	}
 
-	var written []string
-	if selection.html {
-		for _, dir := range pppaths.StaticDirs() {
-			if err := os.MkdirAll(filepath.Join(ap.config.OutputDir, dir), 0o755); err != nil {
-				return nil, err
-			}
-		}
-		staticFiles, err := copyEmbeddedStatic(ap.config.OutputDir)
-		if err != nil {
-			return nil, err
-		}
-		written = append(written, staticFiles...)
-	}
-
 	specFiles, poolsUsed, err := ap.renderSelectedOutputsUntilStable(plan, selection, options.ProgressReporter)
 	if err != nil {
 		return nil, err
 	}
-	written = append(written, specFiles...)
+	written := specFiles
 	ap.finalizeCatalog(plan.catalog)
 	if selection.html {
-		aggregatePages, err := ap.writeCatalogHTML(plan.catalog)
+		aggregatePages, err := ap.writeCatalogHTML(plan.catalog, selection.llm)
 		if err != nil {
 			return nil, err
 		}
 		written = append(written, aggregatePages...)
 	}
 	if selection.llm {
-		aggregateFiles, err := ap.writeCatalogLLM(plan.catalog)
+		aggregateFiles, err := ap.writeCatalogLLM(plan.catalog, selection.html)
 		if err != nil {
 			return nil, err
 		}
@@ -210,6 +196,50 @@ func (ap *AggregatePrintingPress) PrintSelectedOutputs(options AggregateRenderOp
 	stats.WorkersPerPool = ap.config.WorkersPerPool
 	stats.AvailableCores = max(1, runtime.GOMAXPROCS(0))
 	return stats, nil
+}
+
+// Publish shared assets once the final site kind is known, before any
+// staged API page can point to a missing stylesheet or brand image.
+func (ap *AggregatePrintingPress) writeSiteAssets(catalog *ppmodel.CatalogSite) ([]string, error) {
+	images, err := ap.copyBrandAssets(catalog.Brand)
+	if err != nil {
+		return nil, err
+	}
+	var written []string
+	for _, dir := range pppaths.StaticDirs() {
+		if err := os.MkdirAll(filepath.Join(ap.config.OutputDir, dir), 0o755); err != nil {
+			return nil, err
+		}
+	}
+	staticFiles, err := copyEmbeddedStatic(ap.config.OutputDir)
+	if err != nil {
+		return nil, err
+	}
+	written = append(written, staticFiles...)
+	stack, err := ap.themeStack()
+	if err != nil {
+		return nil, err
+	}
+	themeFiles, err := writeThemeAssets(ap.config.OutputDir, stack)
+	if err != nil {
+		return nil, err
+	}
+	written = append(written, themeFiles...)
+	iconFiles, err := writeIconSheet(ap.config.OutputDir, stack, siteIconsDir(ap.siteRoot))
+	if err != nil {
+		return nil, err
+	}
+	styleFiles, err := writeSiteStyles(ap.config.OutputDir, siteStylesDir(ap.siteRoot))
+	if err != nil {
+		return nil, err
+	}
+	siteFiles := append(iconFiles, styleFiles...)
+	siteFiles = append(siteFiles, images...)
+	written = append(written, siteFiles...)
+	if err := updateAssetState(ap.config.OutputDir, ".printingpress-site-assets.json", siteFiles); err != nil {
+		return nil, err
+	}
+	return written, nil
 }
 
 func (ap *AggregatePrintingPress) renderSelectedOutputsUntilStable(plan *aggregateBuildPlan, selection aggregateOutputSelection, reporter AggregateProgressReporter) ([]string, int, error) {
@@ -260,11 +290,19 @@ func (ap *AggregatePrintingPress) renderSelectedOutputsUntilStable(plan *aggrega
 			pending = ap.reconcileAggregateStagedOutputs(plan, selection, stagedByPath, cleanup)
 		}
 
+		var assets []string
+		if selection.html {
+			var err error
+			assets, err = ap.writeSiteAssets(plan.catalog)
+			if err != nil {
+				return nil, 0, err
+			}
+		}
 		ordered := aggregateOrderedStagedSpecs(plan, stagedByPath)
 		if len(ordered) == 0 {
 			plan.changed = plan.changed[:0]
 			plan.completed = make(map[string]struct{})
-			return nil, totalPoolsUsed, nil
+			return assets, totalPoolsUsed, nil
 		}
 		written, failedSpec, promotionErr, fatalErr := ap.promoteAggregateStableBatch(plan, ordered, stagedByPath)
 		if fatalErr != nil {
@@ -277,7 +315,7 @@ func (ap *AggregatePrintingPress) renderSelectedOutputsUntilStable(plan *aggrega
 				plan.completed[spec.RelativePath] = struct{}{}
 			}
 			sort.Strings(written)
-			return written, totalPoolsUsed, nil
+			return append(assets, written...), totalPoolsUsed, nil
 		}
 
 		ap.markRenderFailed(plan, failedSpec, catalogEntryIndex(plan.catalog)[failedSpec.RelativePath], "skipped output promotion for discovered spec", promotionErr)
@@ -293,7 +331,10 @@ func (ap *AggregatePrintingPress) renderSelectedOutputsUntilStable(plan *aggrega
 func (ap *AggregatePrintingPress) refreshAggregateAfterRenderSkip(plan *aggregateBuildPlan, selection aggregateOutputSelection) error {
 	resolveAggregateExternalMessageHrefs(plan.catalog, plan.discovered)
 	ap.finalizeCatalog(plan.catalog)
-	ap.applyAggregateNavigationFingerprints(plan.catalog, plan.discovered)
+	if err := ap.prepareSite(plan.catalog); err != nil {
+		return err
+	}
+	ap.applyAggregateNavigationFingerprints(plan.catalog, plan.discovered, selection)
 	return ap.preflightChangedEntries(plan, selection)
 }
 
@@ -511,6 +552,16 @@ func (ap *AggregatePrintingPress) renderSelectedOutputsInPools(plan *aggregateBu
 			ap.markRenderFailed(plan, result.spec, entryIndex[result.spec.RelativePath], result.skipMessage, result.skipErr)
 		}
 		if result.fatalErr != nil {
+			// A failed template removes its stale page. Restoring the previous
+			// template must rebuild it, even if the old input hash matches.
+			var failure *pageRenderError
+			if prior := result.spec.previousState; prior != nil && errors.As(result.fatalErr, &failure) {
+				stale := *prior
+				stale.HTMLCompletionHash = ""
+				if err := ap.stateStore.Upsert(ap.config.StateNamespace, []*SpecStateRecord{&stale}); err != nil {
+					fatalErrors = append(fatalErrors, fmt.Sprintf("invalidating failed output: %v", err))
+				}
+			}
 			fatalErrors = append(fatalErrors, fmt.Sprintf("%s: %v", result.spec.RelativePath, result.fatalErr))
 		}
 		result.reset()
@@ -544,7 +595,10 @@ func (ap *AggregatePrintingPress) runRenderPool(pool *aggregateRenderPool, entry
 		} else {
 			staged, renderErr := ap.renderSpecOutputs(spec, entry, selection, reporter, &state)
 			result.staged = staged
-			if renderErr != nil {
+			var failure *pageRenderError
+			if errors.As(renderErr, &failure) {
+				result.fatalErr = renderErr
+			} else if renderErr != nil {
 				result.skipMessage = "skipped output render for discovered spec"
 				result.skipErr = renderErr
 			}
@@ -592,6 +646,7 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 		}
 	}
 	site.HeaderContext = entry.HeaderContext
+	site.DocsSite = ap.entryDocsContext(spec)
 	applyAggregateExternalMessageHrefs(site, spec.externalMessageHrefs)
 	completedStages++
 	reportStage("model built", float64(completedStages)/float64(steps))
@@ -619,7 +674,7 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 	}
 	if selection.html {
 		lastBucket := -1
-		_, err := writeHTMLSiteDetailed(site, stagedOutput, "", func(task string, completed, total int) {
+		_, err := writeSiteHTML(site, stagedOutput, "", func(task string, completed, total int) {
 			specPercent := aggregateStageProgress(completedStages, steps, completed, total)
 			progressMu.Lock()
 			defer progressMu.Unlock()
@@ -629,8 +684,13 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 			}
 			lastBucket = bucket
 			reportStageLocked(task, specPercent)
-		})
+		}, ap.theme, selection.llm, ap.config.WorkersPerPool)
 		if err != nil {
+			var failure *pageRenderError
+			if errors.As(err, &failure) {
+				failure.invalidate(stagedOutput, entryOutput)
+				return nil, failure
+			}
 			return nil, fmt.Errorf("writing html: %w", err)
 		}
 		completedStages++
@@ -639,7 +699,7 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 
 	if selection.llm {
 		lastBucket := -1
-		_, err := writeLLMSiteDetailed(site, stagedOutput, func(task string, completed, total int) {
+		_, err := writeLLMSite(site, stagedOutput, func(task string, completed, total int) {
 			specPercent := aggregateStageProgress(completedStages, steps, completed, total)
 			progressMu.Lock()
 			defer progressMu.Unlock()
@@ -649,7 +709,7 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 			}
 			lastBucket = bucket
 			reportStageLocked(task, specPercent)
-		})
+		}, selection.html)
 		if err != nil {
 			return nil, fmt.Errorf("writing llm: %w", err)
 		}

@@ -1,20 +1,19 @@
-import {LitElement, html, nothing} from 'lit';
+import {html, nothing, type TemplateResult} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
-import '@shoelace-style/shoelace/dist/components/dropdown/dropdown.js';
-import '@shoelace-style/shoelace/dist/components/menu/menu.js';
-import '@shoelace-style/shoelace/dist/components/menu-item/menu-item.js';
-import '@shoelace-style/shoelace/dist/components/button/button.js';
-import '@shoelace-style/shoelace/dist/components/tab-group/tab-group.js';
-import '@shoelace-style/shoelace/dist/components/tab/tab.js';
-import '@shoelace-style/shoelace/dist/components/tab-panel/tab-panel.js';
-import constraintsCss from '../../styles/constraints.css.js';
-import markdownCss from '../../styles/markdown.css.js';
-import schemaPropertiesCss from './schema-properties.css.js';
+import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
+import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
+import '@awesome.me/webawesome/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/tab-group/tab-group.js';
+import '@awesome.me/webawesome/dist/components/tab/tab.js';
+import '@awesome.me/webawesome/dist/components/tab-panel/tab-panel.js';
 import {deriveSchemaType, resolveRefLink} from '../../utils/schema.js';
+import {modelHref} from '../../utils/doc-links.js';
 import {renderMarkdown} from '../../utils/markdown.js';
 import {renderConstraints, renderSchemaType} from '../../utils/render-helpers.js';
 import {getCachedSchemaModelByRef, getSchemaEntryByRef, preloadSchemaReferences} from '../../utils/schema-registry.js';
 import './ref-popover.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
+import {bindVariantChoice} from '../../utils/content-behaviour.js';
 
 const DEFAULT_COMPACT_NAME_WIDTH_PX = 200;
 const MIN_COMPACT_NAME_WIDTH_PX = 180;
@@ -38,23 +37,37 @@ const POLYMORPHIC_TAB_RAIL_WIDTH_FALLBACK_PX = 250;
 const POLYMORPHIC_CONDENSED_TAB_RAIL_WIDTH_FALLBACK_PX = 170;
 const POLYMORPHIC_COMPACT_TAB_RAIL_WIDTH_FALLBACK_PX = 208;
 
+/** A schema's own oneOf or anyOf, named in the property-name slot. They are headings, so they take the theme's text case. */
+const COMPOSITION_ONE_OF = 'One of';
+const COMPOSITION_ANY_OF = 'Any of';
+
 @customElement('pp-schema-properties')
-export class PpSchemaProperties extends LitElement {
-    static styles = [constraintsCss, markdownCss, ...schemaPropertiesCss];
+export class PpSchemaProperties extends LightElement {
 
     @property({attribute: 'schema-json'}) schemaJson = '';
     @property({type: Boolean, reflect: true}) compact = false;
     @property({type: Boolean, reflect: true}) condensed = false;
     @property({type: Boolean, reflect: true}) constrained = false;
     @property({attribute: 'popover-context', type: Boolean, reflect: true}) popoverContext = false;
+    /** Show the available shapes and open links separately so the editor retains its draft. */
+    @property({attribute: 'editor-preview', type: Boolean}) editorPreview = false;
     @state() private schema: any = null;
     @state() private availableWidth = 0;
     @state() private polymorphicSelections: Record<string, number> = {};
 
     private resizeObserver: ResizeObserver | null = null;
 
+    // Server-written tables are never drawn again; popovers draw their own.
+    protected canReplaceServerMarkup(): boolean {
+        return false;
+    }
+
     connectedCallback() {
         super.connectedCallback();
+        if (this.serverRendered) {
+            bindVariantChoice(this);
+            return;
+        }
         this.updateAvailableWidth();
         if (typeof ResizeObserver === 'undefined') return;
         this.resizeObserver = new ResizeObserver((entries) => {
@@ -76,7 +89,10 @@ export class PpSchemaProperties extends LitElement {
                 this.schema = JSON.parse(this.schemaJson);
                 this.polymorphicSelections = {};
                 this.computeNameColumnWidth();
-                void this.primeReferencedSchemas(this.schema);
+                // A preview only needs referenced definitions for composition.
+                if (!this.editorPreview || this.schema?.allOf || this.schema?.items?.allOf) {
+                    void this.primeReferencedSchemas(this.schema);
+                }
             } catch {
                 this.schema = null;
             }
@@ -96,7 +112,7 @@ export class PpSchemaProperties extends LitElement {
     }
 
     private async primeReferencedSchemas(schema: any) {
-        await preloadSchemaReferences(schema);
+        await preloadSchemaReferences(schema, new Set(), this.editorPreview ? 'composition' : 'all');
         this.requestUpdate();
     }
 
@@ -188,6 +204,11 @@ export class PpSchemaProperties extends LitElement {
     }
 
     private renderRefAnchor(ref: string, link: { name: string; href: string }) {
+        if (this.editorPreview) {
+            const entry = getSchemaEntryByRef(ref);
+            const href = entry ? modelHref(entry.typeSlug, entry.slug) : link.href;
+            return html`<a class="ref-type-link" target="_blank" rel="noopener" href=${href}>➜ ${entry?.name ?? link.name}</a>`;
+        }
         const anchor = html`<a class="ref-type-link" href="${link.href}">\u279c ${link.name}</a>`;
         return html`
             <pp-ref-popover schema-ref="${ref}">${anchor}</pp-ref-popover>`;
@@ -233,10 +254,10 @@ export class PpSchemaProperties extends LitElement {
         });
     }
 
-    private renderCompositionRefs(refs: any[]) {
+    private renderCompositionRefs(refs: any[], label = 'Composed from') {
         return html`
             <div class="composition-refs">
-                <span class="composition-label">Composed from</span>
+                <span class="composition-label">${label}</span>
                 ${refs.map(entry => {
                     const link = resolveRefLink(entry.$ref);
                     if (!link) return nothing;
@@ -318,8 +339,12 @@ export class PpSchemaProperties extends LitElement {
         `;
     }
 
-    private renderOneOf(entries: any[], propName?: string, propDesc?: string, isRequired?: boolean, label?: string, path = '$.oneOf') {
+    private renderOneOf(entries: any[], propName?: string, propDesc?: string, isRequired?: boolean, label?: string, path = '$.oneOf'): TemplateResult | typeof nothing {
         if (!entries.length) return nothing;
+        if (this.editorPreview && (propName === COMPOSITION_ONE_OF || propName === COMPOSITION_ANY_OF)
+            && entries.every(entry => entry?.$ref && resolveRefLink(entry.$ref))) {
+            return this.renderCompositionRefs(entries, propName);
+        }
         const selectionKey = this.getPolymorphicSelectionKey(path, entries);
         const selectedIndex = this.getSelectedPolymorphicIndex(selectionKey, entries);
         const selectedEntry = entries[selectedIndex];
@@ -338,7 +363,7 @@ export class PpSchemaProperties extends LitElement {
                     ${propName ? html`
                         <div class="oneof-prop-name">
                             <span class="required-badge ${isRequired ? '' : 'required-badge-placeholder'}" aria-hidden=${isRequired ? 'false' : 'true'}>req</span>
-                            <span class="prop-name">${propName}</span>
+                            <span class="${propName === COMPOSITION_ONE_OF || propName === COMPOSITION_ANY_OF ? 'prop-name pp-caps' : 'prop-name'}">${propName}</span>
                             ${label ? html`<div class="composition-label polymorphic">(${label})</div>` : nothing}
                         </div>
                     ` : nothing}
@@ -356,32 +381,31 @@ export class PpSchemaProperties extends LitElement {
                             ${useDropdown
                         ? html`
                             <div class="polymorphic-dropdown-row">
-                                <sl-dropdown class="polymorphic-dropdown" skidding="5" distance="5">
-                                    <sl-button slot="trigger" caret>${selectedLabel}</sl-button>
-                                    <sl-menu @sl-select=${(event: CustomEvent) => this.handlePolymorphicSelect(event, selectionKey, entries.length)}>
-                                        ${entries.map((entry, i) => html`
-                                            <sl-menu-item value="${i}">${this.getPolymorphicOptionLabel(entry, i)}</sl-menu-item>
-                                        `)}
-                                    </sl-menu>
-                                </sl-dropdown>
+                                <wa-dropdown class="polymorphic-dropdown" skidding="5" distance="5"
+                                    @wa-select=${(event: CustomEvent) => this.handlePolymorphicSelect(event, selectionKey, entries.length)}>
+                                    <wa-button slot="trigger" with-caret>${selectedLabel}</wa-button>
+                                    ${entries.map((entry, i) => html`
+                                        <wa-dropdown-item value="${i}">${this.getPolymorphicOptionLabel(entry, i)}</wa-dropdown-item>
+                                    `)}
+                                </wa-dropdown>
                             </div>
                             <div class="oneof-dropdown-panel">
                                 ${this.renderOneOfOption(selectedEntry, `${path}[${selectedIndex}]`)}
                             </div>
                         `
                         : html`
-                            <sl-tab-group class="oneof-tabs" placement="start">
+                            <wa-tab-group class="oneof-tabs" placement="start">
                                 ${entries.map((e, i) => html`
-                                    <sl-tab slot="nav" panel="${selectionKey}-${i}" class="oneof-tab" ?active=${i === selectedIndex}>
+                                    <wa-tab slot="nav" panel="${selectionKey}-${i}" class="oneof-tab" ?active=${i === selectedIndex}>
                                         \u203A ${this.getPolymorphicOptionLabel(e, i)}
-                                    </sl-tab>
+                                    </wa-tab>
                                 `)}
                                 ${entries.map((e, i) => html`
-                                    <sl-tab-panel name="${selectionKey}-${i}" ?active=${i === selectedIndex}>
+                                    <wa-tab-panel name="${selectionKey}-${i}" ?active=${i === selectedIndex}>
                                         ${this.renderOneOfOption(e, `${path}[${i}]`)}
-                                    </sl-tab-panel>
+                                    </wa-tab-panel>
                                 `)}
-                            </sl-tab-group>
+                            </wa-tab-group>
                         `}
                         </div>
                     `}
@@ -547,23 +571,23 @@ export class PpSchemaProperties extends LitElement {
         }
 
         if (target.oneOf && Array.isArray(target.oneOf)) {
-            return this.renderOneOf(target.oneOf, 'ONE OF', undefined, undefined, 'polymorphic', '$.oneOf');
+            return this.renderOneOf(target.oneOf, COMPOSITION_ONE_OF, undefined, undefined, 'polymorphic', '$.oneOf');
         }
 
         if (target.anyOf && Array.isArray(target.anyOf)) {
-            return this.renderOneOf(target.anyOf, 'ANY OF', undefined, undefined, 'polymorphic', '$.anyOf');
+            return this.renderOneOf(target.anyOf, COMPOSITION_ANY_OF, undefined, undefined, 'polymorphic', '$.anyOf');
         }
 
         const properties = target.properties || {};
-        const required = new Set(target.required || []);
+        const required = new Set<string>(target.required || []);
         const propEntries = Object.entries(properties);
         if (!propEntries.length) {
             const type = deriveSchemaType(target);
-            if (!type && !target.description) return nothing;
+            if (!type && !target.description && !target.$ref) return nothing;
             return html`
                 <div class="property scalar">
                     <div class="prop-type-col">
-                        ${type ? html`<span class="prop-type">${type}</span>` : nothing}
+                        ${this.renderType(target)}
                         ${renderConstraints(target, {labelSuffix: ':'})}
                     </div>
                     <div class="prop-desc-col">

@@ -1,6 +1,6 @@
-import {LitElement, html} from 'lit';
+import {html} from 'lit';
 import {customElement, property} from 'lit/decorators.js';
-import asyncAPIProtocolCss from './asyncapi-protocol.css.js';
+import {LightElement} from '@pb33f/printing-press-components/base/light-element.js';
 
 type ProtocolMark =
   | 'amqp'
@@ -31,33 +31,33 @@ const protocolPresentations: Record<string, ProtocolPresentation> = {
   amqp: {label: 'AMQP', mark: 'amqp'},
   amqp1: {label: 'AMQP 1.0', mark: 'amqp'},
   amqps: {label: 'AMQPS', mark: 'amqp'},
-  anypointmq: {label: 'ANYPOINT MQ', mark: 'anypointmq'},
-  gcppubsub: {label: 'GOOGLE PUB/SUB', mark: 'googlepubsub'},
-  googlepubsub: {label: 'GOOGLE PUB/SUB', mark: 'googlepubsub'},
+  anypointmq: {label: 'Anypoint MQ', mark: 'anypointmq'},
+  gcppubsub: {label: 'Google Pub/Sub', mark: 'googlepubsub'},
+  googlepubsub: {label: 'Google Pub/Sub', mark: 'googlepubsub'},
   http: {label: 'HTTP', mark: 'globe'},
   https: {label: 'HTTPS', mark: 'globe'},
   ibmmq: {label: 'IBM MQ', mark: 'ibmmq'},
   jms: {label: 'JMS', mark: 'queue'},
-  kafka: {label: 'KAFKA', mark: 'kafka'},
-  kafkasecure: {label: 'KAFKA', mark: 'kafka'},
-  mercure: {label: 'MERCURE', mark: 'broadcast'},
+  kafka: {label: 'Kafka', mark: 'kafka'},
+  kafkasecure: {label: 'Kafka', mark: 'kafka'},
+  mercure: {label: 'Mercure', mark: 'broadcast'},
   mqtt: {label: 'MQTT', mark: 'mqtt'},
   mqtt5: {label: 'MQTT 5', mark: 'mqtt'},
   mqtts: {label: 'MQTTS', mark: 'mqtt'},
   mqttsecure: {label: 'MQTT', mark: 'mqtt'},
   securemqtt: {label: 'MQTT', mark: 'mqtt'},
   nats: {label: 'NATS', mark: 'nats'},
-  pulsar: {label: 'PULSAR', mark: 'pulsar'},
-  redis: {label: 'REDIS', mark: 'redis'},
+  pulsar: {label: 'Pulsar', mark: 'pulsar'},
+  redis: {label: 'Redis', mark: 'redis'},
   sns: {label: 'SNS', mark: 'sns'},
-  solace: {label: 'SOLACE', mark: 'solace'},
+  solace: {label: 'Solace', mark: 'solace'},
   sqs: {label: 'SQS', mark: 'sqs'},
   stomp: {label: 'STOMP', mark: 'stomp'},
   stomps: {label: 'STOMPS', mark: 'stomp'},
-  websocket: {label: 'WEBSOCKET', mark: 'websocket'},
-  websockets: {label: 'WEBSOCKET', mark: 'websocket'},
-  ws: {label: 'WEBSOCKET', mark: 'websocket'},
-  wss: {label: 'WEBSOCKET', mark: 'websocket'},
+  websocket: {label: 'WebSocket', mark: 'websocket'},
+  websockets: {label: 'WebSocket', mark: 'websocket'},
+  ws: {label: 'WebSocket', mark: 'websocket'},
+  wss: {label: 'WebSocket', mark: 'websocket'},
 };
 
 function protocolKey(protocol: string): string {
@@ -67,14 +67,13 @@ function protocolKey(protocol: string): string {
 export function asyncAPIProtocolPresentation(protocol: string): ProtocolPresentation {
   const normalized = protocolKey(protocol);
   return protocolPresentations[normalized] ?? {
-    label: protocol.trim().toUpperCase(),
+    label: protocol.trim(),
     mark: 'topology',
   };
 }
 
 @customElement('pp-asyncapi-protocol')
-export class PpAsyncAPIProtocol extends LitElement {
-  static styles = asyncAPIProtocolCss;
+export class PpAsyncAPIProtocol extends LightElement {
 
   @property() protocol = '';
   @property() size: 'small' | 'medium' | 'large' | 'nav' = 'medium';

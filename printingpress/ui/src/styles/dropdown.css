@@ -1,0 +1,55 @@
+/*
+ * dropdown.css. The build wraps this sheet in an @scope block for each
+ * component that lists it in styles/components.json, : :scope is the
+ * component, or a pp-slot holding content its template wrote. Rules about the
+ * component itself use :where(:scope:not(pp-slot)), so a parent can still
+ * style it, as it could a shadow host.
+ */
+
+/* The trigger: an outlined wa-button with the text of a terminal label. */
+wa-dropdown > wa-button {
+    margin-top: var(--global-padding-double);
+    font-size: 0.875rem;
+}
+
+wa-dropdown > wa-button::part(base) {
+    height: 2.5rem;
+    padding: 0 0.75rem 0 1rem;
+    border: 1px solid var(--primary-color);
+    border-radius: 0;
+    font-family: var(--font-stack), monospace;
+    background-color: var(--background-color);
+    color: var(--primary-color);
+    min-height: 20px;
+    max-height: 40px;
+    min-width: 150px;
+    max-width: 300px;
+}
+
+wa-dropdown > wa-button::part(label) {
+    overflow-x: hidden;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+}
+
+wa-dropdown::part(menu) {
+    padding: 0.5rem 0;
+    border: 1px solid var(--primary-color);
+    border-radius: 0;
+    background: var(--background-color);
+}
+
+wa-dropdown-item {
+    padding: 0.25rem 1.75rem;
+    border-radius: 0;
+    color: var(--primary-color);
+    font-family: var(--font-stack);
+    line-height: 1.8;
+    text-transform: var(--pp-text-case);
+    letter-spacing: var(--label-spacing);
+}
+
+wa-dropdown-item:hover,
+    wa-dropdown-item:focus-visible {
+    background: var(--secondary-color-lowalpha);
+}

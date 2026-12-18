@@ -1,0 +1,474 @@
+/*
+ * class-diagram.css. The build wraps this sheet in an @scope block for each
+ * component that lists it in styles/components.json, : :scope is the
+ * component, or a pp-slot holding content its template wrote. Rules about the
+ * component itself use :where(:scope:not(pp-slot)), so a parent can still
+ * style it, as it could a shadow host.
+ */
+
+:where(:scope:not(pp-slot)) {
+    display: block;
+    container-type: inline-size;
+}
+
+.diagram-wrapper {
+    border-radius: 0;
+    overflow: hidden;
+}
+
+/* pp-mermaid keeps the server's source block for readers without the
+   script. Once the toolbar is present it owns the source toggle. */
+:scope:has(> .diagram-wrapper) > .pp-mermaid-fallback {
+    display: none;
+}
+
+h2 {
+    margin-bottom: 0;
+    font-size: var(--pp-section-heading-size, var(--h3-size));
+}
+
+/* Narrow (stacked) layout */
+
+.diagram-area {
+    border: 1px var(--pp-rule-dashed) var(--secondary-color);
+    height: 600px;
+    overflow: hidden;
+}
+
+.diagram-area :is(pp-mermaid-renderer, pp-class-graph) {
+    height: 100%;
+}
+
+/* Toolbar (shared) */
+
+/* The toolbar has a fixed height, so the server's frame (an empty toolbar)
+   and the drawn toolbar (its buttons) take the same space. */
+.toolbar {
+    display: flex;
+    gap: var(--global-padding);
+    box-sizing: border-box;
+    height: calc(2 * var(--global-padding) + 32px);
+    padding: var(--global-padding) 0 var(--global-padding) 0;
+    align-items: center;
+}
+
+.toolbar wa-tooltip::part(body),
+    .code-header wa-tooltip::part(body) {
+    padding: var(--global-padding);
+}
+
+.toolbar .source-toggle {
+    display: inline-flex;
+    padding: 0.5rem;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+}
+
+.toolbar .source-toggle,
+.toolbar wa-button::part(base) {
+    color: var(--font-color-sub1);
+}
+
+.toolbar .source-toggle:hover,
+.toolbar wa-button::part(base):hover {
+    color: var(--primary-color);
+}
+
+.hide-toggle.hidden::part(base) {
+    color: var(--error-color);
+}
+
+/* Narrow code section (collapsible) */
+
+.code-section {
+    /* The disclosure measures before the source mounts. Animate neither an
+       empty opening frame nor the blank space left when the code unmounts. */
+    --show-duration: 0ms;
+    --hide-duration: 0ms;
+    border-top: 1px var(--pp-rule-dashed) var(--hrcolor);
+}
+
+.code-section::part(header) {
+    font-family: var(--font-stack);
+    color: var(--font-color-sub1);
+    padding: var(--global-padding);
+}
+
+.code-section::part(content) {
+    padding: 0;
+    max-height: min(60dvh, 600px);
+    overflow: auto;
+}
+
+/* Wide (split) layout */
+
+.diagram-split {
+    border: 1px solid var(--secondary-color-lowalpha);
+    height: 600px;
+    --divider-width: 2px;
+    --divider-hit-area: 12px;
+}
+
+.diagram-split::part(divider) {
+    background-color: var(--secondary-color);
+}
+
+.diagram-split wa-icon[slot="divider"] {
+    position: absolute;
+    left: 2px;
+    border-radius: 0;
+    background: var(--secondary-color);
+    color: var(--background-color);
+    padding: 0;
+    width: 10px;
+    height: 40px;
+}
+
+.diagram-view {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+}
+
+.diagram-view :is(pp-mermaid-renderer, pp-class-graph) {
+    height: 100%;
+}
+
+.code-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border-left: 1px var(--pp-rule-dashed) var(--secondary-color);
+    min-width: 0;
+    overflow: hidden;
+}
+
+.code-header {
+    display: flex;
+    align-items: center;
+    gap: var(--global-padding);
+    font-family: var(--font-stack);
+    color: var(--font-color-sub1);
+    padding: var(--global-padding) var(--global-padding-double);
+    border-bottom: 1px var(--pp-rule-dashed) var(--hrcolor);
+}
+
+.copy-source-btn {
+    margin-left: auto;
+}
+
+.copy-source-btn::part(base),
+    .collapse-btn::part(base) {
+    color: var(--font-color-sub1);
+}
+
+.copy-source-btn::part(base):hover,
+    .collapse-btn::part(base):hover {
+    color: var(--primary-color);
+}
+
+/* Collapsed state — full-width diagram with thin tab */
+
+.collapse-tab {
+    border: 0;
+    padding: 0;
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: var(--secondary-color);
+    color: var(--background-color);
+}
+
+.collapse-tab:hover {
+    background: var(--primary-color);
+    color: var(--background-color);
+}
+
+.code-content {
+    flex: 1;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--secondary-color-dimmer) transparent;
+}
+
+/* Shared pre styles */
+
+pre {
+    margin: 0;
+    padding: var(--global-padding);
+    overflow-x: auto;
+    line-height: 1.5;
+    font-family: var(--font-stack);
+    color: var(--font-color-sub1);
+    background: var(--background-color);
+}
+
+/* Chroma syntax highlighting tokens (swapped primary/secondary for mermaid source) */
+
+.chroma .k {
+    color: var(--primary-color)
+}
+
+.chroma .kc {
+    color: var(--primary-color)
+}
+
+.chroma .kd {
+    color: var(--chroma-keyword-decl);
+    font-family: var(--font-stack-bold)
+}
+
+.chroma .kn {
+    color: var(--primary-color)
+}
+
+.chroma .kp {
+    color: var(--primary-color)
+}
+
+.chroma .kr {
+    color: var(--primary-color)
+}
+
+.chroma .kt {
+    color: var(--secondary-color)
+}
+
+.chroma .na {
+    color: var(--primary-color)
+}
+
+.chroma .nb {
+    color: var(--secondary-color);
+    font-family: var(--font-stack-bold)
+}
+
+.chroma .nc {
+    color: var(--primary-color)
+}
+
+.chroma .nf {
+    color: var(--primary-color);
+    font-family: var(--font-stack-bold)
+}
+
+.chroma .nl {
+    color: var(--secondary-color);
+    font-family: var(--font-stack-bold)
+}
+
+.chroma .nx {
+    color: var(--font-color)
+}
+
+.chroma .nt {
+    color: var(--secondary-color)
+}
+
+.chroma .nv {
+    color: var(--secondary-color);
+    font-family: var(--font-stack-italic)
+}
+
+.chroma .vc {
+    color: var(--secondary-color);
+    font-family: var(--font-stack-italic)
+}
+
+.chroma .vg {
+    color: var(--secondary-color);
+    font-family: var(--font-stack-italic)
+}
+
+.chroma .vi {
+    color: var(--secondary-color);
+    font-family: var(--font-stack-italic)
+}
+
+.chroma .l {
+    color: var(--primary-color)
+}
+
+.chroma .s {
+    color: var(--primary-color)
+}
+
+.chroma .sa {
+    color: var(--primary-color)
+}
+
+.chroma .sb {
+    color: var(--primary-color)
+}
+
+.chroma .sc {
+    color: var(--primary-color)
+}
+
+.chroma .dl {
+    color: var(--primary-color)
+}
+
+.chroma .sd {
+    color: var(--primary-color)
+}
+
+.chroma .s2 {
+    color: var(--primary-color)
+}
+
+.chroma .se {
+    color: var(--primary-color)
+}
+
+.chroma .sh {
+    color: var(--primary-color)
+}
+
+.chroma .si {
+    color: var(--primary-color)
+}
+
+.chroma .sx {
+    color: var(--primary-color)
+}
+
+.chroma .sr {
+    color: var(--primary-color)
+}
+
+.chroma .s1 {
+    color: var(--string-literal)
+}
+
+.chroma .ss {
+    color: var(--primary-color)
+}
+
+.chroma .m {
+    color: var(--secondary-color)
+}
+
+.chroma .mb {
+    color: var(--tertiary-color)
+}
+
+.chroma .mf {
+    color: var(--tertiary-color)
+}
+
+.chroma .mh {
+    color: var(--tertiary-color)
+}
+
+.chroma .mi {
+    color: var(--tertiary-color)
+}
+
+.chroma .il {
+    color: var(--tertiary-color)
+}
+
+.chroma .mo {
+    color: var(--tertiary-color)
+}
+
+.chroma .o {
+    color: var(--secondary-color)
+}
+
+.chroma .ow {
+    color: var(--secondary-color)
+}
+
+.chroma .p {
+    color: var(--font-color-sub1)
+}
+
+.chroma .c {
+    color: var(--chroma-comment)
+}
+
+.chroma .ch {
+    color: var(--chroma-comment)
+}
+
+.chroma .cm {
+    color: var(--chroma-comment)
+}
+
+.chroma .c1 {
+    color: var(--chroma-comment)
+}
+
+.chroma .cs {
+    color: var(--chroma-comment)
+}
+
+.chroma .cp {
+    color: var(--secondary-color)
+}
+
+.chroma .cpf {
+    color: var(--secondary-color)
+}
+
+.chroma .gd {
+    color: var(--error-color)
+}
+
+.chroma .ge {
+    text-decoration: underline
+}
+
+.chroma .gh {
+    font-family: var(--font-stack-bold)
+}
+
+.chroma .gi {
+    color: var(--secondary-color);
+    font-family: var(--font-stack-bold)
+}
+
+.chroma .go {
+    color: var(--chroma-comment)
+}
+
+.chroma .gu {
+    font-family: var(--font-stack-bold)
+}
+
+.chroma .gl {
+    text-decoration: underline
+}
+
+/* The server's frame: below 900px the component draws the source section
+   under the diagram, so the frame keeps its room; at 900px and wider the
+   source sits beside the diagram and the frame needs none. */
+.pp-diagram-source-pending {
+    height: 48px;
+}
+
+.code-section {
+    min-height: 48px;
+}
+
+@container (min-width: 900px) {
+    .pp-diagram-source-pending {
+        display: none;
+    }
+
+    /* Wide, the drawn diagram is a split panel whose border sits inside its
+       600px; the frame's area matches it. */
+    .diagram-area {
+        box-sizing: border-box;
+    }
+}

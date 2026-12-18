@@ -1,0 +1,15 @@
+name: pb33f
+# Dark first, whatever the system says; light and the Tektronix 4010 palette
+# on the header switches.
+defaultPalette: dark
+palettes:
+  - name: dark
+    scheme: dark
+    label: PB33F Mode (dark)
+  - name: light
+    scheme: light
+    label: Roger Mode (light)
+  - name: tektronix
+    scheme: dark
+    label: Tektronix 4010 Mode
+    icon: display

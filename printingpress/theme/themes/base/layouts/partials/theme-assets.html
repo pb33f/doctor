@@ -1,0 +1,14 @@
+{{/* The stylesheets and script modules theme.yaml lists, for the theme and
+     its parents, the furthest parent first. A theme head includes it after
+     the engine's own stylesheets. Before them come the two files every
+     theme needs for what a page author can write: the icon sheet, and the
+     copy buttons. */}}
+{{template "partials/author-assets.html" .}}
+{{range .Theme.CSS}}
+<link rel="stylesheet" href="{{$.Head.Asset .}}">
+{{end}}
+{{range .Theme.JS}}
+<script type="module" src="{{$.Head.Asset .}}"></script>
+{{end}}
+{{template "partials/site-assets.html" .}}
+{{template "partials/palette.html" .}}

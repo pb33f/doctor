@@ -1,0 +1,1616 @@
+/*
+ * Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Styles for the Printing Press components. The components render in light
+ * DOM, so these are page styles. Every colour, font and size is a --pp-*
+ * token. The defaults below are neutral; a theme sets the tokens to give the
+ * components its look, and never needs to restyle them.
+ */
+
+:root {
+  --pp-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --pp-font-mono-bold: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --pp-color-text: #1f2328;
+  --pp-color-text-sub1: #424a53;
+  --pp-color-text-sub2: #656d76;
+  --pp-color-background: #ffffff;
+  --pp-color-surface: #f6f8fa;
+  --pp-color-border: #d0d7de;
+  --pp-color-primary: #0969da;
+  --pp-color-primary-soft: #0969da40;
+  --pp-color-secondary: #8250df;
+  --pp-color-secondary-soft: #8250df40;
+  --pp-color-tertiary: #656d76;
+  --pp-color-ok: #1a7f37;
+  --pp-color-ok-soft: #1a7f3740;
+  --pp-color-warn: #9a6700;
+  --pp-color-warn-soft: #9a670040;
+  --pp-color-error: #cf222e;
+  --pp-color-error-soft: #cf222e40;
+
+  /* The blur of the glow behind marked text. 0 draws no glow. */
+  --pp-glow: 0;
+  --pp-space: 1rem;
+  --pp-padding: 0.5rem;
+  --pp-op-path-decoration: none;
+
+  /* Text case and rule style. Labels and headings take --pp-text-case; rules
+     take --pp-rule-dashed and --pp-rule-dotted. A terminal theme keeps them
+     uppercase, dashed and dotted; a product theme sets none and solid. */
+  --pp-text-case: uppercase;
+  --pp-rule-dashed: dashed;
+  --pp-rule-dotted: dotted;
+
+  --pp-font-size-2xs: 0.6rem;
+  --pp-font-size-xs: 0.7rem;
+  --pp-font-size-sm: 0.8rem;
+  --pp-font-size-lg: 1.2rem;
+  --pp-font-size-xl: 1.5rem;
+
+  --pp-icon-size-tiny: 0.8rem;
+  --pp-icon-size-small: 1rem;
+  --pp-icon-size-smaller: 1.2rem;
+  --pp-icon-size-medium: 1.4rem;
+  --pp-icon-size-large: 1.8rem;
+  --pp-icon-size-huge: 2rem;
+
+  --pp-http-get: var(--pp-color-ok);
+  --pp-http-get-border: var(--pp-color-ok-soft);
+  --pp-http-post: var(--pp-color-primary);
+  --pp-http-post-border: var(--pp-color-primary-soft);
+  --pp-http-put: var(--pp-color-primary);
+  --pp-http-put-border: var(--pp-color-primary-soft);
+  --pp-http-delete: var(--pp-color-error);
+  --pp-http-delete-border: var(--pp-color-error-soft);
+  --pp-http-patch: var(--pp-color-warn);
+  --pp-http-patch-border: var(--pp-color-warn-soft);
+  --pp-http-query: var(--pp-color-primary);
+  --pp-http-query-border: var(--pp-color-primary-soft);
+  --pp-http-other: var(--pp-color-tertiary);
+  --pp-http-other-border: var(--pp-color-border);
+  --pp-http-background: var(--pp-color-background);
+}
+
+/*
+ * Defaults that every other rule may change. They sit in the lowest layer,
+ * pp-base, so page, theme and component rules win over them.
+ */
+@layer pp-base {
+  /* Icons draw in a 1em square that never shrinks in a flex row: the Bootstrap icons the components name are square.
+     Callout and model icons keep the wider Web Awesome canvas, which their layouts expect. */
+  wa-icon:not([slot="icon"], .pp-model-icon__icon) {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    min-width: 0;
+    min-height: 0;
+    vertical-align: baseline;
+  }
+
+  /* As Shoelace did, the glyph fills the icon box, so an icon sized by its box draws at that size. */
+  wa-icon:not([slot="icon"], .pp-model-icon__icon)::part(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* A details header puts no gap before its chevron, and takes its corners from the frame. */
+  wa-details::part(header) {
+    gap: 0;
+    border-radius: inherit;
+  }
+
+  /* Callout and model icons keep Web Awesome's canvas before the script defines them too, so the page does not move when it does. */
+  wa-icon:not(:defined):is([slot="icon"], .pp-model-icon__icon) {
+    display: inline-flex;
+    box-sizing: content-box;
+    width: 1.25em;
+    min-width: 1.25em;
+    height: 1em;
+    min-height: 1em;
+    vertical-align: -0.125em;
+  }
+
+  /* A tooltip shows nothing until the script defines it. */
+  wa-tooltip:not(:defined) {
+    display: none;
+  }
+
+  /* A dropdown shows only its trigger until the script defines it, so its items never flash on the page. */
+  wa-dropdown:not(:defined) > :not([slot="trigger"]) {
+    display: none;
+  }
+
+  /* Until the script defines them, a tab group lays its tabs out in a row at
+     the size of the tab part, and shows only its active panel. */
+  wa-tab-group:not(:defined) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  wa-tab-group:not(:defined) > wa-tab {
+    display: block;
+    padding: 1rem 1.25rem;
+  }
+
+  wa-tab-group:not(:defined) > wa-tab-panel {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  wa-tab-group:not(:defined) > wa-tab-panel[active] {
+    display: block;
+    padding: 1rem 0;
+  }
+
+  /* The details chevron sits in a 1em box, as the icons beside it do, in the header text colour. */
+  wa-details::part(icon) {
+    width: 1em;
+    justify-content: center;
+    color: inherit;
+  }
+
+  /* Tabs keep Shoelace's measure: 1rem by 1.25rem tabs, 1rem between the tabs and
+     their panel, and a body that scrolls when its panel overflows. */
+  wa-tab::part(base) {
+    padding: 1rem 1.25rem;
+    border-radius: 0.25rem;
+  }
+
+  wa-tab-group::part(body) {
+    overflow: auto;
+  }
+
+  wa-tab-group > wa-tab-panel {
+    --padding: 1rem 0;
+  }
+
+  wa-tab-group:is([placement="start"], [placement="end"]) > wa-tab-panel {
+    --padding: 0 1rem;
+  }
+
+  /* Web Awesome's own controls take their colours from the --pp-* tokens. */
+  :root {
+    --wa-color-text-normal: var(--pp-color-text);
+  }
+}
+
+/* Where a component places the content written inside it. It draws no box. */
+pp-slot {
+  display: contents;
+}
+
+/* pp-http-method */
+
+pp-http-method {
+  display: inline-block;
+}
+
+/*
+ * The method tag is plain markup, so it is drawn on the first paint, before
+ * any script runs. It keeps the measures of the Web Awesome tag it replaced:
+ * a control height of 2.7em, the tag at 80% of it, and smaller text.
+ */
+pp-http-method .pp-http-method__tag {
+  --pp-http-method-control-height: round(calc(2 * 0.75em + 1em * 1.2), 1px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  box-sizing: border-box;
+  height: calc(var(--pp-http-method-control-height) * 0.8);
+  padding: 0 0.75em;
+  border: 1px solid;
+  font-size: 1rem;
+  line-height: calc(var(--pp-http-method-control-height) - 2px);
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+pp-http-method .pp-http-method__tag.small {
+  font-size: round(calc(1rem / 1.125), 1px);
+}
+
+pp-http-method .pp-http-method__label {
+  font-size: round(calc(1em / 1.125), 1px);
+}
+
+pp-http-method .pp-http-method__tag {
+  width: 83px;
+  justify-content: center;
+  border-radius: 0;
+  background: var(--pp-http-background);
+  font-family: var(--pp-font-mono-bold);
+  color: var(--pp-http-other);
+  border-color: var(--pp-http-other-border);
+}
+
+pp-http-method .pp-http-method__tag.large {
+  width: 135px;
+  font-size: var(--pp-font-size-xl);
+}
+
+pp-http-method .pp-http-method__tag.small {
+  width: 67px;
+  height: 18px;
+}
+
+pp-http-method .pp-http-method__tag.micro {
+  width: 48px;
+  height: 16px;
+  padding: 0 2px;
+  font-size: var(--pp-font-size-2xs);
+}
+
+/* The method colours follow the tag and label rules, so they win. */
+pp-http-method .pp-http-method__naked {
+  font-family: var(--pp-font-mono-bold);
+  font-size: var(--pp-font-size-xs);
+  text-transform: var(--pp-text-case);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--pp-http-other);
+}
+
+pp-http-method .get { color: var(--pp-http-get); border-color: var(--pp-http-get-border); }
+pp-http-method .post { color: var(--pp-http-post); border-color: var(--pp-http-post-border); }
+pp-http-method .put { color: var(--pp-http-put); border-color: var(--pp-http-put-border); }
+pp-http-method .delete { color: var(--pp-http-delete); border-color: var(--pp-http-delete-border); }
+pp-http-method .patch { color: var(--pp-http-patch); border-color: var(--pp-http-patch-border); }
+pp-http-method .query { color: var(--pp-http-query); border-color: var(--pp-http-query-border); }
+
+/* pp-render-operation-path */
+
+pp-render-operation-path {
+  color: var(--pp-color-text);
+  font-family: var(--pp-font-mono);
+  font-weight: normal;
+  word-break: break-all;
+  text-decoration: var(--pp-op-path-decoration);
+}
+
+pp-render-operation-path .bracket {
+  color: var(--pp-color-secondary);
+  font-family: var(--pp-font-mono-bold);
+  text-shadow: 0 0 var(--pp-glow) var(--pp-color-secondary);
+}
+
+pp-render-operation-path .param {
+  color: var(--pp-color-primary);
+  font-family: var(--pp-font-mono-bold);
+  font-weight: normal;
+  text-shadow: 0 0 var(--pp-glow) var(--pp-color-primary);
+}
+
+pp-render-operation-path .slash {
+  color: var(--pp-color-text-sub2);
+}
+
+pp-render-operation-path .pp-render-operation-path__nowrap {
+  white-space: nowrap;
+}
+
+pp-render-operation-path .pp-render-operation-path__nowrap span {
+  display: inline-block;
+}
+
+/* pp-model-icon */
+
+pp-model-icon {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+pp-model-icon .pp-model-icon__icon { font-size: var(--pp-icon-size-medium); color: var(--pp-color-primary); }
+pp-model-icon .pp-model-icon__icon.tiny { font-size: var(--pp-icon-size-tiny); }
+pp-model-icon .pp-model-icon__icon.small { font-size: var(--pp-icon-size-small); }
+pp-model-icon .pp-model-icon__icon.smaller { font-size: var(--pp-icon-size-smaller); }
+pp-model-icon .pp-model-icon__icon.large { font-size: var(--pp-icon-size-large); }
+pp-model-icon .pp-model-icon__icon.huge { font-size: var(--pp-icon-size-huge); }
+pp-model-icon .pp-model-icon__icon.secondary { color: var(--pp-color-secondary); }
+pp-model-icon .pp-model-icon__icon.warning,
+pp-model-icon .pp-model-icon__icon.polymorphic { color: var(--pp-color-warn); }
+pp-model-icon .pp-model-icon__icon.error { color: var(--pp-color-error); }
+pp-model-icon .pp-model-icon__icon.inverse { color: var(--pp-color-background); }
+pp-model-icon .pp-model-icon__icon.filtered { color: var(--pp-color-text-sub2); }
+pp-model-icon .pp-model-icon__icon.font { color: var(--pp-color-text); }
+
+/* pp-attention-box */
+
+pp-attention-box {
+  display: block;
+}
+
+pp-attention-box .pp-attention-box__frame {
+  margin: var(--pp-space) 0;
+  border-left: 5px solid var(--pp-color-text-sub1);
+}
+
+pp-attention-box .pp-attention-box__frame.info { border-left-color: var(--pp-color-primary); }
+pp-attention-box .pp-attention-box__frame.success { border-left-color: var(--pp-color-ok); }
+pp-attention-box .pp-attention-box__frame.question { border-left-color: var(--pp-color-secondary); }
+pp-attention-box .pp-attention-box__frame.warning { border-left-color: var(--pp-color-warn); }
+pp-attention-box .pp-attention-box__frame.error { border-left-color: var(--pp-color-error); }
+
+pp-attention-box wa-callout {
+  padding: 0;
+  border: 1px var(--pp-rule-dashed) var(--pp-color-border);
+  border-radius: 0;
+  background-color: var(--pp-color-surface);
+  color: var(--pp-color-text);
+  font-family: var(--pp-font-mono);
+}
+
+pp-attention-box wa-callout.info { border-color: var(--pp-color-primary); }
+pp-attention-box wa-callout.success { border-color: var(--pp-color-ok); }
+pp-attention-box wa-callout.question { border-color: var(--pp-color-secondary); }
+pp-attention-box wa-callout.warning { border-color: var(--pp-color-warn); color: var(--pp-color-warn); }
+pp-attention-box wa-callout.error { border-color: var(--pp-color-error); color: var(--pp-color-error); }
+
+pp-attention-box wa-callout::part(icon) {
+  padding-left: calc(var(--pp-space) * 2);
+  font-size: var(--pp-font-size-xl);
+  color: var(--pp-color-text);
+}
+
+pp-attention-box wa-callout > wa-icon[slot="icon"] {
+  margin-inline-end: 0;
+}
+
+pp-attention-box wa-callout::part(message) {
+  padding: var(--pp-padding) calc(var(--pp-space) * 2);
+}
+
+pp-attention-box wa-callout.info::part(icon) { color: var(--pp-color-primary); }
+pp-attention-box wa-callout.success::part(icon) { color: var(--pp-color-ok); }
+pp-attention-box wa-callout.question::part(icon) { color: var(--pp-color-secondary); }
+pp-attention-box wa-callout.warning::part(icon) { color: var(--pp-color-warn); }
+pp-attention-box wa-callout.error::part(icon) { color: var(--pp-color-error); }
+
+pp-attention-box wa-callout > strong {
+  display: block;
+  margin-bottom: var(--pp-space);
+  font-family: var(--pp-font-mono-bold);
+  font-size: var(--pp-font-size-lg);
+  font-weight: normal;
+  text-transform: var(--pp-text-case);
+  letter-spacing: 0.05em;
+}
+
+/* pp-terminal-example */
+
+pp-terminal-example {
+  position: relative;
+  display: flex;
+  column-gap: 10px;
+  margin: 0;
+  padding: 1rem 0;
+  overflow-x: auto;
+  border: 1px var(--pp-rule-dashed) var(--pp-color-border);
+  background-color: var(--pp-color-surface);
+  color: var(--pp-color-ok);
+  text-shadow: 0 0 var(--pp-glow) var(--pp-color-ok);
+}
+
+pp-terminal-example::before {
+  padding-left: 1rem;
+  content: ">";
+  font-family: var(--pp-font-mono-bold);
+  color: var(--pp-color-secondary);
+}
+
+pp-terminal-example pre {
+  margin: 0;
+  padding-left: 0;
+  overflow-x: auto;
+}
+
+pp-terminal-example .pp-terminal-example__copy {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+pp-terminal-example .pp-terminal-example__copy {
+  height: 2.375rem;
+  padding: 0 1rem;
+  border: 1px solid var(--pp-color-border);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--pp-color-primary);
+  font-family: var(--pp-font-mono);
+  font-size: 0.8rem;
+  text-transform: var(--pp-text-case);
+  cursor: pointer;
+}
+
+pp-terminal-example .pp-terminal-example__copy:hover {
+  border-color: var(--pp-color-primary);
+}
+
+pp-terminal-example[hidden] {
+  display: none;
+}
+
+@media only screen and (max-width: 1000px) {
+  pp-terminal-example .pp-terminal-example__copy {
+    display: none;
+  }
+}
+
+/* pp-paginator and pp-paginated-list */
+
+pp-paginator {
+  display: block;
+}
+
+pp-paginator .pp-paginator__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--pp-color-secondary);
+  border-bottom: 1px solid var(--pp-color-secondary);
+}
+
+pp-paginator .pp-paginator__bar.hide {
+  display: none;
+}
+
+pp-paginator .location,
+pp-paginator .result-range {
+  color: var(--pp-color-text-sub1);
+  font-size: var(--pp-font-size-sm);
+  text-transform: var(--pp-text-case);
+  letter-spacing: 0.05em;
+}
+
+pp-paginator strong {
+  font-family: var(--pp-font-mono-bold);
+  font-weight: normal;
+}
+
+pp-paginator strong.current-page,
+pp-paginator strong.total {
+  color: var(--pp-color-primary);
+}
+
+pp-paginated-list {
+  display: block;
+}
+
+pp-paginated-list .pp-paginated-list__values {
+  overflow-y: auto;
+}
+
+/* Narrow screens: long paths wrap, and page titles take less room. */
+@media (max-width: 800px) {
+  pp-render-operation-path .pp-render-operation-path__nowrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  pp-icon-title h1 {
+    font-size: 1.6rem;
+    line-height: 1.25;
+  }
+}
+
+/*
+ * Diagrams. Every colour, font and corner radius a diagram uses is one of
+ * these tokens: Mermaid draws with them, and so do the graph components. The
+ * defaults come from the --pp-color-* tokens; a theme sets any of them.
+ */
+:root {
+  --pp-diagram-font: var(--pp-font-mono);
+  --pp-diagram-font-size: 14px;
+  --pp-diagram-background: var(--pp-color-background);
+  --pp-diagram-node-fill: var(--pp-color-background);
+  --pp-diagram-node-fill-2: var(--pp-color-surface);
+  --pp-diagram-node-fill-3: var(--pp-color-surface);
+  --pp-diagram-node-border: var(--pp-color-secondary);
+  --pp-diagram-node-border-2: var(--pp-color-primary);
+  --pp-diagram-node-border-3: var(--pp-color-ok);
+  --pp-diagram-line: var(--pp-color-secondary);
+  --pp-diagram-text: var(--pp-color-primary);
+  --pp-diagram-text-2: var(--pp-color-tertiary);
+  --pp-diagram-class-text: var(--pp-color-text);
+  --pp-diagram-title: var(--pp-color-primary);
+  --pp-diagram-member: var(--pp-color-tertiary);
+  --pp-diagram-annotation: var(--pp-color-ok);
+  --pp-diagram-method: var(--pp-color-ok);
+  --pp-diagram-note-border: var(--pp-color-warn);
+  --pp-diagram-radius: 0px;
+  --pp-diagram-series-1: var(--pp-color-primary);
+  --pp-diagram-series-2: var(--pp-color-secondary);
+  --pp-diagram-series-3: var(--pp-color-ok);
+  --pp-diagram-series-4: var(--pp-color-warn);
+  --pp-diagram-series-5: var(--pp-color-tertiary);
+}
+
+pp-mermaid-renderer {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  font-family: var(--pp-diagram-font);
+}
+
+.pp-mermaid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--pp-diagram-background);
+  color: var(--pp-color-text);
+}
+
+.pp-mermaid__canvas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pp-diagram-background);
+  cursor: grab;
+  user-select: none;
+}
+
+.pp-mermaid__canvas:active {
+  cursor: grabbing;
+}
+
+.pp-mermaid__canvas svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pp-mermaid__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pp-space);
+  padding: calc(var(--pp-space) * 1.5);
+  color: var(--pp-color-secondary);
+}
+
+.pp-mermaid__loading wa-spinner {
+  font-size: 2rem;
+  --track-width: 3px;
+  --indicator-color: var(--pp-color-primary);
+}
+
+.pp-mermaid__error {
+  display: flex;
+  align-items: center;
+  gap: var(--pp-padding);
+  padding: var(--pp-space);
+  border: 1px solid var(--pp-color-error);
+  background: var(--pp-color-error-soft);
+  color: var(--pp-color-error);
+}
+
+/*
+ * The dependency explorer (pp-explorer). Every colour, border, radius, font,
+ * shadow and animation it draws is one of these tokens, so a theme can give
+ * it its own look: a canvas pattern, card shapes, quiet edges. The defaults
+ * come from the --pp-color-* tokens and draw the pb33f explorer.
+ *
+ * Two tokens are read by the script when the graph is drawn, not by CSS:
+ * --pp-graph-canvas-pattern (none or dots) and --pp-graph-edge-curve
+ * (bundle, rounded or straight).
+ */
+:root {
+  /* The canvas behind the graph. With the dots pattern, it draws a dot grid. */
+  --pp-graph-canvas-background: transparent;
+  --pp-graph-canvas-pattern: none;
+  --pp-graph-canvas-dot-color: var(--pp-color-border);
+  --pp-graph-canvas-dot-size: 1px;
+  --pp-graph-canvas-dot-gap: 16px;
+
+  /* Type. */
+  --pp-graph-font: var(--pp-font-mono);
+  --pp-graph-font-size: 0.9rem;
+  --pp-graph-title-font: var(--pp-font-mono-bold);
+  --pp-graph-title-weight: normal;
+  --pp-graph-code-font: var(--pp-font-mono);
+  --pp-graph-badge-font: var(--pp-font-mono-bold);
+  --pp-graph-text-case: none;
+
+  /* Node cards. */
+  --pp-graph-node-fill: var(--pp-color-background);
+  --pp-graph-node-border-color: var(--pp-color-primary);
+  --pp-graph-node-border-width: 1px;
+  --pp-graph-node-border-style: solid;
+  --pp-graph-node-radius: 0px;
+  --pp-graph-node-shadow: none;
+  /* Hover colours the top and bottom of a card; the sides take their own token. */
+  --pp-graph-node-hover-color: var(--pp-color-secondary);
+  --pp-graph-node-hover-side-color: var(--pp-graph-node-border-color);
+  --pp-graph-node-header-fill: transparent;
+  --pp-graph-node-header-rule: var(--pp-graph-node-border-width) solid var(--pp-graph-node-border-color);
+  --pp-graph-node-row-rule: 1px var(--pp-rule-dotted) var(--pp-color-secondary-soft);
+  --pp-graph-node-text: var(--pp-color-text);
+  --pp-graph-node-text-secondary: var(--pp-color-text-sub1);
+  --pp-graph-node-text-muted: var(--pp-color-text-sub2);
+  --pp-graph-icon-color: var(--pp-color-secondary);
+  --pp-graph-row-icon-color: var(--pp-color-primary);
+  --pp-graph-chevron-color: var(--pp-color-secondary);
+  --pp-graph-control-color: var(--pp-color-text-sub1);
+  --pp-graph-dependent-opacity: 0.4;
+  --pp-graph-embedded-rule: 1px var(--pp-rule-dashed) var(--pp-color-secondary);
+
+  /* The active (selected) node. */
+  --pp-graph-node-active-color: var(--pp-color-warn);
+  --pp-graph-node-active-rule-width: 8px;
+  --pp-graph-node-active-glow: var(--pp-color-warn-soft);
+  --pp-graph-node-active-animation: pp-graph-pulse 1.7s infinite;
+  --pp-graph-node-active-shadow: var(--pp-graph-node-shadow);
+  --pp-graph-pov-icon-color: var(--pp-color-primary);
+  --pp-graph-pov-icon-hover-color: var(--pp-color-secondary);
+
+  /* Code values and count badges inside a card. */
+  --pp-graph-code-color: var(--pp-color-secondary);
+  --pp-graph-code-background: color-mix(in srgb, var(--pp-color-secondary) 6%, transparent);
+  --pp-graph-code-border: 1px solid var(--pp-color-secondary-soft);
+  --pp-graph-code-radius: 0px;
+  --pp-graph-badge-color: var(--pp-color-primary);
+  --pp-graph-badge-background: var(--pp-color-background);
+  --pp-graph-badge-border: 1px var(--pp-rule-dotted) var(--pp-color-primary);
+  --pp-graph-badge-radius: 0px;
+  --pp-graph-badge-required-color: var(--pp-color-error);
+
+  /* Marks inside a card. */
+  --pp-graph-slash-color: var(--pp-color-primary);
+  --pp-graph-required-color: var(--pp-color-error);
+  --pp-graph-deprecated-color: var(--pp-color-warn);
+  --pp-graph-poly-color: var(--pp-color-warn);
+  --pp-graph-status-ok: var(--pp-graph-node-text);
+  --pp-graph-status-client: var(--pp-color-warn);
+  --pp-graph-status-server: var(--pp-color-error);
+
+  /* Edges. A leaf edge ends at a model that points nowhere; a reference edge
+     follows a $ref; a polymorphic edge follows allOf, oneOf or anyOf. */
+  /* bundle: smooth curves; rounded: straight runs with round corners; straight: sharp corners. */
+  --pp-graph-edge-curve: bundle;
+  --pp-graph-edge-color: var(--pp-color-secondary);
+  --pp-graph-edge-width: 2px;
+  --pp-graph-edge-dash: 5;
+  --pp-graph-edge-linecap: butt;
+  --pp-graph-edge-linejoin: bevel;
+  --pp-graph-edge-animation: pp-graph-dash 1500ms linear infinite;
+  --pp-graph-leaf-edge-color: var(--pp-color-primary);
+  --pp-graph-leaf-edge-dash: none;
+  --pp-graph-ref-edge-color: var(--pp-color-ok);
+  --pp-graph-ref-edge-dash: 1 5;
+  --pp-graph-ref-edge-linecap: round;
+  --pp-graph-ref-edge-animation: pp-graph-dash-fast 1200ms linear infinite;
+  --pp-graph-poly-edge-color: var(--pp-color-warn);
+
+  --pp-graph-loading-color: var(--pp-color-primary);
+}
+
+pp-explorer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+pp-explorer .pp-graph-canvas {
+  width: 100%;
+  height: 100%;
+  background-color: var(--pp-graph-canvas-background);
+  cursor: grab;
+}
+
+pp-explorer .pp-graph-canvas--page {
+  height: calc(100vh - 170px);
+}
+
+pp-explorer .pp-graph-canvas--dragging {
+  cursor: grabbing;
+}
+
+pp-explorer .pp-graph-canvas--dots {
+  background-image: radial-gradient(circle, var(--pp-graph-canvas-dot-color) var(--pp-graph-canvas-dot-size), transparent calc(var(--pp-graph-canvas-dot-size) + var(--pp-graph-canvas-dot-fade, 0.5px)));
+  background-size: var(--pp-graph-canvas-dot-gap) var(--pp-graph-canvas-dot-gap);
+}
+
+pp-explorer .pp-graph-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+pp-explorer .pp-graph-loading {
+  display: inline-block;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 60px;
+  padding: 20px;
+}
+
+pp-explorer .pp-graph-loading__spinner {
+  display: inline-block;
+  position: relative;
+  width: 35px;
+  height: 25px;
+}
+
+pp-explorer .pp-graph-loading__spinner::after {
+  content: " ";
+  display: block;
+  box-sizing: border-box;
+  width: 0;
+  height: 0;
+  margin: 8px;
+  border: 10px solid var(--pp-graph-loading-color);
+  border-color: var(--pp-graph-loading-color) transparent var(--pp-graph-loading-color) transparent;
+  border-radius: 50%;
+  animation: pp-graph-spinner 1.2s infinite;
+}
+
+/* Edges and their tips. */
+
+pp-explorer .pp-graph-edge {
+  fill: none;
+  stroke: var(--pp-graph-edge-color);
+  stroke-width: var(--pp-graph-edge-width);
+  stroke-dasharray: var(--pp-graph-edge-dash);
+  stroke-linecap: var(--pp-graph-edge-linecap);
+  stroke-linejoin: var(--pp-graph-edge-linejoin);
+  animation: var(--pp-graph-edge-animation);
+}
+
+pp-explorer .pp-graph-edge--leaf {
+  stroke: var(--pp-graph-leaf-edge-color);
+  stroke-dasharray: var(--pp-graph-leaf-edge-dash);
+  animation: none;
+}
+
+pp-explorer .pp-graph-edge--ref {
+  stroke: var(--pp-graph-ref-edge-color);
+  stroke-dasharray: var(--pp-graph-ref-edge-dash);
+  stroke-miterlimit: 1;
+  stroke-linecap: var(--pp-graph-ref-edge-linecap);
+  stroke-linejoin: round;
+  animation: var(--pp-graph-ref-edge-animation);
+}
+
+pp-explorer .pp-graph-edge--poly {
+  stroke: var(--pp-graph-poly-edge-color);
+}
+
+pp-explorer .pp-graph-edge--dim {
+  opacity: var(--pp-graph-dependent-opacity);
+}
+
+pp-explorer .pp-graph-edge.pp-graph-edge--still {
+  animation: none;
+}
+
+pp-explorer .pp-graph-marker--arrow { fill: var(--pp-graph-edge-color); }
+pp-explorer .pp-graph-marker--ref,
+pp-explorer .pp-graph-marker--leaf-ref { fill: var(--pp-graph-ref-edge-color); }
+pp-explorer .pp-graph-marker--poly,
+pp-explorer .pp-graph-marker--leaf-poly { fill: var(--pp-graph-poly-edge-color); }
+pp-explorer .pp-graph-marker--leaf { fill: var(--pp-graph-leaf-edge-color); }
+
+/* Node cards. The object and body place a card; the card draws it. */
+
+pp-explorer .pp-graph-node-object {
+  overflow: visible;
+  user-select: none;
+}
+
+pp-explorer .pp-graph-node-body {
+  position: relative;
+  overflow: visible;
+  font-size: var(--pp-graph-font-size);
+}
+
+pp-explorer .pp-graph-node {
+  position: relative;
+  box-sizing: content-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: var(--pp-graph-node-border-width) var(--pp-graph-node-border-style) var(--pp-graph-node-border-color);
+  border-radius: var(--pp-graph-node-radius);
+  background: var(--pp-graph-node-fill);
+  box-shadow: var(--pp-graph-node-shadow);
+  color: var(--pp-graph-node-text);
+  font-family: var(--pp-graph-font);
+  text-align: left;
+}
+
+pp-explorer .pp-graph-node:hover {
+  cursor: pointer;
+  border-color: var(--pp-graph-node-hover-color) var(--pp-graph-node-hover-side-color);
+}
+
+pp-explorer .pp-graph-node:active {
+  border-color: var(--pp-graph-node-active-color);
+}
+
+pp-explorer .pp-graph-node--active,
+pp-explorer .pp-graph-node--active:hover {
+  border-color: var(--pp-graph-node-active-color);
+  border-bottom: var(--pp-graph-node-active-rule-width) solid var(--pp-graph-node-active-color);
+  box-shadow: var(--pp-graph-node-active-shadow);
+  animation: var(--pp-graph-node-active-animation);
+}
+
+pp-explorer .pp-graph-node--dependent {
+  opacity: var(--pp-graph-dependent-opacity);
+}
+
+pp-explorer .pp-graph-node__content {
+  width: 100%;
+  height: 100%;
+}
+
+pp-explorer .pp-graph-node__row {
+  box-sizing: content-box;
+  height: 22px;
+  margin: 0;
+  padding: 2px 0 0 2px;
+  border-bottom: var(--pp-graph-node-row-rule);
+  color: var(--pp-graph-node-text-secondary);
+  text-transform: var(--pp-graph-text-case);
+}
+
+pp-explorer .pp-graph-node__header {
+  padding-left: 25px;
+  border-bottom: var(--pp-graph-node-header-rule);
+  background: var(--pp-graph-node-header-fill);
+  color: var(--pp-graph-node-text);
+  font-family: var(--pp-graph-title-font);
+  font-weight: var(--pp-graph-title-weight);
+  text-align: left;
+}
+
+pp-explorer .pp-graph-node__header:last-child {
+  border-bottom: none;
+}
+
+/* An active card rules its header in the active colour, even a header with no rows under it. */
+pp-explorer .pp-graph-node--active .pp-graph-node__header {
+  border-bottom: var(--pp-graph-node-border-width) solid var(--pp-graph-node-active-color);
+}
+
+pp-explorer .pp-graph-node__header > .pp-graph-node__icon {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+}
+
+pp-explorer .pp-graph-node__title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The compact header of a kind with no template: icon, title and count in one row. */
+pp-explorer .pp-graph-node__header--compact {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 25px;
+  padding: 0;
+  border-bottom: none;
+  font-family: var(--pp-graph-font);
+  font-weight: normal;
+}
+
+pp-explorer .pp-graph-node__header--compact > .pp-graph-node__icon {
+  position: static;
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+}
+
+pp-explorer .pp-graph-node__header--compact > .pp-graph-node__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+pp-explorer .pp-graph-node__header--compact > :is(.pp-graph-badge, .pp-graph-node__toggle) {
+  flex: 0 0 auto;
+  float: none;
+  margin-top: 0;
+}
+
+pp-explorer pp-model-icon.pp-graph-node__icon .pp-model-icon__icon {
+  color: var(--pp-graph-icon-color);
+}
+
+pp-explorer pp-model-icon.pp-graph-node__row-icon[color="primary"] .pp-model-icon__icon {
+  color: var(--pp-graph-row-icon-color);
+}
+
+pp-explorer .pp-graph-node__chevron {
+  color: var(--pp-graph-chevron-color);
+}
+
+pp-explorer .pp-graph-node__embedded {
+  margin-left: 11px;
+  padding-left: 10px;
+  border-left: var(--pp-graph-embedded-rule);
+}
+
+pp-explorer .pp-graph-code {
+  display: inline-block;
+  margin: 0 0 2px 0;
+  padding: 0 2px 1px 2px;
+  border: var(--pp-graph-code-border);
+  border-radius: var(--pp-graph-code-radius);
+  background-color: var(--pp-graph-code-background);
+  color: var(--pp-graph-code-color);
+  font-family: var(--pp-graph-code-font);
+  font-size: 0.8rem;
+  font-weight: normal;
+  line-height: inherit;
+  vertical-align: top;
+  text-transform: none;
+}
+
+pp-explorer .pp-graph-badge {
+  display: inline-flex;
+  align-items: center;
+  float: right;
+  margin: 2px 5px 0 0;
+  padding: 1px 5px;
+  border: var(--pp-graph-badge-border);
+  border-radius: var(--pp-graph-badge-radius);
+  background-color: var(--pp-graph-badge-background);
+  color: var(--pp-graph-badge-color);
+  font-family: var(--pp-graph-badge-font);
+  font-size: max(12px, 0.75em);
+  font-weight: normal;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+pp-explorer .pp-graph-badge--required {
+  border-color: var(--pp-graph-badge-required-color);
+  color: var(--pp-graph-badge-required-color);
+}
+
+pp-explorer .pp-graph-node__slash { color: var(--pp-graph-slash-color); }
+pp-explorer .pp-graph-node__name { color: var(--pp-graph-code-color); }
+pp-explorer .pp-graph-node__poly { color: var(--pp-graph-poly-color); }
+pp-explorer .pp-graph-node__required { color: var(--pp-graph-required-color); }
+pp-explorer .pp-graph-node__deprecated { color: var(--pp-graph-deprecated-color); }
+pp-explorer .pp-graph-node__required-icon { color: var(--pp-graph-required-color); vertical-align: middle; }
+pp-explorer .pp-graph-node__warn-icon { color: var(--pp-graph-deprecated-color); vertical-align: middle; }
+pp-explorer .pp-graph-status--ok { color: var(--pp-graph-status-ok); }
+pp-explorer .pp-graph-status--client { color: var(--pp-graph-status-client); }
+pp-explorer .pp-graph-status--server { color: var(--pp-graph-status-server); }
+
+pp-explorer .pp-graph-node__link {
+  color: var(--pp-color-primary);
+  font-family: var(--pp-graph-title-font);
+  font-weight: normal;
+  text-decoration: none;
+}
+
+pp-explorer .pp-graph-node__link:hover {
+  text-decoration: underline;
+}
+
+/* Buttons inside the graph draw only their icon. */
+pp-explorer .pp-graph-icon-button,
+pp-explorer .pp-graph-node__load-more {
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+pp-explorer .pp-graph-node__toggle {
+  float: right;
+  padding: 2px 4px 0 0;
+  color: var(--pp-graph-control-color);
+  font-size: 1rem;
+  line-height: 0;
+}
+
+/* The marks under a card. */
+
+pp-explorer .pp-graph-node__array-type {
+  position: absolute;
+  right: 0;
+  bottom: -19px;
+  color: var(--pp-graph-node-text-secondary);
+  font-size: 0.7rem;
+}
+
+pp-explorer .pp-graph-node__pov {
+  position: absolute;
+  bottom: -31px;
+  left: 2px;
+  padding: 0.5rem;
+  color: var(--pp-graph-pov-icon-color);
+  font-size: 16px;
+  line-height: 0;
+}
+
+pp-explorer .pp-graph-node__pov:hover {
+  color: var(--pp-graph-pov-icon-hover-color);
+}
+
+pp-explorer .pp-graph-node__load-more {
+  position: absolute;
+  right: 0;
+  bottom: -28px;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  color: var(--pp-graph-pov-icon-color);
+  font-size: 11px;
+}
+
+pp-explorer .pp-graph-node__load-more:hover {
+  color: var(--pp-graph-pov-icon-hover-color);
+}
+
+pp-explorer .pp-graph-node__load-more wa-icon {
+  margin-right: 3px;
+  font-size: 14px;
+  vertical-align: bottom;
+}
+
+pp-explorer .pp-graph-node__active-icon {
+  position: absolute;
+  right: calc(50% - 10px);
+  bottom: -28px;
+  color: var(--pp-graph-node-active-color);
+  font-size: 1.5rem;
+}
+
+pp-explorer .pp-graph-violations {
+  position: absolute;
+  right: 6px;
+  bottom: -24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 20px;
+  white-space: nowrap;
+}
+
+pp-explorer .pp-graph-violations__sep { color: var(--pp-graph-node-text-muted); }
+pp-explorer .pp-graph-violations__count--error { color: var(--pp-color-error); }
+pp-explorer .pp-graph-violations__count--warning { color: var(--pp-color-warn); }
+pp-explorer .pp-graph-violations__count--info { color: var(--pp-color-primary); }
+
+@keyframes pp-graph-dash {
+  from { stroke-dashoffset: 10; }
+}
+
+@keyframes pp-graph-dash-fast {
+  from { stroke-dashoffset: 30; }
+}
+
+@keyframes pp-graph-pulse {
+  0% { box-shadow: 0 0 0 0 var(--pp-graph-node-active-glow); }
+  100% { box-shadow: 0 0 20px 20px rgb(0 0 0 / 0%); }
+}
+
+@keyframes pp-graph-spinner {
+  0% { transform: rotate(0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); }
+  50% { transform: rotate(900deg); animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); }
+  100% { transform: rotate(1800deg); }
+}
+
+/*
+ * Class graphs (pp-class-graph): a class diagram drawn as cards, laid out by
+ * ELK. The cards take the --pp-graph-* shape tokens the explorer uses, and the
+ * --pp-diagram-* text tokens Mermaid uses, so one set of tokens styles every
+ * diagram. The tokens below are only the ones a class card needs and the
+ * explorer has no use for.
+ *
+ * --pp-class-diagram chooses the class diagram renderer: mermaid (Mermaid's
+ * SVG, the default) or cards (this graph). A host reads it when the diagram
+ * first draws.
+ *
+ * Some class tokens default to a graph or diagram token. Those defaults are
+ * fallbacks in the rules, not values here, so they follow a theme that sets
+ * the graph tokens on the element and not on :root:
+ *   --pp-class-card-title-size        (--pp-graph-font-size)
+ *   --pp-class-card-annotation-font   (--pp-graph-font)
+ *   --pp-class-card-member-font       (--pp-diagram-font)
+ *   --pp-class-card-member-size       (--pp-diagram-font-size)
+ *   --pp-class-card-type-color        (--pp-graph-node-text-muted)
+ *   --pp-class-card-visibility-color  (--pp-graph-node-text-muted)
+ *   --pp-class-graph-marker-hollow    (--pp-graph-node-fill) the inside of a hollow marker
+ *   --pp-class-graph-label-font       (--pp-graph-font)
+ *   --pp-class-graph-label-color      (--pp-graph-node-text-muted)
+ *   --pp-class-graph-label-background (--pp-diagram-background)
+ *   --pp-class-graph-label-border     (1px solid --pp-graph-node-border-color)
+ *   --pp-class-graph-label-radius     (--pp-graph-badge-radius)
+ *
+ * Property rows. A row starts with a dot: filled when the schema requires
+ * the property, a ring when it is optional. Quiet chips after the name hold
+ * the format, enum values and flags. A type that names another class is a
+ * link, in the link colour with an arrow. One font per row: the name, the
+ * type and a linked type all take the member font, size and line height;
+ * only the chips are a smaller pill.
+ *   --pp-class-card-required-color      (--pp-color-primary) the filled dot
+ *   --pp-class-card-optional-color      (--pp-graph-node-text-muted) the ring
+ *   --pp-class-card-required-name-color (--pp-graph-node-text)
+ *   --pp-class-card-optional-name-color (--pp-class-card-member-color)
+ *   --pp-class-card-deprecated-color    (--pp-graph-deprecated-color) name struck through
+ *   --pp-class-card-chip-background     (--pp-graph-badge-background)
+ *   --pp-class-card-chip-color          (--pp-graph-node-text-muted)
+ *   --pp-class-card-chip-border         (none)
+ *   --pp-class-card-chip-radius         (--pp-graph-badge-radius)
+ *   --pp-class-card-chip-font           (--pp-graph-badge-font)
+ *   --pp-class-card-link-color          (--pp-color-primary)
+ *   --pp-class-card-highlight-color     (--pp-graph-node-active-color) the card a link panned to
+ *   --pp-class-card-highlight-shadow    (an inset ring in the highlight colour)
+ *   --pp-class-graph-legend-*           (the relation label tokens) the legend at the foot
+ */
+:root {
+  --pp-class-diagram: mermaid;
+
+  /* Cards. */
+  --pp-class-card-min-width: 160px;
+  --pp-class-card-max-width: 360px;
+  --pp-class-card-header-padding: 8px 12px;
+  --pp-class-card-row-padding: 4px 12px;
+  --pp-class-card-annotation-size: 11px;
+  --pp-class-card-member-line-height: 1.35;
+  --pp-class-card-presence-size: 6px;
+  --pp-class-card-presence-ring-width: 1px;
+  --pp-class-card-chip-font-size: 10.5px;
+  --pp-class-card-chip-line-height: 1.35;
+  --pp-class-card-chip-padding: 0 6px;
+  --pp-class-card-chip-gap: 3px;
+  --pp-class-card-chip-max-width: 20ch;
+
+  /* Relation lines. Dashed kinds (realization, dependency, negation) take the dash. */
+  --pp-class-graph-dash: 5 4;
+
+  /* Relation labels and cardinalities. */
+  --pp-class-graph-label-size: 11px;
+
+  /* The legend at the foot of the graph. */
+  --pp-class-graph-legend-size: 11px;
+  --pp-class-graph-legend-line-height: 16px;
+  --pp-class-graph-legend-padding: 3px 10px;
+  --pp-class-graph-legend-gap: 12px;
+  --pp-class-graph-legend-inset: 10px;
+}
+
+pp-class-graph {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+pp-class-graph .pp-class-graph__canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--pp-graph-canvas-background);
+  cursor: grab;
+  user-select: none;
+}
+
+pp-class-graph .pp-class-graph__canvas--dragging {
+  cursor: grabbing;
+}
+
+pp-class-graph .pp-class-graph__canvas--dots {
+  background-image: radial-gradient(circle, var(--pp-graph-canvas-dot-color) var(--pp-graph-canvas-dot-size), transparent calc(var(--pp-graph-canvas-dot-size) + var(--pp-graph-canvas-dot-fade, 0.5px)));
+  background-size: var(--pp-graph-canvas-dot-gap) var(--pp-graph-canvas-dot-gap);
+}
+
+pp-class-graph .pp-class-graph__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Cards and labels are measured here, out of sight, before the layout. */
+pp-class-graph .pp-class-graph__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+
+pp-class-graph :is(.pp-class-graph__measure-card, .pp-class-graph__measure-label) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+}
+
+pp-class-graph :is(.pp-class-graph__node, .pp-class-graph__label-object) {
+  overflow: visible;
+}
+
+pp-class-graph .pp-class-graph__node-body > .pp-class-card {
+  width: 100%;
+  height: 100%;
+}
+
+pp-class-graph .pp-class-graph__error {
+  padding: var(--pp-space);
+  border: 1px solid var(--pp-color-error);
+  background: var(--pp-color-error-soft);
+  color: var(--pp-color-error);
+}
+
+/* Relation lines and their UML markers. */
+
+pp-class-graph .pp-class-graph__edge {
+  fill: none;
+  stroke: var(--pp-graph-edge-color);
+  stroke-width: var(--pp-graph-edge-width);
+  stroke-linecap: var(--pp-graph-edge-linecap);
+  stroke-linejoin: var(--pp-graph-edge-linejoin);
+}
+
+pp-class-graph .pp-class-graph__edge--dashed {
+  stroke-dasharray: var(--pp-class-graph-dash);
+}
+
+pp-class-graph .pp-class-graph__marker path {
+  stroke: var(--pp-graph-edge-color);
+  stroke-width: var(--pp-graph-edge-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+pp-class-graph :is(.pp-class-graph__marker--triangle, .pp-class-graph__marker--diamond-hollow) path {
+  fill: var(--pp-class-graph-marker-hollow, var(--pp-graph-node-fill));
+}
+
+pp-class-graph .pp-class-graph__marker--diamond-filled path {
+  fill: var(--pp-graph-edge-color);
+}
+
+pp-class-graph :is(.pp-class-graph__marker--arrow, .pp-class-graph__marker--cross) path {
+  fill: none;
+}
+
+pp-class-graph .pp-class-graph__label-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+pp-class-graph .pp-class-graph__label {
+  box-sizing: border-box;
+  padding: 1px 7px;
+  border: var(--pp-class-graph-label-border, 1px solid var(--pp-graph-node-border-color));
+  border-radius: var(--pp-class-graph-label-radius, var(--pp-graph-badge-radius));
+  background: var(--pp-class-graph-label-background, var(--pp-diagram-background));
+  color: var(--pp-class-graph-label-color, var(--pp-graph-node-text-muted));
+  font-family: var(--pp-class-graph-label-font, var(--pp-graph-font));
+  font-size: var(--pp-class-graph-label-size);
+  font-weight: var(--pp-class-graph-label-weight, normal);
+  line-height: var(--pp-class-graph-label-line-height, 16px);
+  white-space: nowrap;
+}
+
+pp-class-graph .pp-class-graph__label--cardinality {
+  padding: 0 2px;
+  border-color: transparent;
+  background: none;
+}
+
+/* Class cards. */
+
+pp-class-graph .pp-class-card {
+  box-sizing: border-box;
+  padding: var(--pp-class-card-padding, 0);
+  min-width: var(--pp-class-card-min-width);
+  max-width: var(--pp-class-card-max-width);
+  overflow: hidden;
+  border: var(--pp-graph-node-border-width) var(--pp-graph-node-border-style) var(--pp-graph-node-border-color);
+  border-radius: var(--pp-graph-node-radius);
+  background: var(--pp-graph-node-fill);
+  box-shadow: var(--pp-graph-node-shadow);
+  color: var(--pp-graph-node-text);
+  font-family: var(--pp-graph-font);
+  font-size: var(--pp-graph-font-size);
+  line-height: 1.35;
+  text-align: left;
+  text-transform: var(--pp-graph-text-case);
+}
+
+/* The top line: the annotations, such as object. Themes set the marks
+   around them and their case. */
+pp-class-graph .pp-class-card__top {
+  display: flex;
+  min-height: var(--pp-class-card-top-height, auto);
+  align-items: center;
+  gap: 6px;
+  padding: var(--pp-class-card-top-padding, 8px 12px 0);
+  color: var(--pp-diagram-annotation);
+  font-family: var(--pp-class-card-annotation-font, var(--pp-graph-font));
+  font-size: var(--pp-class-card-annotation-size);
+  font-weight: var(--pp-class-card-annotation-weight, normal);
+  line-height: 1.3;
+  text-transform: var(--pp-class-card-annotation-case, none);
+}
+
+pp-class-graph .pp-class-card__annotation::before {
+  content: var(--pp-class-card-annotation-open, "«");
+}
+
+pp-class-graph .pp-class-card__annotation::after {
+  content: var(--pp-class-card-annotation-close, "»");
+}
+
+/* The body holds the name and the rows. A theme can give it a fill and
+   corners, so it reads as a well inside the card. */
+pp-class-graph .pp-class-card__body {
+  display: grid;
+  gap: var(--pp-class-card-body-gap, 0);
+  padding: var(--pp-class-card-body-padding, 0);
+  border-radius: var(--pp-class-card-body-radius, 0);
+  background: var(--pp-class-card-body-fill, transparent);
+}
+
+pp-class-graph .pp-class-card__name {
+  overflow: hidden;
+  padding: var(--pp-class-card-name-padding, var(--pp-class-card-header-padding));
+  border-bottom: var(--pp-class-card-name-rule, var(--pp-graph-node-header-rule));
+  color: var(--pp-diagram-title);
+  font-family: var(--pp-graph-title-font);
+  font-size: var(--pp-class-card-title-size, var(--pp-graph-font-size));
+  font-weight: var(--pp-graph-title-weight);
+  line-height: var(--pp-class-card-title-line-height, 1.35);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__top + .pp-class-card__body .pp-class-card__name {
+  padding-top: var(--pp-class-card-name-gap, 2px);
+}
+
+pp-class-graph .pp-class-card__name:last-child {
+  border-bottom: none;
+}
+
+pp-class-graph .pp-class-card__section + .pp-class-card__section {
+  border-top: var(--pp-class-card-section-rule, var(--pp-graph-node-header-rule));
+}
+
+pp-class-graph :is(.pp-class-card__member, .pp-class-card__more) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: var(--pp-class-card-row-padding);
+  border-bottom: var(--pp-class-card-row-rule, var(--pp-graph-node-row-rule));
+  font-family: var(--pp-class-card-member-font, var(--pp-diagram-font));
+  font-size: var(--pp-class-card-member-size, var(--pp-diagram-font-size));
+  line-height: var(--pp-class-card-member-line-height);
+  white-space: nowrap;
+}
+
+pp-class-graph :is(.pp-class-card__member, .pp-class-card__more):last-child {
+  border-bottom: none;
+}
+
+pp-class-graph .pp-class-card__member--property { color: var(--pp-class-card-member-color, var(--pp-diagram-member)); }
+pp-class-graph .pp-class-card__member--method { color: var(--pp-diagram-method); }
+pp-class-graph .pp-class-card__member--static .pp-class-card__member-name { text-decoration: underline; }
+pp-class-graph .pp-class-card__member--abstract .pp-class-card__member-name { font-style: italic; }
+
+pp-class-graph .pp-class-card__visibility {
+  flex: 0 0 auto;
+  width: 1ch;
+  color: var(--pp-class-card-visibility-color, var(--pp-graph-node-text-muted));
+}
+
+pp-class-graph .pp-class-card__member-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__member-type {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  padding-left: 12px;
+  overflow: hidden;
+  color: var(--pp-class-card-type-color, var(--pp-graph-node-text-muted));
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__more {
+  color: var(--pp-graph-node-text-muted);
+  font-style: italic;
+}
+
+/* The dot before a property: filled when required, a ring when optional.
+   The legend draws the same dot. */
+pp-class-graph .pp-class-card__presence {
+  flex: 0 0 auto;
+  align-self: center;
+  box-sizing: border-box;
+  width: var(--pp-class-card-presence-size);
+  height: var(--pp-class-card-presence-size);
+  border-radius: 50%;
+}
+
+pp-class-graph .pp-class-card__presence--required {
+  background: var(--pp-class-card-required-color, var(--pp-color-primary));
+}
+
+pp-class-graph .pp-class-card__presence--optional {
+  border: var(--pp-class-card-presence-ring-width) solid var(--pp-class-card-optional-color, var(--pp-graph-node-text-muted));
+}
+
+pp-class-graph .pp-class-card__member--required .pp-class-card__member-name {
+  color: var(--pp-class-card-required-name-color, var(--pp-graph-node-text));
+}
+
+pp-class-graph .pp-class-card__member--optional .pp-class-card__member-name {
+  color: var(--pp-class-card-optional-name-color, var(--pp-class-card-member-color, var(--pp-diagram-member)));
+}
+
+pp-class-graph .pp-class-card__member--deprecated .pp-class-card__member-name {
+  color: var(--pp-class-card-deprecated-color, var(--pp-graph-deprecated-color));
+  text-decoration: line-through;
+}
+
+/* Chips: the format, enum values and flags, as small quiet pills. */
+pp-class-graph .pp-class-card__chips {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-self: center;
+  gap: var(--pp-class-card-chip-gap);
+  overflow: hidden;
+}
+
+pp-class-graph .pp-class-card__chip {
+  flex: 0 0 auto;
+  padding: var(--pp-class-card-chip-padding);
+  border: var(--pp-class-card-chip-border, none);
+  border-radius: var(--pp-class-card-chip-radius, var(--pp-graph-badge-radius));
+  background: var(--pp-class-card-chip-background, var(--pp-graph-badge-background));
+  color: var(--pp-class-card-chip-color, var(--pp-graph-node-text-muted));
+  font-family: var(--pp-class-card-chip-font, var(--pp-graph-badge-font));
+  font-size: var(--pp-class-card-chip-font-size);
+  font-weight: var(--pp-class-card-chip-weight, normal);
+  line-height: var(--pp-class-card-chip-line-height);
+  text-transform: none;
+  white-space: nowrap;
+}
+
+pp-class-graph .pp-class-card__chip--enum {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: var(--pp-class-card-chip-max-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+pp-class-graph .pp-class-card__chip--deprecated {
+  color: var(--pp-class-card-deprecated-color, var(--pp-graph-deprecated-color));
+}
+
+/* A type that names another class is a button that looks like a link. */
+pp-class-graph .pp-class-card__member-type--linked {
+  color: var(--pp-class-card-link-color, var(--pp-color-primary));
+}
+
+pp-class-graph .pp-class-card__type-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pp-class-card-link-focus-radius, 2px);
+  background: none;
+  color: var(--pp-class-card-link-color, var(--pp-color-primary));
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+pp-class-graph .pp-class-card__type-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+pp-class-graph .pp-class-card__type-link:focus-visible {
+  outline: var(--pp-class-card-link-focus-outline, 1px solid currentColor);
+  outline-offset: 1px;
+}
+
+pp-class-graph .pp-class-card__link-arrow {
+  margin-left: var(--pp-class-card-link-arrow-gap, 0.3ch);
+}
+
+pp-class-graph :is(.pp-class-card__type-sep, .pp-class-card__type-part) {
+  color: var(--pp-class-card-type-color, var(--pp-graph-node-text-muted));
+}
+
+/* One font per row. The name, the type, a linked type and its arrow set
+   the same family, size, weight and line height here, by name, so a button
+   or a theme rule cannot give one of them another size. */
+pp-class-graph :is(.pp-class-card__visibility, .pp-class-card__member-name, .pp-class-card__member-type,
+  .pp-class-card__type-link, .pp-class-card__link-arrow, .pp-class-card__type-sep, .pp-class-card__type-part) {
+  font-family: var(--pp-class-card-member-font, var(--pp-diagram-font));
+  font-size: var(--pp-class-card-member-size, var(--pp-diagram-font-size));
+  font-weight: var(--pp-class-card-member-weight, normal);
+  line-height: var(--pp-class-card-member-line-height);
+}
+
+/* The card a link panned to. Programmatic focus lands on its body; the
+   highlight is the focus mark. */
+pp-class-graph .pp-class-graph__node-body:focus {
+  outline: none;
+}
+
+pp-class-graph .pp-class-graph__node-body--highlighted > .pp-class-card {
+  border-color: var(--pp-class-card-highlight-color, var(--pp-graph-node-active-color));
+  box-shadow: var(--pp-class-card-highlight-shadow, inset 0 0 0 1px var(--pp-class-card-highlight-color, var(--pp-graph-node-active-color)));
+}
+
+/* The legend: one line at the foot of the graph that explains the row marks.
+   It does not catch the mouse, so a drag can start under it. */
+pp-class-graph .pp-class-graph__legend {
+  position: absolute;
+  bottom: var(--pp-class-graph-legend-inset);
+  left: var(--pp-class-graph-legend-inset);
+  display: flex;
+  align-items: center;
+  gap: var(--pp-class-graph-legend-gap);
+  padding: var(--pp-class-graph-legend-padding);
+  border: var(--pp-class-graph-legend-border, var(--pp-class-graph-label-border, 1px solid var(--pp-graph-node-border-color)));
+  border-radius: var(--pp-class-graph-legend-radius, var(--pp-class-graph-label-radius, var(--pp-graph-badge-radius)));
+  background: var(--pp-class-graph-legend-background, var(--pp-class-graph-label-background, var(--pp-diagram-background)));
+  color: var(--pp-class-graph-legend-color, var(--pp-graph-node-text-muted));
+  font-family: var(--pp-class-graph-legend-font, var(--pp-class-graph-label-font, var(--pp-graph-font)));
+  font-size: var(--pp-class-graph-legend-size);
+  line-height: var(--pp-class-graph-legend-line-height);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+pp-class-graph .pp-class-graph__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+pp-class-graph .pp-class-graph__legend-link {
+  color: var(--pp-class-card-link-color, var(--pp-color-primary));
+}

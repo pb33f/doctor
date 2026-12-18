@@ -5,6 +5,7 @@
 package render
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
+	"github.com/pb33f/doctor/printingpress/internal/textlimit"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 )
 
@@ -19,13 +21,18 @@ import (
 type BreadcrumbItem struct {
 	Label string
 	Href  string
+	// Caps marks a structural crumb (Home, Models, Operations, a section):
+	// it takes the theme's text case (--pp-text-case), so a terminal theme
+	// shows it in capitals and a product theme as written. Crumbs that name
+	// content (a tag, a page) keep their own case.
+	Caps bool
 }
 
 func modelBreadcrumb(page *ppmodel.ModelPage) []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "MODELS", Href: pppaths.ModelsIndexHTML()},
-		{Label: strings.ToUpper(slugToTitle(page.TypeSlug)), Href: pppaths.ModelTypeIndexHTML(page.TypeSlug)},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Models", Href: pppaths.ModelsIndexHTML(), Caps: true},
+		{Label: slugToTitle(page.TypeSlug), Href: pppaths.ModelTypeIndexHTML(page.TypeSlug), Caps: true},
 	}
 }
 
@@ -91,12 +98,15 @@ func shouldRenderAsyncAPITraitProtocols(page *ppmodel.ModelPage) bool {
 
 func operationBreadcrumb(page *ppmodel.OperationPage) []BreadcrumbItem {
 	items := []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "OPERATIONS", Href: pppaths.FileIndexHTML},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Operations", Href: pppaths.FileIndexHTML, Caps: true},
 	}
 	for i, tag := range page.TagPath {
+		if strings.TrimSpace(tag) == "" {
+			continue
+		}
 		item := BreadcrumbItem{Label: tag}
-		if i < len(page.TagSlugs) {
+		if i < len(page.TagSlugs) && page.TagSlugs[i] != "" {
 			item.Href = "tags/" + page.TagSlugs[i] + ".html"
 		}
 		items = append(items, item)
@@ -168,9 +178,9 @@ func operationNavActionLabel(op *ppmodel.NavOperation) string {
 
 func operationRootIDLabel(op *ppmodel.NavOperation) string {
 	if op != nil && op.SpecKind.IsAsyncAPI() {
-		return "OPERATION:"
+		return "Operation:"
 	}
-	return "OPERATION ID:"
+	return "Operation ID:"
 }
 
 func asyncAPIActionName(action string) string {
@@ -220,32 +230,25 @@ func asyncAPIActionLabel(action string) string {
 }
 
 func asyncAPIActionFallbackClass(action string, size string) string {
-	classes := []string{
-		"pp-asyncapi-action",
-		"pp-asyncapi-action-" + asyncAPIActionSize(size),
-	}
-	if name := asyncAPIActionName(action); name != "" {
-		classes = append(classes, "pp-asyncapi-action-"+name)
-	}
-	return strings.Join(classes, " ")
+	return strings.TrimSpace("action " + asyncAPIActionSize(size) + " " + asyncAPIActionName(action))
 }
 
 func contentPageBreadcrumb(page *ppmodel.ContentPage) []BreadcrumbItem {
-	label := "PAGE"
+	label := "Page"
 	if page != nil {
 		switch {
 		case strings.TrimSpace(page.Label) != "":
-			label = strings.ToUpper(strings.TrimSpace(page.Label))
+			label = strings.TrimSpace(page.Label)
 		case strings.TrimSpace(page.Title) != "":
-			label = strings.ToUpper(strings.TrimSpace(page.Title))
+			label = strings.TrimSpace(page.Title)
 		case strings.TrimSpace(page.Slug) != "":
-			label = strings.ToUpper(slugToTitle(pathBaseSlug(page.Slug)))
+			label = slugToTitle(pathBaseSlug(page.Slug))
 		}
 	}
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "GUIDES", Href: pppaths.GuidesIndexHTML()},
-		{Label: label},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Guides", Href: pppaths.GuidesIndexHTML(), Caps: true},
+		{Label: label, Caps: true},
 	}
 }
 
@@ -353,33 +356,33 @@ func isRelativePathBase(base *url.URL) bool {
 // ModelsIndexBreadcrumb builds the breadcrumb for the models index page.
 func ModelsIndexBreadcrumb() []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "MODELS"},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Models", Caps: true},
 	}
 }
 
 // GuidesIndexBreadcrumb builds the breadcrumb for the generated custom content index.
 func GuidesIndexBreadcrumb() []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "GUIDES"},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Guides", Caps: true},
 	}
 }
 
 // ModelTypeIndexBreadcrumb builds the breadcrumb for a model type index page.
 func ModelTypeIndexBreadcrumb(typeName string) []BreadcrumbItem {
 	return []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "MODELS", Href: pppaths.ModelsIndexHTML()},
-		{Label: strings.ToUpper(typeName)},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Models", Href: pppaths.ModelsIndexHTML(), Caps: true},
+		{Label: typeName, Caps: true},
 	}
 }
 
 // TagIndexBreadcrumb builds the breadcrumb for a tag index page using a pre-computed parent map.
 func TagIndexBreadcrumb(tag *ppmodel.NavTag, tagParentMap map[string]*ppmodel.NavTag) []BreadcrumbItem {
 	items := []BreadcrumbItem{
-		{Label: "HOME", Href: pppaths.FileIndexHTML},
-		{Label: "OPERATIONS", Href: pppaths.FileIndexHTML},
+		{Label: "Home", Href: pppaths.FileIndexHTML, Caps: true},
+		{Label: "Operations", Href: pppaths.FileIndexHTML, Caps: true},
 	}
 	var path []*ppmodel.NavTag
 	for cur := tagParentMap[tag.Name]; cur != nil; cur = tagParentMap[cur.Name] {
@@ -453,10 +456,10 @@ func operationNavSections(page *ppmodel.OperationPage) string {
 	if page.RequestBody != nil {
 		sections = append(sections, navSection{operationContentSectionTitle(page), "section-request-body"})
 	}
-	if page.ResponsesJSON != "" {
+	if len(page.Responses) > 0 || len(page.CommonHeaders) > 0 {
 		sections = append(sections, navSection{"Responses", "section-responses"})
 	}
-	if page.ParametersJSON != "" {
+	if len(page.Parameters) > 0 {
 		sections = append(sections, navSection{"Parameters", "section-parameters"})
 	}
 	if page.CurlJSON != "" {
@@ -471,7 +474,7 @@ func operationNavSections(page *ppmodel.OperationPage) string {
 	if page.PathExtensionsJSON != "" {
 		sections = append(sections, navSection{"Path Extensions", "section-path-extensions"})
 	}
-	if page.CallbacksJSON != "" {
+	if len(page.Callbacks) > 0 {
 		sections = append(sections, navSection{"Callbacks", "section-callbacks"})
 	}
 	if page.ExternalDoc != nil {
@@ -509,14 +512,7 @@ func codeSampleHighlightedHTML(sample *ppmodel.CodeSample) string {
 }
 
 func truncateDesc(desc string, maxLen int) string {
-	desc = strings.TrimSpace(singleLine(desc))
-	if len(desc) <= maxLen {
-		return desc
-	}
-	if maxLen <= 3 {
-		return desc[:maxLen]
-	}
-	return desc[:maxLen-3] + "..."
+	return textlimit.WithEllipsis(singleLine(desc), maxLen)
 }
 
 func singleLine(s string) string {
@@ -532,4 +528,13 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+// MustJSON encodes v as JSON, or "{}" when it cannot be encoded.
+func MustJSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
 }

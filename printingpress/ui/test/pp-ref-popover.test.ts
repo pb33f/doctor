@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import '../src/components/shared/ref-popover.js';
+import {PpRefPopover} from '../src/components/shared/ref-popover.js';
 import {
   resetRegistry,
   seedCachedSchemaModels,
@@ -15,8 +15,21 @@ describe('pp-ref-popover', () => {
   });
 
   afterEach(() => {
+    document.body.replaceChildren();
     vi.useRealTimers();
     resetRegistry();
+  });
+
+  it('preserves the exact inline type when the reference becomes interactive', async () => {
+    const type = document.createElement('span');
+    const ref = new PpRefPopover();
+    const link = document.createElement('a');
+    link.textContent = 'Parcel';
+    ref.append(link);
+    type.append('Array<', ref, '>');
+    document.body.append(type);
+    await ref.updateComplete;
+    expect(type.textContent).toBe('Array<Parcel>');
   });
 
   it('shows a popover when hovering a slotted schema reference link', async () => {
@@ -66,10 +79,10 @@ describe('pp-ref-popover', () => {
     await vi.advanceTimersByTimeAsync(300);
     await el.updateComplete;
 
-    expect(el.shadowRoot?.querySelector('sl-popup')).toBeTruthy();
-    expect(el.shadowRoot?.querySelector('.pp-ref-popover-content')).toBeTruthy();
-    expect(el.shadowRoot?.querySelector('pp-icon-title')?.getAttribute('heading')).toBe('Note');
-    const schemaProps = el.shadowRoot?.querySelector('pp-schema-properties');
+    expect(el.querySelector('wa-popup')).toBeTruthy();
+    expect(el.querySelector('.pp-ref-popover-content')).toBeTruthy();
+    expect(el.querySelector('pp-icon-title')?.getAttribute('heading')).toBe('Note');
+    const schemaProps = el.querySelector('pp-schema-properties');
     expect(schemaProps?.hasAttribute('compact')).toBe(true);
     expect(schemaProps?.hasAttribute('condensed')).toBe(true);
     expect(schemaProps?.hasAttribute('constrained')).toBe(true);
@@ -125,7 +138,7 @@ describe('pp-ref-popover', () => {
     await vi.advanceTimersByTimeAsync(300);
     await el.updateComplete;
 
-    const popupContent = el.shadowRoot?.querySelector('.pp-ref-popover-content') as HTMLElement | null;
+    const popupContent = el.querySelector('.pp-ref-popover-content') as HTMLElement | null;
     expect(popupContent).toBeTruthy();
 
     anchor.dispatchEvent(new MouseEvent('mouseleave', {bubbles: true, composed: true}));
@@ -135,11 +148,11 @@ describe('pp-ref-popover', () => {
     await vi.advanceTimersByTimeAsync(450);
     await el.updateComplete;
 
-    expect(el.shadowRoot?.querySelector('sl-popup')).toBeTruthy();
-    expect(el.shadowRoot?.querySelector('.pp-ref-popover-content')).toBeTruthy();
+    expect(el.querySelector('wa-popup')).toBeTruthy();
+    expect(el.querySelector('.pp-ref-popover-content')).toBeTruthy();
   });
 
-  it('grows the popover shell to fit wide rendered schema content', async () => {
+  it('opens at the theme width and keeps it while wide content renders', async () => {
     const registry: Record<string, RegistryEntry> = {
       'schemas/Note': {
         name: 'Note',
@@ -182,44 +195,15 @@ describe('pp-ref-popover', () => {
     await vi.advanceTimersByTimeAsync(300);
     await el.updateComplete;
 
-    const popupContent = el.shadowRoot?.querySelector('.pp-ref-popover-content') as HTMLElement | null;
+    const popupContent = el.querySelector('.pp-ref-popover-content') as HTMLElement | null;
     expect(popupContent).toBeTruthy();
 
-    Object.defineProperty(window, 'innerWidth', {value: 1000, configurable: true});
-    Object.defineProperty(popupContent, 'scrollWidth', {value: 880, configurable: true});
-    popupContent!.getBoundingClientRect = () => ({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      right: 650,
-      bottom: 400,
-      width: 650,
-      height: 400,
-      toJSON: () => ({}),
-    });
-
-    (el as any).measurePopoverWidth();
-    await el.updateComplete;
-
-    expect(popupContent?.getAttribute('style')).toContain('--ref-popover-width: 880px');
-
+    // Wide content must not resize the shell: no width is written on it,
+    // so the theme's --ref-popover-width holds from the first frame.
     Object.defineProperty(popupContent, 'scrollWidth', {value: 940, configurable: true});
-    popupContent!.getBoundingClientRect = () => ({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      right: 880,
-      bottom: 400,
-      width: 880,
-      height: 400,
-      toJSON: () => ({}),
-    });
-
-    (el as any).measurePopoverWidth();
+    await vi.advanceTimersByTimeAsync(100);
     await el.updateComplete;
-
-    expect(popupContent?.getAttribute('style')).toContain('--ref-popover-width: 940px');
+    expect(popupContent?.getAttribute('style') ?? '').not.toContain('--ref-popover-width');
+    expect(el.querySelector('.pp-ref-popover-content')).toBe(popupContent);
   });
 });

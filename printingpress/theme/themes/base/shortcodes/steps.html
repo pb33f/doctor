@@ -1,0 +1,9 @@
+{{/* steps: numbered step children, each with a title. */}}
+<ol class="pp-steps">
+	{{range .Children}}
+		<li class="pp-step">
+			{{with .Get "title"}}<p class="pp-step-title">{{.}}</p>{{end}}
+			<div class="pp-step-body">{{.Inner}}</div>
+		</li>
+	{{end}}
+</ol>

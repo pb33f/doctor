@@ -1,0 +1,4 @@
+name: corporate
+extends: simple
+palettes: [light, dark]
+css: [corporate.css, corporate-docs.css]

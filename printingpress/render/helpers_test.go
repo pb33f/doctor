@@ -1,6 +1,7 @@
 package render
 
 import (
+	"strings"
 	"testing"
 
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
@@ -95,8 +96,8 @@ func TestSharedAssetHref(t *testing.T) {
 		{
 			name:               "nested shared base strips static prefix",
 			sharedAssetBaseURL: "/ppress/static/v1/",
-			href:               "static/shoelace/assets/icons/x.svg",
-			want:               "/ppress/static/v1/shoelace/assets/icons/x.svg",
+			href:               "static/icons/x.svg",
+			want:               "/ppress/static/v1/icons/x.svg",
 		},
 		{
 			name:               "non-static asset falls back to document asset base",
@@ -399,5 +400,60 @@ func TestOperationDocHref(t *testing.T) {
 				t.Fatalf("OperationDocHref(%q, %q) = %q, want %q", tt.baseURL, tt.href, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestOperationNavSectionsUsesCollectedSections(t *testing.T) {
+	page := &ppmodel.OperationPage{
+		Responses:  []*ppmodel.ResponseInfo{{StatusCode: "200"}},
+		Parameters: []*ppmodel.ParameterInfo{{Name: "limit", In: "query"}},
+		Callbacks:  []*ppmodel.CallbackInfo{{Name: "notify"}},
+	}
+	const want = `[{"label":"Responses","id":"section-responses"},{"label":"Parameters","id":"section-parameters"},{"label":"Callbacks","id":"section-callbacks"}]`
+	if got := operationNavSections(page); got != want {
+		t.Fatalf("sections = %s, want %s", got, want)
+	}
+}
+
+func TestSpecURLRejectsASCIIControls(t *testing.T) {
+	for i := 0; i <= 0x7f; i++ {
+		if i >= 0x20 && i != 0x7f {
+			continue
+		}
+		for _, raw := range []string{string(rune(i)) + "https://docs.example.org", "docs/" + string(rune(i)) + "file"} {
+			if got := SpecURL(raw); got != "#" {
+				t.Errorf("SpecURL(%q) = %q, want #", raw, got)
+			}
+		}
+	}
+	for _, raw := range []string{"kafka://events.example.org", "mqtt://events.example.org", "https://docs.example.org", "/help/file%20name"} {
+		if got := SpecURL(raw); string(got) != raw {
+			t.Errorf("SpecURL(%q) = %q", raw, got)
+		}
+	}
+}
+
+func TestTruncateDescPreservesRunes(t *testing.T) {
+	for _, tc := range []struct {
+		desc  string
+		limit int
+		want  string
+	}{
+		{"résumé", 6, "résumé"},
+		{"🕊️ pigeons", 5, "🕊️..."},
+		{"東京駅案内", 2, "東京"},
+		{"hello world", 7, "hell..."},
+		{"hello", 0, ""},
+	} {
+		if got := truncateDesc(tc.desc, tc.limit); got != tc.want {
+			t.Errorf("truncateDesc(%q, %d) = %q, want %q", tc.desc, tc.limit, got, tc.want)
+		}
+	}
+}
+
+func TestModelIconMarkupEscapesAttributes(t *testing.T) {
+	got := modelIconMarkup("object", `1"`, "red&blue", "")
+	if strings.Count(got, "1&#34;") != 2 || strings.Count(got, "red&amp;blue") != 2 {
+		t.Fatalf("unexpected attributes: %s", got)
 	}
 }
