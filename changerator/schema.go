@@ -42,21 +42,19 @@ func (t *Changerator) visitSchema(ctx context.Context, schema *v3.Schema, inside
 				if ch == nil {
 					continue
 				}
-				if indexed, ok := any(ch).(interface{ CompositionIndex() (int, bool) }); ok {
-					i, found := indexed.CompositionIndex()
-					if allOf && !insideSibling && found && i == 0 && hasNormalizedSiblings(schema) {
-						// Doctor reads the authored schema. The first synthetic
-						// branch has no separate path or graph node.
-						ensureSchemaChangeNode(schema)
-						t.visitSchema(context.WithValue(ctx, v3.Context, ch), schema, true)
-						continue
-					}
-					if found && i >= 0 && i < len(branches) && branches[i] != nil {
-						processSchema(ch, branches[i].SchemaForRead())
-						continue
-					}
+				i, found := ch.CompositionIndex()
+				if allOf && !insideSibling && found && hasNormalizedSiblings(schema) {
+					// Both the sibling mapping and its synthetic reference
+					// belong to this schema. Authored allOf begins inside it.
+					ensureSchemaChangeNode(schema)
+					t.visitSchema(context.WithValue(ctx, v3.Context, ch), schema, true)
+					continue
 				}
-				// Older libopenapi releases only expose the changed objects.
+				if found && i >= 0 && i < len(branches) && branches[i] != nil {
+					processSchema(ch, branches[i].SchemaForRead())
+					continue
+				}
+				// A caller-built report can lack a branch index.
 				ProcessSlice(ctx, ch, t)
 			}
 		}

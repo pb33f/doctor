@@ -321,6 +321,9 @@ func parameterChangeName(change *model.ParameterChanges) string {
 }
 
 func parameterChangeIn(change *model.ParameterChanges) string {
+	if change != nil && change.In != "" {
+		return change.In
+	}
 	if change == nil || change.PropertyChanges == nil {
 		return ""
 	}

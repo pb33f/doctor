@@ -172,3 +172,21 @@ paths:
 		require.Equal(t, map[string]string{"8": path + "[0].schema", "9": path + "[1].schema"}[row.New], row.Path)
 	}
 }
+
+func TestRemovalFromSecondSameNameParameter(t *testing.T) {
+	const spec = `openapi: 3.1.0
+info: {title: Ledger, version: '1'}
+paths:
+  /ledger:
+    post:
+      parameters:
+        - {in: query, name: amount, schema: {type: string}}
+        - {in: header, name: amount, schema: {type: string, description: units}, x-tier: beta}
+      responses: {'204': {description: saved}}
+`
+	for _, field := range []string{", description: units", ", x-tier: beta"} {
+		_, changes := buildComparisonGraph(t, spec, strings.Replace(spec, field, "", 1))
+		require.Len(t, changes.GetAllChanges(), 1)
+		require.Contains(t, changes.GetAllChanges()[0].Path, ".parameters[1]")
+	}
+}

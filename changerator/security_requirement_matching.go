@@ -5,6 +5,7 @@ package changerator
 
 import (
 	v3 "github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/what-changed/model"
 )
 
@@ -17,7 +18,7 @@ func matchSecurityRequirementChange(
 		return nil
 	}
 
-	if requirement := matchSecurityRequirementByLine(requirements, change, preferredIndex); requirement != nil {
+	if requirement := matchSecurityRequirementByLine(requirements, change); requirement != nil {
 		return requirement
 	}
 
@@ -49,7 +50,6 @@ func matchSecurityRequirementChange(
 func matchSecurityRequirementByLine(
 	requirements []*v3.SecurityRequirement,
 	change *model.SecurityRequirementChanges,
-	preferredIndex int,
 ) *v3.SecurityRequirement {
 	lines := collectSecurityRequirementLines(change)
 	if len(lines) == 0 {
@@ -70,10 +70,15 @@ func matchSecurityRequirementByLine(
 		}
 
 		if len(matches) > 1 {
-			if requirement := securityRequirementAt(requirements, preferredIndex); requirement != nil {
+			// In minified JSON every scheme can share a line. Match the
+			// revised scope by column, then fall back to scheme names.
+			for _, item := range change.GetAllChanges() {
+				if item == nil || item.Context == nil || item.Context.NewLine == nil || *item.Context.NewLine != line || item.Context.NewColumn == nil {
+					continue
+				}
 				for _, match := range matches {
-					if match == requirement {
-						return requirement
+					if containsSecurityPosition(match.Value.GoLow().GetRootNode(), line, *item.Context.NewColumn) {
+						return match
 					}
 				}
 			}
@@ -81,6 +86,21 @@ func matchSecurityRequirementByLine(
 	}
 
 	return nil
+}
+
+func containsSecurityPosition(node *yaml.Node, line, column int) bool {
+	if node == nil {
+		return false
+	}
+	if node.Line == line && node.Column == column {
+		return true
+	}
+	for _, child := range node.Content {
+		if containsSecurityPosition(child, line, column) {
+			return true
+		}
+	}
+	return false
 }
 
 func collectSecurityRequirementLines(change *model.SecurityRequirementChanges) []int {
