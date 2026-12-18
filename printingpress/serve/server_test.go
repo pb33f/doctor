@@ -80,6 +80,8 @@ func TestStaticServerArchiveExportMethods(t *testing.T) {
 func TestStaticServerArchiveExportSkipsNestedDiagnosticsPayloads(t *testing.T) {
 	dir := t.TempDir()
 	writeArchiveTestFile(t, dir, "index.html", "catalog")
+	writeArchiveTestFile(t, dir, "help/diagnostics.html", "catalog guide")
+	writeArchiveTestFile(t, dir, "services/users/versions/v1/specs/users-api/help/diagnostics.html", "API guide")
 	writeArchiveTestFile(t, dir, "services/users/versions/v1/specs/users-api/index.html", "entry")
 	writeArchiveTestFile(t, dir, "services/users/versions/v1/specs/users-api/diagnostics.html", "diagnostics")
 	writeArchiveTestFile(t, dir, "services/users/versions/v1/specs/users-api/data/pages/diagnostics.js", "globalThis.__PP_PAGE_DATA__ = {};")
@@ -99,6 +101,8 @@ func TestStaticServerArchiveExportSkipsNestedDiagnosticsPayloads(t *testing.T) {
 	require.NoError(t, err)
 
 	names := zipArchiveNames(zr)
+	assert.Contains(t, names, "help/diagnostics.html")
+	assert.Contains(t, names, "services/users/versions/v1/specs/users-api/help/diagnostics.html")
 	assert.Contains(t, names, "services/users/versions/v1/specs/users-api/index.html")
 	assert.Contains(t, names, "services/users/versions/v1/specs/users-api/data/pages/root.js")
 	assert.NotContains(t, names, "services/users/versions/v1/specs/users-api/diagnostics.html")

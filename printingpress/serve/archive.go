@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 )
 
 // ArchiveExportEndpoint is the local preview endpoint used to download a
@@ -263,9 +265,12 @@ func skipServedArchiveFile(rel string, includeDiagnostics bool) bool {
 	}
 	clean := strings.TrimPrefix(path.Clean("/"+rel), "/")
 	base := path.Base(clean)
-	return base == "diagnostics.html" ||
-		base == "diagnostics-orphans.json" ||
-		servedArchiveDiagnosticsPayload(clean)
+	if base == pppaths.FileDiagnosticsHTML {
+		// Only the site and spec roots own reports. A nested guide can have the same name.
+		specRoot, _ := path.Match(pppaths.AggregateSpecDir("*", "*", "*"), path.Dir(clean))
+		return clean == pppaths.FileDiagnosticsHTML || specRoot
+	}
+	return base == "diagnostics-orphans.json" || servedArchiveDiagnosticsPayload(clean)
 }
 
 func servedArchiveDiagnosticsPayload(clean string) bool {
