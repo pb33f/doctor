@@ -1,4 +1,4 @@
-// Copyright 2026 Princess B33f Heavy Industries / Dave Shanley
+// Copyright 2026 Princess Beef Heavy Industries, LLC / Dave Shanley
 // SPDX-License-Identifier: Apache-2.0
 
 package changerator
@@ -142,4 +142,59 @@ components:
 			require.Equal(t, "$.paths['/orders'].post.requestBody.content['application/json'].schema", ch.Path, sibling)
 		}
 	}
+}
+
+func TestExternalEditsShareTheirDefinitionOwner(t *testing.T) {
+	const api = `openapi: 3.1.0
+info: {title: Ledger, version: '1'}
+paths:
+  /orders:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Order'}
+      responses: {'204': {description: saved}}
+components:
+  schemas:
+    Order:
+      type: object
+      properties:
+        item: {$ref: './item.yaml#/components/schemas/Thing'}
+`
+	build := func(content string) *model.DrDocument {
+		cfg := datamodel.NewDocumentConfiguration()
+		cfg.BasePath = t.TempDir()
+		cfg.SpecFilePath = filepath.Join(cfg.BasePath, "api.yaml")
+		cfg.AllowFileReferences = true
+		src := "openapi: 3.1.0\ninfo: {title: Item, version: '1'}\npaths: {}\ncomponents:\n  schemas:\n    Thing: " + content
+		require.NoError(t, os.WriteFile(filepath.Join(cfg.BasePath, "item.yaml"), []byte(src), 0600))
+		d, err := libopenapi.NewDocumentWithConfiguration([]byte(api), cfg)
+		require.NoError(t, err)
+		t.Cleanup(d.Release)
+		v, err := d.BuildV3Model()
+		require.NoError(t, err)
+		dr := model.NewDrDocumentAndGraph(v)
+		t.Cleanup(dr.Release)
+		return dr
+	}
+	left := build("{type: object, maxProperties: 10, required: [x], properties: {y: {type: string, enum: [a,b]}}}")
+	right := build("{type: object, maxProperties: 9, required: [x,y], properties: {y: {type: string, enum: [a]}}}")
+	c := NewChangerator(&ChangeratorConfig{LeftDrDoc: left.V3Document, RightDrDoc: right.V3Document, Doctor: right})
+	report := c.Changerate()
+	require.Equal(t, 3, report.TotalChanges())
+	require.Len(t, c.Changes, 3)
+	var owners []string
+	for _, node := range right.Nodes {
+		for _, group := range node.GetChanges() {
+			for _, edit := range group.GetPropertyChanges() {
+				require.Contains(t, edit.SchemaResource, "item.yaml")
+				owners = append(owners, node.Id)
+			}
+		}
+	}
+	require.Len(t, owners, 3)
+	require.NotEqual(t, "$", owners[0])
+	require.Equal(t, owners[0], owners[1])
+	require.Equal(t, owners[0], owners[2])
 }

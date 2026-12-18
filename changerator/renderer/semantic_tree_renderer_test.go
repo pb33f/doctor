@@ -257,3 +257,22 @@ func TestGroupedStatisticsCountEdits(t *testing.T) {
 	require.Equal(t, 2, tree.statsByNode[root].total)
 	require.Equal(t, 1, tree.statsByNode[root].breaking)
 }
+
+func TestExternalLeavesIdentifySourcesAtEqualPositions(t *testing.T) {
+	root := &v3.Node{Id: "$", Label: "Document", Type: "document"}
+	one := &wcModel.Change{Path: "$", SchemaResource: "first.yaml", Breaking: true, Property: "maximum", ChangeType: wcModel.Modified, Original: "10", New: "9", Context: &wcModel.ChangeContext{NewLine: new(5), NewColumn: new(10)}}
+	two := *one
+	two.SchemaResource = "other.yaml"
+	rows := []*wcModel.Change{one, &two}
+	root.AppendChange(&mockChanged{changes: rows})
+	for _, lines := range []bool{true, false} {
+		renderer := NewSemanticTreeRenderer(root, rows, &TreeConfig{ShowLineNumbers: lines})
+		view := renderer.Render()
+		highlights := strings.Join(renderer.Highlights(8), " ")
+		require.Contains(t, highlights, "first.yaml")
+		require.Contains(t, highlights, "other.yaml")
+		require.Contains(t, view, "first.yaml")
+		require.Contains(t, view, "other.yaml")
+		require.Equal(t, 2, strings.Count(view, "maximum"))
+	}
+}

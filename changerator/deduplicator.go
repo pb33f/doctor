@@ -4,10 +4,7 @@
 package changerator
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"fmt"
-
+	"github.com/pb33f/doctor/changerator/renderer"
 	v3 "github.com/pb33f/doctor/model/high/v3"
 	whatChanged "github.com/pb33f/libopenapi/what-changed"
 	"github.com/pb33f/libopenapi/what-changed/model"
@@ -67,33 +64,7 @@ func (d *ChangeDeduplicator) GenerateChangeHash(change *model.Change) string {
 
 // generateChangeHash is the standalone hash computation, usable without a ChangeDeduplicator.
 func generateChangeHash(change *model.Change) string {
-	h := sha256.New()
-	if change.SchemaResource != "" {
-		fmt.Fprintf(h, "%q/%q/%q/%q/", change.SchemaResource, change.Path, change.OriginalEncoded, change.NewEncoded)
-	}
-
-	h.Write([]byte(fmt.Sprintf("%s:%d:%s:%s",
-		change.Property,
-		change.ChangeType,
-		change.Original,
-		change.New)))
-
-	if change.Context != nil {
-		h.Write([]byte(change.Context.DocumentLocation))
-		if change.Context.NewLine != nil && change.Context.NewColumn != nil {
-			h.Write([]byte(fmt.Sprintf(":%d:%d",
-				*change.Context.NewLine,
-				*change.Context.NewColumn)))
-		} else if change.Context.OriginalLine != nil && change.Context.OriginalColumn != nil {
-			// removals have no new position, so only the original one tells them apart.
-			// it is not used otherwise: objects moved to one reference share a new position.
-			h.Write([]byte(fmt.Sprintf(":%d:%d",
-				*change.Context.OriginalLine,
-				*change.Context.OriginalColumn)))
-		}
-	}
-
-	return hex.EncodeToString(h.Sum(nil))
+	return renderer.IdentityOf(change).Hash()
 }
 
 // RegisterNode registers a node and its parent in the hierarchy map.
@@ -197,14 +168,8 @@ func (d *ChangeDeduplicator) GetUniqueChangesForNode(nodeId string) []*model.Cha
 // GetAllUniqueChanges returns all unique changes across the entire document.
 func (d *ChangeDeduplicator) GetAllUniqueChanges() []*model.Change {
 	changes := make([]*model.Change, 0, len(d.seen))
-	seen := make(map[string]bool, len(d.seen))
-
 	for _, dc := range d.seen {
-		hash := d.GenerateChangeHash(dc.change)
-		if !seen[hash] {
-			changes = append(changes, dc.change)
-			seen[hash] = true
-		}
+		changes = append(changes, dc.change)
 	}
 	return changes
 }
