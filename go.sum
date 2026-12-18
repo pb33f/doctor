@@ -90,8 +90,8 @@ github.com/pb33f/jsonschema/v6 v6.0.3 h1:TMIkE1xCmnF8Cy+anIBs+r4ASfGtwzfFxYsrrIn
 github.com/pb33f/jsonschema/v6 v6.0.3/go.mod h1:cYPShw+w1Jrs0YgpE2rk1FLdIAsKfWcotv/54G6ddFo=
 github.com/pb33f/libasyncapi v0.0.6 h1:csDUT7D9RyStvgPnenvbIi5BOBT/uTKRRicPttMdffY=
 github.com/pb33f/libasyncapi v0.0.6/go.mod h1:OcM42Lo3J4F9Tz55RZIOxcAubOv1BGRg9gy8Sp36skk=
-github.com/pb33f/libopenapi v0.45.6-0.20261218152549-daa7a081f303 h1:CcMmN7v46QRIWOcweVaJ8svIYTWwyv+Oc1g7Xw02Trc=
-github.com/pb33f/libopenapi v0.45.6-0.20261218152549-daa7a081f303/go.mod h1:qc4yBbHIBbkKuPdxBCe10I1jUoTJ+/KY8jzyZZljhlk=
+github.com/pb33f/libopenapi v0.45.6-0.20261218154556-39d09334adfe h1:AU7dFCBuL8F2vYy/nLdqJ6s8km7SYTW0iFd9v0J/P6Y=
+github.com/pb33f/libopenapi v0.45.6-0.20261218154556-39d09334adfe/go.mod h1:qc4yBbHIBbkKuPdxBCe10I1jUoTJ+/KY8jzyZZljhlk=
 github.com/pb33f/ordered-map/v2 v2.3.2 h1:wDyaZ2Pv9QLh64X4utCeD5Zoi9nIv2aW3lwv172O5PQ=
 github.com/pb33f/ordered-map/v2 v2.3.2/go.mod h1:1OhFrXu3OYw3kM+FXF+Ug3ugmmZ9LE8z0JfQMLvtV0w=
 github.com/pb33f/testify v0.1.1 h1:mnHe7uxKt8dyNYEGUspow72VjD264DB5rOJq4bz5tJw=
