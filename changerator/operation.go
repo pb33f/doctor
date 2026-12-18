@@ -108,24 +108,7 @@ func (t *Changerator) VisitOperation(ctx context.Context, obj *v3.Operation) {
 			}
 		}
 
-		if len(changes.SecurityRequirementChanges) > 0 {
-			if len(obj.Security) > 0 {
-				for i := range changes.SecurityRequirementChanges {
-					requirement := matchSecurityRequirementChange(obj.Security, changes.SecurityRequirementChanges[i], i)
-					if requirement == nil {
-						if i >= len(obj.Security) || obj.Security[i] == nil {
-							continue
-						}
-						requirement = obj.Security[i]
-					}
-					nCtx = context.WithValue(ctx, v3.Context, changes.SecurityRequirementChanges[i])
-					requirement.Travel(nCtx, t)
-				}
-			} else {
-				nCtx = context.WithValue(ctx, v3.Context, changes.SecurityRequirementChanges)
-				PushChangesFromSlice(nCtx, obj, []*model.SecurityRequirementChanges{}, "", "")
-			}
-		}
+		t.visitRequirements(ctx, obj, obj.Security, changes.SecurityRequirementChanges)
 
 		if changes.ExternalDocChanges != nil && obj.ExternalDocs != nil {
 			nCtx = context.WithValue(ctx, v3.Context, changes.ExternalDocChanges)

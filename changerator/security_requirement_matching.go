@@ -4,10 +4,37 @@
 package changerator
 
 import (
+	"context"
+	"fmt"
 	v3 "github.com/pb33f/doctor/model/high/v3"
 	"github.com/pb33f/go-yaml"
+	"github.com/pb33f/libopenapi/datamodel/low/base"
 	"github.com/pb33f/libopenapi/what-changed/model"
 )
+
+func (t *Changerator) visitRequirements(ctx context.Context, owner v3.Foundational, requirements []*v3.SecurityRequirement, changes []*model.SecurityRequirementChanges) {
+	for i, change := range changes {
+		if change == nil {
+			continue
+		}
+		child := context.WithValue(ctx, v3.Context, change)
+		if rows := change.GetAllChanges(); len(rows) == 1 && rows[0] != nil {
+			row := rows[0]
+			if _, whole := row.OriginalObject.(*base.SecurityRequirement); whole && row.ChangeType == model.ObjectRemoved && row.SecurityRequirementIndex != nil {
+				// There is no revised slot to visit. Attach to the parent and
+				// retain the old path, even if another alternative took its index.
+				path := fmt.Sprintf("%s.security[%d]", owner.GenerateJSONPath(), *row.SecurityRequirementIndex)
+				PushChangesWithOverride(child, owner, change, "securityRequirement", path)
+				continue
+			}
+		}
+		if requirement := matchSecurityRequirementChange(requirements, change, i); requirement != nil {
+			requirement.Travel(child, t)
+		} else {
+			PushChangesWithOverride(child, owner, change, "", "")
+		}
+	}
+}
 
 func matchSecurityRequirementChange(
 	requirements []*v3.SecurityRequirement,
@@ -18,6 +45,15 @@ func matchSecurityRequirementChange(
 		return nil
 	}
 
+	// Scope removals have no revised line. Prefer the comparator's
+	// paired requirement even when alternatives use the same scheme.
+	for _, item := range change.GetAllChanges() {
+		if item != nil && item.SecurityRequirementIndex != nil {
+			if r := securityRequirementAt(requirements, *item.SecurityRequirementIndex); r != nil {
+				return r
+			}
+		}
+	}
 	if requirement := matchSecurityRequirementByLine(requirements, change); requirement != nil {
 		return requirement
 	}
