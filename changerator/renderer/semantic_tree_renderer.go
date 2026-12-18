@@ -320,8 +320,8 @@ func semanticChangeKey(change *wcModel.Change) string {
 	if change == nil {
 		return ""
 	}
-	if compositionMember(change) {
-		return fmt.Sprintf("%q/%q/%q/%d/%+v", change.SchemaResource, change.Path, change.Property, change.ChangeType, changeKey(change).position)
+	if compositionMember(change) || change.ParameterIn != "" {
+		return IdentityOf(change).Hash()
 	}
 	// Keep typed enum members separate. A removal and an addition can
 	// display the same scalar text but have different types and locations.
@@ -423,7 +423,7 @@ func semanticChangeFingerprint(change *wcModel.Change) string {
 	if change == nil {
 		return ""
 	}
-	if change.SchemaResource != "" || compositionMember(change) {
+	if change.SchemaResource != "" || compositionMember(change) || change.ParameterIn != "" {
 		return semanticChangeKey(change)
 	}
 	var originalObject, newObject string
@@ -456,6 +456,10 @@ func semanticPropertyLabel(node *v3.Node, change *wcModel.Change, rawChanges []*
 	}
 
 	switch {
+	case change.ParameterIn != "":
+		return change.ParameterIn + " " + firstNonEmpty(change.New, change.Original)
+	case change.TupleIndex != nil:
+		return fmt.Sprintf("%s[%d]", change.Property, *change.TupleIndex)
 	case node != nil && node.Type == "responses" && change.Property == "codes":
 		if label := firstNonEmpty(change.New, change.Original); label != "" {
 			return label
@@ -945,6 +949,9 @@ func (sr *SemanticTreeRenderer) renderLeaf(sb *strings.Builder, leaf *SemanticLe
 		sb.WriteString(leaf.text)
 	}
 
+	if leaf.change != nil && leaf.change.SchemaResource != "" {
+		sb.WriteString(sr.colors.LocationInfo(" [" + leaf.change.SchemaResource + "]"))
+	}
 	if sr.config.ShowLineNumbers && leaf.line > 0 {
 		sb.WriteString(sr.colors.LocationInfo(fmt.Sprintf(" (%d:%d)", leaf.line, leaf.column)))
 	}
@@ -1021,6 +1028,9 @@ func (sr *SemanticTreeRenderer) highlightText(leaf *SemanticLeaf) string {
 		}
 	}
 	parts = append(parts, leaf.text)
+	if leaf.change != nil && leaf.change.SchemaResource != "" {
+		parts = append(parts, "["+leaf.change.SchemaResource+"]")
+	}
 	return strings.Join(parts, " ")
 }
 

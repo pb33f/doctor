@@ -34,7 +34,6 @@ type Changerator struct {
 	Changes      []*whatChangedModel.Change
 	tmpEdges     []*v3.Edge
 	tmpNodes     []*v3.Node
-	seen         map[string]*whatChangedModel.Change
 
 	// Deduplicator handles change deduplication across the hierarchy
 	Deduplicator *ChangeDeduplicator
@@ -42,6 +41,7 @@ type Changerator struct {
 	// ParameterNames maps a parameter's full JSONPath (e.g., "$.paths['/pets'].get.parameters[0]")
 	// to its stable key. Unique names use the display name. A name shared
 	// across locations includes its location, for example "header=id".
+	// A literal name that could collide with such a key is also qualified.
 	ParameterNames map[string]string
 
 	// For context extraction
@@ -64,56 +64,14 @@ const NodeChannel string = "node-channel"
 const NodeIndex string = "node-index"
 
 func NewChangerator(config *ChangeratorConfig) *Changerator {
-	seen := make(map[string]*whatChangedModel.Change)
 	return &Changerator{
 		Config:          config,
-		seen:            seen,
 		Deduplicator:    NewChangeDeduplicator(),
 		rightDocContent: config.RightDocContent,
 	}
 }
 
-// generateChangeLocationHash creates a hash from a change's context location.
-// This is used to detect duplicate changes at the same location.
-func (t *Changerator) generateChangeLocationHash(ctx *whatChangedModel.ChangeContext) string {
-	if ctx == nil {
-		return ""
-	}
-
-	var a, b, c, d int
-	if ctx.OriginalLine != nil {
-		a = *ctx.OriginalLine
-	}
-	if ctx.OriginalColumn != nil {
-		b = *ctx.OriginalColumn
-	}
-	if ctx.NewLine != nil {
-		c = *ctx.NewLine
-	}
-	if ctx.NewColumn != nil {
-		d = *ctx.NewColumn
-	}
-
-	return fmt.Sprintf("%d:%d:%d:%d", a, b, c, d)
-}
-
-// processChangeWithDedup processes a change and returns true if it should be kept (unique).
-// Returns false if the change is a duplicate.
-func (t *Changerator) processChangeWithDedup(ch *whatChangedModel.Change) bool {
-	hash := t.generateChangeLocationHash(ch.Context)
-
-	if hash == "" {
-		return true
-	}
-
-	if _, ok := t.seen[hash]; ok {
-		return false
-	}
-
-	t.seen[hash] = ch
-	return true
-}
-
+// Changerate compares both documents and places each edit on the revised graph.
 func (t *Changerator) Changerate() *whatChangedModel.DocumentChanges {
 
 	// get high-level left and right docs
@@ -146,13 +104,6 @@ func (t *Changerator) Changerate() *whatChangedModel.DocumentChanges {
 				continue
 			}
 
-			for _, c := range val.node.GetChanges() {
-				for _, ch := range c.GetAllChanges() {
-					if t.processChangeWithDedup(ch) {
-						t.Changes = append(t.Changes, ch)
-					}
-				}
-			}
 			t.mutex.Lock()
 			t.ChangedNodes = append(t.ChangedNodes, val.node)
 			t.mutex.Unlock()
@@ -176,13 +127,6 @@ func (t *Changerator) Changerate() *whatChangedModel.DocumentChanges {
 		go func() {
 			for val := range t.NodeChan {
 				if val.node != nil && len(val.node.GetChanges()) > 0 {
-					for _, q := range val.node.GetChanges() {
-						for _, ch := range q.GetAllChanges() {
-							if t.processChangeWithDedup(ch) {
-								t.Changes = append(t.Changes, ch)
-							}
-						}
-					}
 					t.mutex.Lock()
 					t.ChangedNodes = append(t.ChangedNodes, val.node)
 					t.mutex.Unlock()
@@ -214,13 +158,18 @@ func (t *Changerator) Changerate() *whatChangedModel.DocumentChanges {
 // walked tree. The document root holds edits without a unique graph owner.
 func (t *Changerator) placeUnattachedChanges(docChanges *whatChangedModel.DocumentChanges) {
 	if t.Config.Doctor == nil || t.Config.RightDrDoc == nil || t.Config.RightDrDoc.Node == nil {
+		t.Changes = renderer.DeduplicateChanges(docChanges.GetAllChanges())
 		return
 	}
-	placed := make(map[string]bool)
+	t.Changes = t.Changes[:0]
+	placed := make(map[renderer.EditIdentity]bool)
 	for _, node := range t.Config.Doctor.Nodes {
 		for _, changed := range node.GetChanges() {
 			for _, change := range changed.GetPropertyChanges() {
-				placed[generateChangeHash(change)] = true
+				if id := renderer.IdentityOf(change); !placed[id] {
+					placed[id] = true
+					t.Changes = append(t.Changes, change)
+				}
 			}
 		}
 	}
@@ -228,17 +177,23 @@ func (t *Changerator) placeUnattachedChanges(docChanges *whatChangedModel.Docume
 	var unattached []*whatChangedModel.Change
 	var owners map[*yaml.Node]*v3.Node
 	for _, change := range docChanges.GetAllChanges() {
-		if hash := generateChangeHash(change); !placed[hash] {
+		if hash := renderer.IdentityOf(change); !placed[hash] {
 			placed[hash] = true
+			t.Changes = append(t.Changes, change)
 			// External schema comparisons can arrive outside the path tree.
 			// Keep the external source path on the edit. Only a unique owner
 			// of the exact revised mapping can stand in for it on the graph.
-			if schema, ok := change.NewObject.(*base.Schema); ok && schema != nil && schema.RootNode != nil &&
-				change.Context != nil && change.Context.DocumentLocation != "" {
+			target := docChanges.ExternalSchemaChanges[change.SchemaResource].ExternalTarget()
+			if target == nil && change.Context != nil && change.Context.DocumentLocation != "" {
+				if schema, ok := change.NewObject.(*base.Schema); ok && schema != nil {
+					target = schema.RootNode
+				}
+			}
+			if target != nil {
 				if owners == nil {
 					owners = schemaOwners(t.Config.Doctor.Nodes)
 				}
-				if node := owners[schema.RootNode]; node != nil {
+				if node := owners[target]; node != nil {
 					if len(node.GetChanges()) == 0 {
 						t.mutex.Lock()
 						t.ChangedNodes = append(t.ChangedNodes, node)

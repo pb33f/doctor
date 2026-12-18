@@ -7,6 +7,7 @@ import (
 	"context"
 	"reflect"
 
+	"github.com/pb33f/doctor/changerator/renderer"
 	"github.com/pb33f/doctor/model/high/v3"
 	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/datamodel/high"
@@ -122,33 +123,30 @@ func handleChanges[N v3.Foundational](node *v3.Node, ch what_changed.Changed, mo
 	}
 
 	if aux != nil {
-		// check if this node already has this change (seen when used as a reference)
-		addChange := true
-		for _, nch := range node.GetChanges() {
-			for _, existing := range nch.GetPropertyChanges() {
-				for _, candidate := range aux.GetPropertyChanges() {
-					if existing.Path == candidate.Path &&
-						existing.Type == candidate.Type &&
-						existing.Property == candidate.Property &&
-						existing.ChangeType == candidate.ChangeType {
-						// found a match, so we can skip this change
-						addChange = false
-						break
-					}
-				}
-				if !addChange {
-					break
+		// Only the overlapping edits can be omitted. A repeated declaration
+		// may be delivered with a new sibling in the same change set.
+		if existing := node.GetChanges(); len(existing) > 0 {
+			seen := make(map[renderer.EditIdentity]bool)
+			for _, group := range existing {
+				for _, row := range group.GetPropertyChanges() {
+					seen[renderer.IdentityOf(row)] = true
 				}
 			}
-			if !addChange {
-				break
+			var remaining []*wcModel.Change
+			for _, row := range aux.GetPropertyChanges() {
+				if !seen[renderer.IdentityOf(row)] {
+					remaining = append(remaining, row)
+				}
+			}
+			if len(remaining) == 0 {
+				return nil
+			}
+			if len(remaining) != len(aux.GetPropertyChanges()) {
+				aux.SetChanges(&nodePropertyChanges{changes: remaining})
 			}
 		}
-
-		if addChange {
-			node.AppendChange(aux.Changes)
-			mo.AddChange(aux)
-		}
+		node.AppendChange(aux.Changes)
+		mo.AddChange(aux)
 	}
 	var m interface{}
 	m = mo
