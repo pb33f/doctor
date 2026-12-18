@@ -17,7 +17,7 @@ require (
 	github.com/pb33f/go-yaml v0.2.0
 	github.com/pb33f/jsonschema/v6 v6.0.3
 	github.com/pb33f/libasyncapi v0.0.6
-	github.com/pb33f/libopenapi v0.45.6-0.20261218145842-9476d1604d8a
+	github.com/pb33f/libopenapi v0.45.6-0.20261218152549-daa7a081f303
 	github.com/pb33f/ordered-map/v2 v2.3.2
 	github.com/pb33f/testify v0.1.1
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2
