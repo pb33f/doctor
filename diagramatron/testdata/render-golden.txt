@@ -464,7 +464,7 @@ asana.yaml TimePeriodBase tardis 13b9a49cf1e627de
 asana.yaml TimePeriodBase walker 019714017edaf5b2
 asana.yaml TimePeriodCompact tardis 5ccc3ce5025e61e5
 asana.yaml TimePeriodCompact walker 5994299bdf925111
-asana.yaml TimePeriodResponse tardis 08a0a8e974b3209a
+asana.yaml TimePeriodResponse tardis 60f8ce5d1d8e849d
 asana.yaml TimePeriodResponse walker 70aa559ad642d4e5
 asana.yaml UserBase tardis c835f9b756e020a9
 asana.yaml UserBase walker 9bb60a7380e08484

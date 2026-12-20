@@ -17,6 +17,8 @@ type MermaidTardis struct {
 	doctor                v3.Doctor
 	document              *v3.Document // store document reference for component lookups
 	visited               map[string]bool
+	visiting              map[string]bool    // objects whose visit is still running
+	componentIDs          *componentIdentity // class IDs of shared responses and request bodies
 	schemaVisits          *schemaVisitGuard
 	circularRefs          map[string]bool // pre-computed circular reference paths from index
 	depth                 int
@@ -38,6 +40,7 @@ func NewMermaidTardis(config *MermaidConfig) *MermaidTardis {
 	return &MermaidTardis{
 		diagram:               NewMermaidDiagram(config),
 		visited:               make(map[string]bool),
+		visiting:              make(map[string]bool),
 		schemaVisits:          newSchemaVisitGuard(),
 		depth:                 0,
 		relationshipAnalyzer:  NewRelationshipAnalyzer(50),
@@ -73,15 +76,22 @@ func (mt *MermaidTardis) Visit(ctx context.Context, object any) {
 		foundational = f
 	}
 
-	// check for circular reference using json path
+	// visit each object once, keyed by json path
 	if foundational != nil {
 		jsonPath := foundational.GenerateJSONPath()
-		if mt.visited[jsonPath] {
-			// add reference relationship but don't traverse
+		if mt.visiting[jsonPath] {
+			// the object is inside its own visit: add reference relationship but don't traverse
 			mt.addCircularReference(foundational)
 			return
 		}
+		if mt.visited[jsonPath] {
+			// a shared object that is already drawn (a component used by more than one
+			// operation shares one path). The caller adds its own relation to it.
+			return
+		}
 		mt.visited[jsonPath] = true
+		mt.visiting[jsonPath] = true
+		defer delete(mt.visiting, jsonPath)
 	}
 
 	mt.depth++
@@ -164,20 +174,24 @@ func (mt *MermaidTardis) visitDocument(ctx context.Context, doc *v3.Document) {
 
 	if doc.Paths != nil {
 		doc.Paths.Travel(ctx, mt)
-		mt.diagram.AddRelationship(&MermaidRelationship{
-			Source: "Document",
-			Target: mt.getClassID(doc.Paths),
-			Type:   RelationComposition,
-		})
+		if mt.diagram.HasClass("Paths") {
+			mt.diagram.AddRelationship(&MermaidRelationship{
+				Source: "Document",
+				Target: "Paths",
+				Type:   RelationComposition,
+			})
+		}
 	}
 
 	if doc.Components != nil {
 		doc.Components.Travel(ctx, mt)
-		mt.diagram.AddRelationship(&MermaidRelationship{
-			Source: "Document",
-			Target: mt.getClassID(doc.Components),
-			Type:   RelationComposition,
-		})
+		if mt.diagram.HasClass("Components") {
+			mt.diagram.AddRelationship(&MermaidRelationship{
+				Source: "Document",
+				Target: "Components",
+				Type:   RelationComposition,
+			})
+		}
 	}
 
 	if doc.Servers != nil {

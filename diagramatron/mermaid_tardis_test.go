@@ -249,7 +249,9 @@ func TestMermaidify_RequestBodyAndResponses(t *testing.T) {
 		result := diagram.Render()
 
 		// verify request body and responses (responses is lowercase in output)
-		assert.Contains(t, result, "RequestBody")
+		// the request body is the shared component BurgerRequest, and keeps that name
+		assert.Contains(t, result, "class BurgerRequest {")
+		assert.Contains(t, result, "paths__burgers_post --> BurgerRequest : request")
 		assert.Contains(t, result, "responses") // lowercase in output
 		assert.Contains(t, result, "request")
 	}
