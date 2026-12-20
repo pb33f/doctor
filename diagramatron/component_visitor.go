@@ -7,7 +7,11 @@ import (
 	"context"
 
 	v3 "github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/libopenapi/orderedmap"
 )
+
+// sharedContentLabel labels the relation to a schema that more than one media type uses.
+const sharedContentLabel = "content"
 
 // visitComponents visits the components section of an OpenAPI document
 func (mt *MermaidTardis) visitComponents(ctx context.Context, comp *v3.Components) {
@@ -22,12 +26,7 @@ func (mt *MermaidTardis) visitComponents(ctx context.Context, comp *v3.Component
 		for pair := comp.Schemas.First(); pair != nil; pair = pair.Next() {
 			if pair.Value() != nil {
 				mt.visitSchemaProxy(ctx, pair.Value())
-				mt.diagram.AddRelationship(&MermaidRelationship{
-					Source: "Components",
-					Target: mt.getClassID(pair.Value()),
-					Type:   RelationComposition,
-					Label:  "schema",
-				})
+				mt.linkSchema("Components", pair.Value(), RelationComposition, "schema")
 			}
 		}
 	}
@@ -120,12 +119,7 @@ func (mt *MermaidTardis) visitParameter(ctx context.Context, param *v3.Parameter
 
 	if param.SchemaProxy != nil {
 		mt.visitSchemaProxy(ctx, param.SchemaProxy)
-		mt.diagram.AddRelationship(&MermaidRelationship{
-			Source: id,
-			Target: mt.getClassID(param.SchemaProxy),
-			Type:   RelationComposition,
-			Label:  "schema",
-		})
+		mt.linkSchema(id, param.SchemaProxy, RelationComposition, "schema")
 	}
 }
 
@@ -136,8 +130,11 @@ func (mt *MermaidTardis) visitResponse(ctx context.Context, resp *v3.Response) {
 	}
 
 	id := mt.getClassID(resp)
-	// use the response key (status code) as name if available
-	name := resp.Key
+	// a shared response is named by its component, any other by its key (status code)
+	name := mt.sharedResponseID(resp)
+	if name == "" {
+		name = resp.Key
+	}
 	if name == "" {
 		name = mt.extractName(resp)
 	}
@@ -153,13 +150,7 @@ func (mt *MermaidTardis) visitResponse(ctx context.Context, resp *v3.Response) {
 
 	mt.diagram.AddClass(class)
 
-	if resp.Content != nil {
-		for pair := resp.Content.First(); pair != nil; pair = pair.Next() {
-			if pair.Value() != nil {
-				pair.Value().Travel(ctx, mt)
-			}
-		}
-	}
+	mt.visitContent(ctx, id, resp.Content)
 
 	if resp.Headers != nil {
 		for pair := resp.Headers.First(); pair != nil; pair = pair.Next() {
@@ -218,8 +209,11 @@ func (mt *MermaidTardis) visitRequestBody(ctx context.Context, rb *v3.RequestBod
 	}
 
 	id := mt.getClassID(rb)
-	// use key if available, otherwise default to "RequestBody"
-	name := rb.Key
+	// a shared request body is named by its component, any other by its key
+	name := mt.sharedRequestBodyID(rb)
+	if name == "" {
+		name = rb.Key
+	}
 	if name == "" {
 		name = "RequestBody"
 	}
@@ -235,12 +229,44 @@ func (mt *MermaidTardis) visitRequestBody(ctx context.Context, rb *v3.RequestBod
 
 	mt.diagram.AddClass(class)
 
-	if rb.Content != nil {
-		for pair := rb.Content.First(); pair != nil; pair = pair.Next() {
-			if pair.Value() != nil {
-				pair.Value().Travel(ctx, mt)
-			}
+	mt.visitContent(ctx, id, rb.Content)
+}
+
+// visitContent visits the media types of a response or request body and joins
+// the owner to the schema of each one. Media types that share a schema share
+// one relation, so a body offered as JSON and as XML is not drawn twice.
+func (mt *MermaidTardis) visitContent(ctx context.Context, ownerID string, content *orderedmap.Map[string, *v3.MediaType]) {
+	if content == nil {
+		return
+	}
+
+	var targets []string // drawn class IDs, in the order first seen
+	labels := make(map[string]string)
+	for pair := content.First(); pair != nil; pair = pair.Next() {
+		media := pair.Value()
+		if media == nil {
+			continue
 		}
+		media.Travel(ctx, mt)
+		classID := mt.drawnSchemaClassID(media.SchemaProxy)
+		if classID == "" {
+			continue
+		}
+		if _, seen := labels[classID]; seen {
+			labels[classID] = sharedContentLabel
+			continue
+		}
+		labels[classID] = relationLabel(pair.Key())
+		targets = append(targets, classID)
+	}
+
+	for _, classID := range targets {
+		mt.diagram.AddRelationship(&MermaidRelationship{
+			Source: ownerID,
+			Target: classID,
+			Type:   RelationAssociation,
+			Label:  labels[classID],
+		})
 	}
 }
 
@@ -378,12 +404,7 @@ func (mt *MermaidTardis) visitHeader(ctx context.Context, header *v3.Header) {
 	// handle schema
 	if header.Schema != nil {
 		mt.visitSchemaProxy(ctx, header.Schema)
-		mt.diagram.AddRelationship(&MermaidRelationship{
-			Source: id,
-			Target: mt.getClassID(header.Schema),
-			Type:   RelationComposition,
-			Label:  "schema",
-		})
+		mt.linkSchema(id, header.Schema, RelationComposition, "schema")
 	}
 }
 

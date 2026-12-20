@@ -45,6 +45,10 @@ func (mt *MermaidTardis) getClassID(obj any) string {
 	// responses use parent operation/path context + status code for better readability
 	// e.g., 'GetUsers_200' instead of 'paths__users_get_responses_200'
 	if response, ok := obj.(*v3.Response); ok {
+		// a shared response keeps its component name wherever it is used
+		if sharedID := mt.sharedResponseID(response); sharedID != "" {
+			return sharedID
+		}
 		if response.Key != "" {
 			parentName := mt.getParentContextName(response.Parent)
 			if parentName != "" && parentName != "Unknown" {
@@ -57,6 +61,10 @@ func (mt *MermaidTardis) getClassID(obj any) string {
 	// request bodies use parent operation/path context for better readability
 	// e.g., 'CreateUser_RequestBody' instead of 'paths__users_post_requestBody'
 	if reqBody, ok := obj.(*v3.RequestBody); ok {
+		// a shared request body keeps its component name wherever it is used
+		if sharedID := mt.sharedRequestBodyID(reqBody); sharedID != "" {
+			return sharedID
+		}
 		parentName := mt.getParentContextName(reqBody.Parent)
 		if parentName != "" && parentName != "Unknown" {
 			return fmt.Sprintf("%s_RequestBody", parentName)
@@ -133,35 +141,21 @@ func (mt *MermaidTardis) getClassID(obj any) string {
 		}
 	}
 
-	// For schemas, try semantic naming first (for response/request schemas)
+	// a schema and its proxy share one class ID, so a relation made from the
+	// proxy names the class drawn from the schema
 	if schema, ok := obj.(*v3.Schema); ok {
-		// try semantic naming for response/request body schemas
-		if semanticName := mt.generateSemanticSchemaName(schema); semanticName != "" {
-			return semanticName
-		}
-		// fall back to schema name if available
-		if schema.Name != "" {
-			return schema.Name
+		proxy, _ := schema.Parent.(*v3.SchemaProxy)
+		if id := mt.schemaClassID(proxy, schema); id != "" {
+			return id
 		}
 	}
-
-	// for schema proxies, check if the underlying schema has a name or title
 	if proxy, ok := obj.(*v3.SchemaProxy); ok {
-		// first check for external references
-		if proxy.Value != nil && proxy.Value.IsReference() {
-			refPath := proxy.Value.GetReference()
-			if refPath != "" && mt.externalRefHandler.IsExternal(refPath) {
-				// for external refs, use the reference path itself as the ID
-				return refPath
-			}
+		if id := mt.schemaClassID(proxy, proxy.Schema); id != "" {
+			return id
 		}
-		// check for title first (important for inline composition members)
-		if proxy.Schema != nil && proxy.Schema.Value != nil && proxy.Schema.Value.Title != "" {
-			return sanitizeID(proxy.Schema.Value.Title)
-		}
-		// check if the proxy's schema has a name
-		if proxy.Schema != nil && proxy.Schema.Name != "" {
-			return proxy.Schema.Name
+		// name the proxy by the path of its schema, as the schema itself is named
+		if proxy.Schema != nil {
+			obj = proxy.Schema
 		}
 	}
 
@@ -176,13 +170,7 @@ func (mt *MermaidTardis) getClassID(obj any) string {
 			// check if this is a composition member (allOf/anyOf/oneOf)
 			// these need unique IDs - use title if available, otherwise index-based ID
 			if compositionMatch := compositionPattern.FindStringSubmatch(path); len(compositionMatch) > 0 {
-				// try to get title from the schema if it's a SchemaProxy
-				if proxy, ok := obj.(*v3.SchemaProxy); ok {
-					if proxy.Schema != nil && proxy.Schema.Value != nil && proxy.Schema.Value.Title != "" {
-						return sanitizeID(proxy.Schema.Value.Title)
-					}
-				}
-				// fall back to indexed naming to avoid collisions
+				// a titled member was named by its title above; use indexed naming to avoid collisions
 				return mt.generateCompositionMemberID(path, compositionMatch)
 			}
 
@@ -332,6 +320,17 @@ func (mt *MermaidTardis) extractSchemaName(drSchema any, schema *base.Schema) st
 		return schema.Title
 	}
 
+	// a component keeps its name, and a referenced schema the name of what it points at
+	if s, ok := drSchema.(*v3.Schema); ok {
+		proxy, _ := s.Parent.(*v3.SchemaProxy)
+		if name := componentSchemaName(proxy); name != "" {
+			return name
+		}
+		if refPath := schemaReference(proxy); refPath != "" && !mt.externalRefHandler.IsExternal(refPath) {
+			return ExtractSchemaNameFromReference(refPath)
+		}
+	}
+
 	// check if this is a response or request body schema - use semantic naming
 	if s, ok := drSchema.(*v3.Schema); ok {
 		// traverse parent hierarchy to find operation and response/request context
@@ -359,68 +358,42 @@ func (mt *MermaidTardis) extractSchemaName(drSchema any, schema *base.Schema) st
 	return extractedName
 }
 
-// generateSemanticSchemaName generates a semantic name for response/request schemas
-// ONLY for top-level response/request schemas, not for nested property schemas
+// generateSemanticSchemaName generates a semantic name for a schema written
+// inline as the body of a response or request body that belongs to one operation.
+//
+// It names nothing else: a referenced schema keeps the name of what it points
+// at, a schema of a header or parameter is not a body, and a shared response or
+// request body is used by many operations, so no one of them names its schema.
 func (mt *MermaidTardis) generateSemanticSchemaName(schema *v3.Schema) string {
 	if schema == nil {
 		return ""
 	}
 
-	// Start from schema's parent (which is usually a SchemaProxy)
-	current := schema.Parent
+	// the schema must be written in place, as the schema of a media type
+	proxy, ok := schema.Parent.(*v3.SchemaProxy)
+	if !ok || schemaReference(proxy) != "" {
+		return ""
+	}
+	mediaType, ok := proxy.Parent.(*v3.MediaType)
+	if !ok {
+		return ""
+	}
 
-	// if parent is SchemaProxy, check if it's a DIRECT child of MediaType
-	// (not a nested property schema)
-	if proxy, ok := current.(*v3.SchemaProxy); ok {
-		// check if this proxy's parent is MediaType (top-level schema)
-		// or if it's a Schema (nested property schema)
-		if _, isNestedInSchema := proxy.Parent.(*v3.Schema); isNestedInSchema {
-			// this is a nested property schema (e.g., Links-Self as a property)
-			// don't use semantic naming for these
+	switch body := mediaType.Parent.(type) {
+	case *v3.Response:
+		if body.Key == "" || mt.sharedResponseID(body) != "" {
 			return ""
 		}
-
-		// jump to proxy's parent to get to MediaType level
-		current = proxy.Parent
-	}
-
-	var response *v3.Response
-	var requestBody *v3.RequestBody
-	var operation *v3.Operation
-
-	// walk up the parent chain from MediaType level
-	for current != nil && operation == nil {
-		switch p := current.(type) {
-		case *v3.MediaType:
-			current = p.Parent
-		case *v3.Response:
-			response = p
-			current = p.Parent
-		case *v3.RequestBody:
-			requestBody = p
-			current = p.Parent
-		case *v3.Responses:
-			current = p.Parent
-		case *v3.Operation:
-			operation = p
-			current = nil // found it, stop
-		default:
-			// check if this parent has a Parent method
-			if f, ok := current.(v3.Foundational); ok {
-				current = f.GetParent()
-			} else {
-				break
+		if responses, isResponses := body.Parent.(*v3.Responses); isResponses {
+			if operation, isOperation := responses.Parent.(*v3.Operation); isOperation {
+				return GenerateResponseSchemaName(operation, body.Key)
 			}
 		}
-	}
-
-	// generate semantic name based on context
-	if operation != nil {
-		if response != nil && response.Key != "" {
-			// this is a response schema
-			return GenerateResponseSchemaName(operation, response.Key)
-		} else if requestBody != nil {
-			// this is a request body schema
+	case *v3.RequestBody:
+		if mt.sharedRequestBodyID(body) != "" {
+			return ""
+		}
+		if operation, isOperation := body.Parent.(*v3.Operation); isOperation {
 			return GenerateRequestBodySchemaName(operation)
 		}
 	}

@@ -21,6 +21,12 @@ func (mt *MermaidTardis) visitSchema(ctx context.Context, schema *v3.Schema) {
 		mt.schemaVisits = newSchemaVisitGuard()
 	}
 	visitKey := schemaVisitKey(schema)
+	if visitKey != "" {
+		// one schema can be drawn under more than one name: a component that only
+		// points at another component shares its path. guard each name on its own,
+		// so the second name still gets its class.
+		visitKey += "|" + mt.getClassID(schema)
+	}
 	if !mt.schemaVisits.begin(visitKey) {
 		return
 	}
