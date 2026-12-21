@@ -43,6 +43,11 @@ generated index. The exact slugs `agents` and `overview` are reserved for
 generated files, regardless of case. Give a guide with one of these names
 another slug. Nested paths such as `guide/overview` are valid.
 
+The engine reads no pages from the output folder. An output folder inside
+`docs/` is safe. A `docs/` folder that is the output folder gives no pages,
+and neither do the root Markdown files of a folder that is the output folder.
+Set `site.noGuides` to `true` to build a directory without guides.
+
 ## Navigation
 
 Without `nav.yaml`, the folders are the navigation:

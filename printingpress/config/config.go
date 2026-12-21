@@ -100,6 +100,8 @@ type SiteConfig struct {
 	// into it with AppLink (a Try it card's "open" action, for example).
 	// Empty leaves those actions without a link.
 	AppURL string `mapstructure:"appURL" yaml:"appURL"`
+	// NoGuides builds a directory without guides.
+	NoGuides bool `mapstructure:"noGuides" yaml:"noGuides"`
 }
 
 type ScanConfig struct {

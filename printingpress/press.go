@@ -77,6 +77,10 @@ type pressEngineConfig struct {
 	SyntheticTagFallback *SyntheticTagFallbackConfig
 	// mockSeed, when non-zero, seeds the mock generators (tests only).
 	mockSeed int64
+	// ContentOutputRoot is the whole build's output folder when it is wider
+	// than OutputDir: a directory build's, for one of its APIs. Guide
+	// discovery skips it in place of OutputDir.
+	ContentOutputRoot string
 	// Theme and SiteLayouts select the theme that draws the pages.
 	Theme       string
 	SiteLayouts string
