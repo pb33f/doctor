@@ -121,6 +121,9 @@ type PrintingPressConfig struct {
 	// mockSeed fixes the mock generators' random source. Package tests set it
 	// so golden output is byte-stable between builds; zero keeps random mocks.
 	mockSeed int64
+	// contentOutputRoot is a directory build's output folder, which holds
+	// every API's OutputDir. Guide discovery never reads from it.
+	contentOutputRoot string
 }
 
 const (
@@ -421,6 +424,7 @@ func (pp *PrintingPress) prepareEngineConfig(job *activityJob) (*pressEngineConf
 		GuidesFromDocsOnly:                 pp.config.GuidesFromDocsOnly,
 		ContentBasePath:                    pp.config.contentBasePath,
 		ContentSpecPath:                    pp.config.contentSpecPath,
+		ContentOutputRoot:                  pp.config.contentOutputRoot,
 		Logger:                             slog.Default(),
 		DeveloperMode:                      pp.config.DeveloperMode,
 		DocsExpiresAt:                      printingPressExpiryString(pp.config.ExpiresAt),

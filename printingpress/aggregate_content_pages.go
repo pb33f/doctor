@@ -15,7 +15,7 @@ import (
 // Pages render before the API models are built. An operation embed finds its
 // operation in an index read from the catalog specs, only when a page has one.
 func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.CatalogSite) ([]*ppmodel.ContentPage, *ppmodel.ContentPage) {
-	if ap == nil || ap.config == nil {
+	if ap == nil || ap.config == nil || ap.config.NoGuides {
 		return nil, nil
 	}
 	root := strings.TrimSpace(ap.config.ScanRoot)
@@ -27,6 +27,7 @@ func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.Ca
 			ContentDiscoveryEnabled: true,
 			GuidesFromDocsOnly:      ap.config.GuidesFromDocsOnly,
 			ContentBasePath:         root,
+			ContentOutputRoot:       ap.config.OutputDir,
 			Logger:                  ap.config.Logger,
 		},
 		site: &ppmodel.Site{AppURL: ap.config.AppURL},

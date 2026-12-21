@@ -49,9 +49,9 @@ func (ap *AggregatePrintingPress) refreshPlanLocked(intent aggregatePlanIntent) 
 }
 
 // The site already publishes its own guides. Only nested APIs discover
-// additional guides beside their specs.
+// additional guides beside their specs, and none do in a build without guides.
 func (ap *AggregatePrintingPress) entryOwnsContent(specPath string) bool {
-	return filepath.Clean(filepath.Dir(specPath)) != filepath.Clean(ap.config.ScanRoot)
+	return !ap.config.NoGuides && filepath.Clean(filepath.Dir(specPath)) != filepath.Clean(ap.config.ScanRoot)
 }
 
 func (ap *AggregatePrintingPress) buildEntrySite(spec *aggregateDiscoveredSpec, entry *ppmodel.CatalogSpecEntry) (*ppmodel.Site, error) {
@@ -84,6 +84,7 @@ func (ap *AggregatePrintingPress) buildEntrySite(spec *aggregateDiscoveredSpec, 
 		EnableContentPages:                 ap.entryOwnsContent(spec.AbsolutePath),
 		GuidesFromDocsOnly:                 ap.config.GuidesFromDocsOnly,
 		mockSeed:                           ap.config.mockSeed,
+		contentOutputRoot:                  ap.config.OutputDir,
 		Theme:                              ap.config.Theme,
 		SiteLayouts:                        ap.siteLayoutsDir(),
 		AppURL:                             ap.config.AppURL,

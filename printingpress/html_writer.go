@@ -390,8 +390,9 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		p.AssetBaseURL = p.BaseURL
 		if page.Audience.ForAgents() && page.MarkdownHref != "" {
 			// A standalone PrintHTML may follow a separate PrintLLM. Link only
-			// companions already present or selected in this directory build.
-			if markdown || (catalogTheme == nil && regularFile(filepath.Join(resolvedOutputDir, filepath.FromSlash(page.MarkdownHref)))) {
+			// companions selected in this directory build, or present and
+			// current: a file an earlier build left behind is not this guide.
+			if markdown || (catalogTheme == nil && guideMarkdownIsCurrent(resolvedOutputDir, page)) {
 				p.MarkdownHref = path.Base(page.MarkdownHref)
 			}
 		}
@@ -864,6 +865,18 @@ type pageParams struct {
 	// OutputDir is the reference's output folder, for the page paths the docs
 	// chrome needs.
 	OutputDir string
+}
+
+// guideMarkdownIsCurrent reports whether the output folder holds the guide's
+// Markdown as this build renders it.
+func guideMarkdownIsCurrent(outputDir string, page *ppmodel.ContentPage) bool {
+	target := filepath.Join(outputDir, filepath.FromSlash(page.MarkdownHref))
+	info, err := os.Lstat(target)
+	if err != nil || !info.Mode().IsRegular() || info.Size() != int64(len(page.Markdown)) {
+		return false
+	}
+	current, err := os.ReadFile(target)
+	return err == nil && string(current) == page.Markdown
 }
 
 func regularFile(file string) bool {

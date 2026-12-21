@@ -362,6 +362,11 @@ func (pp *PrintingPress) discoverContentPageSources(ctx *contentPageContext, roo
 		}
 		return nil
 	}
+	output := pp.contentOutputDir()
+	if isContentOutputDir(resolvedRoot, nil, output) {
+		pp.warnContentPage("custom page directory is the output directory; skipping", resolvedRoot, nil)
+		return nil
+	}
 	if recursive {
 		var sources []contentPageSource
 		err = filepath.WalkDir(resolvedRoot, func(walkPath string, entry os.DirEntry, walkErr error) error {
@@ -376,7 +381,7 @@ func (pp *PrintingPress) discoverContentPageSources(ctx *contentPageContext, roo
 				return nil
 			}
 			if entry.IsDir() {
-				if walkPath != resolvedRoot && isContentPageSkipDir(entry.Name()) {
+				if walkPath != resolvedRoot && (isContentPageSkipDir(entry.Name()) || isContentOutputDir(walkPath, entry, output)) {
 					return filepath.SkipDir
 				}
 				return nil
@@ -439,6 +444,45 @@ func (pp *PrintingPress) discoverContentPageSources(ctx *contentPageContext, roo
 		})
 	}
 	return sources
+}
+
+// contentOutputDir returns the build's output folder, or nil when there is
+// none yet. Markdown in it is what a build wrote, not a guide: reading it
+// would publish the last build as guides, and writing a guide there would
+// replace its source. A directory build's folder holds each API's, so the
+// site's guides and an API's guides skip the same one.
+func (pp *PrintingPress) contentOutputDir() os.FileInfo {
+	if pp == nil || pp.engineConfig == nil {
+		return nil
+	}
+	dir := pp.engineConfig.ContentOutputRoot
+	if strings.TrimSpace(dir) == "" {
+		dir = pp.engineConfig.OutputDir
+	}
+	if strings.TrimSpace(dir) == "" || isURLString(dir) {
+		return nil
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	return info
+}
+
+// isContentOutputDir reports whether dir is the output folder. They are
+// compared as files, so links and letter case do not hide a match.
+func isContentOutputDir(dir string, entry os.DirEntry, output os.FileInfo) bool {
+	if output == nil {
+		return false
+	}
+	var info os.FileInfo
+	var err error
+	if entry != nil {
+		info, err = entry.Info()
+	} else {
+		info, err = os.Stat(dir)
+	}
+	return err == nil && os.SameFile(info, output)
 }
 
 func (pp *PrintingPress) newContentPageDraft(ctx *contentPageContext, convention conventionalContentPage, hasConvention bool, sourcePath string, sourceRelPath string, data []byte, fromDocs bool) *contentPageDraft {
