@@ -109,6 +109,13 @@ type PageInfo struct {
 	// Params are the page's values for the theme, from front matter: its
 	// own, over its section's. The engine reads none of them.
 	Params map[string]string
+	// Layout is the layout the page names in front matter, or empty. The
+	// page is drawn by that template in place of layout.html.
+	Layout string
+	// Body is a docs page's own content, drawn, with nothing around it: no
+	// breadcrumb, title block or page lists. A layout that draws its own
+	// frame places it where Content would go. Empty on other pages.
+	Body template.HTML
 }
 
 // Param is one of the page's values for the theme, or fallback when the

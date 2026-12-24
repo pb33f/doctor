@@ -129,7 +129,7 @@ draws three shapes:
 
 | Field | What it is |
 | --- | --- |
-| `.Page` | Title, heading, description, `RelPath`, `HomeHref`, `Root`, `MarkdownHref`, `Headings` (for a table of contents), `Kind` (`home`, `section`, `page`), `Icon`, `Action`, and `Params` with `.Page.Param "name" "fallback"`. |
+| `.Page` | Title, heading, description, `RelPath`, `HomeHref`, `Root`, `MarkdownHref`, `Headings` (for a table of contents), `Kind` (`home`, `section`, `page`), `Icon`, `Action`, `Params` with `.Page.Param "name" "fallback"`, and for a page that names a layout, `Layout` and `Body`. |
 | `.Site` | Title, `Kind` (`docs`, `catalog`, empty for one API), `Brand`, and `Nav`: the whole navigation tree with hrefs relative to the page, for a theme that draws its own navigation. `.Site.Nav.Current` is the active tab. |
 | `.Head` | `.Head.Static "name"` is the href of an engine asset. `.Head.Asset "name"` is the href of a theme asset. `.Head.Script` is the engine bundle. `.Head.Extra` are page stylesheets. `.Head.BaseHref` is set for portable builds. |
 | `.Header` | The site title link and the version menu. |
@@ -138,6 +138,26 @@ draws three shapes:
 | `.Engine` | Fragments the engine draws: `HTMLAttrs`, `BodyAttrs`, `Nav`, `SiteNav`, `HeaderTools`, `Breadcrumb`, `BeforeContent`, `AfterBody`. |
 | `.Content` | The page body, already drawn. |
 | `.Embedded` | The page is shown inside another page. |
+
+### Named layouts
+
+A page of a docs site can name the shell that draws it, with `layout:` in its
+front matter (CONTENT.md). `layout: landing` is `landing.html` at the top of a
+layouts folder, beside `layout.html`, found in the usual lookup order. The
+layout gets the same `PageView`. `.Page.Body` is the page's own content with
+nothing around it: no breadcrumb, title block or page lists. `.Content` is
+still the body as `layout.html` would place it. A layout that draws its own
+frame uses `.Page.Body`:
+
+```html
+<!doctype html>
+<html lang="en"{{template "partials/html-class.html" .}}{{.Engine.HTMLAttrs}}>
+{{template "partials/head.html" .}}
+<body><main>{{.Page.Body}}</main>{{.Engine.AfterBody}}</body>
+</html>
+```
+
+The built-in themes ship no named layouts.
 
 `.Engine` fragments are opaque. Place each one where it belongs and do not
 depend on the markup inside. On an API page, `.Engine.Nav`,

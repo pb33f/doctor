@@ -40,6 +40,9 @@ type FrontMatter struct {
 	// artwork. The engine reads none of them: a theme's templates do. A page
 	// gets its section's params unless it sets its own.
 	Params map[string]string `yaml:"params"`
+	// Layout names the page shell that draws the page, in place of
+	// layout.html: "landing" is landing.html at the top of a layouts folder.
+	Layout string `yaml:"layout"`
 }
 
 // FrontMatterAction is a page's action: a label, and where it goes. href is
@@ -64,7 +67,8 @@ func (f FrontMatter) HasRecognizedKey() bool {
 		f.Draft ||
 		strings.TrimSpace(f.Audience) != "" ||
 		f.Action != (FrontMatterAction{}) ||
-		len(f.Params) > 0
+		len(f.Params) > 0 ||
+		strings.TrimSpace(f.Layout) != ""
 }
 
 // ErrFrontMatterUnclosed reports a front matter block with no closing ---.

@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"html"
 	"html/template"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/pb33f/doctor/printingpress/content"
+	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
 	"github.com/pb33f/doctor/printingpress/render"
 	"github.com/pb33f/doctor/printingpress/theme"
@@ -151,6 +153,17 @@ func (d *ShortcodeData) Asset(path string) string {
 		return path
 	}
 	return d.expander.asset(path)
+}
+
+// ThemeAsset is the href, from the page, of one of the theme's own asset
+// files, by its path in the theme's assets folder ("img/mark.svg"): what
+// .Head.Asset is to a layout. The file comes from the theme or the nearest
+// parent that has it. Nothing is copied: a build writes every theme asset.
+func (d *ShortcodeData) ThemeAsset(name string) string {
+	if d.expander == nil || strings.TrimSpace(name) == "" {
+		return name
+	}
+	return d.expander.themeAsset(name)
 }
 
 // Link points a link written in a shortcode at its page, as a Markdown link
@@ -411,6 +424,26 @@ func (e *shortcodeExpander) asset(path string) string {
 		return href
 	}
 	return path
+}
+
+// themeAsset is the href, from the page, of a file in the theme's assets
+// folder. A build inside a site keeps no static folder of its own: its files
+// are at the site's shared address.
+func (e *shortcodeExpander) themeAsset(name string) string {
+	if e.stack == nil {
+		return name
+	}
+	file := path.Join(e.stack.AssetDir(), strings.TrimPrefix(path.Clean("/"+strings.TrimSpace(name)), "/"))
+	if site := e.pp.site; site != nil {
+		if shared := strings.TrimRight(strings.TrimSpace(site.SharedAssetBaseURL), "/"); shared != "" {
+			file = strings.TrimPrefix(file, pppaths.DirStatic+"/")
+			if isURLString(shared) || strings.HasPrefix(shared, "/") {
+				return shared + "/" + file
+			}
+			return relativeContentHref(e.page.Href, shared+"/"+file)
+		}
+	}
+	return relativeContentHref(e.page.Href, file)
 }
 
 func (e *shortcodeExpander) link(target string) string {
