@@ -42,6 +42,9 @@ const (
 // hosts read the same tree.
 type SiteNav struct {
 	Tabs []*SiteNavTab `json:"tabs"`
+	// DirectoryLinks spells a link to a folder's index page as the folder
+	// ("guides/"), for a site that is served and not opened from disk.
+	DirectoryLinks bool `json:"-"`
 }
 
 // SiteNavTab is one top-level tab.

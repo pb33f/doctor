@@ -107,6 +107,9 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 			Description:  page.MetaDescription,
 			MarkdownHref: markdownHref,
 			RelPath:      page.RelPath,
+			URL:          sitePagePath(page.RelPath),
+			Canonical:    canonicalPageURL(ap.config.SiteURL, page.RelPath),
+			Source:       page.PageSource,
 			HomeHref:     relativeCatalogHref(fromDir, pppaths.FileIndexHTML),
 			Root:         strings.TrimSuffix(relativeCatalogHref(fromDir, pppaths.FileIndexHTML), pppaths.FileIndexHTML),
 			Headings:     pageHeadings(string(body)),
@@ -117,7 +120,7 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 			Layout:       page.PageLayout,
 			Body:         page.PageBody,
 		},
-		Site: theme.SiteInfo{Title: page.HeaderTitle},
+		Site: theme.SiteInfo{Title: page.HeaderTitle, URL: ap.config.SiteURL},
 		Head: theme.NewHeadView("", extra, resolve(pppaths.StaticAsset(pppaths.FilePrintingPressJS)),
 			func(name string) string { return resolve(pppaths.StaticAsset(name)) },
 			func(name string) string { return resolve(path.Join(stack.AssetDir(), name)) },
@@ -130,6 +133,14 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 		view.Site.Kind = catalog.Kind
 		view.Site.Brand = catalog.Brand
 		view.Site.Nav = siteNavView(catalog.Nav, page.RelPath, path.Dir(page.RelPath))
+		view.Page.HomeHref = navLinkHref(catalog.Nav, fromDir, pppaths.FileIndexHTML)
+		view.Site.SetLinker(func(source string) string {
+			target, ok := ap.pageHrefs[sitePageSourceKey(source)]
+			if !ok {
+				return ""
+			}
+			return navLinkHref(catalog.Nav, fromDir, target)
+		})
 	}
 	if catalogPageHasNav(page) {
 		view.Shape = theme.ShapeSiteNav
@@ -166,7 +177,7 @@ func siteNavView(siteNav *ppmodel.SiteNav, relPath, fromDir string) *theme.NavVi
 		if target == "" {
 			return ""
 		}
-		return relativeCatalogHref(fromDir, target)
+		return siteLinkHref(siteNav.DirectoryLinks, fromDir, target)
 	}
 	var items func([]*ppmodel.SiteNavItem) []*theme.NavItemView
 	items = func(source []*ppmodel.SiteNavItem) []*theme.NavItemView {

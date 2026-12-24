@@ -3,7 +3,7 @@
     {
       "title": "Guides",
       "slug": "tab-1",
-      "href": "guide/start.html",
+      "href": "guide/start/index.html",
       "sections": [
         {
           "title": "Basics",
@@ -12,8 +12,8 @@
             {
               "kind": "page",
               "title": "Start",
-              "href": "guide/start.html",
-              "markdownHref": "guide/start.md"
+              "href": "guide/start/index.html",
+              "markdownHref": "guide/start/index.md"
             }
           ]
         }

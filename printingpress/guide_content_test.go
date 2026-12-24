@@ -344,7 +344,7 @@ func TestGuideGeneratedAgentIndexAndMarkdownOnlyMedia(t *testing.T) {
 	writeGoldenFile(t, root, "docs/logo.png", "Logo")
 	var logs bytes.Buffer
 	out := t.TempDir()
-	cfg := &AggregatePrintingPressConfig{OutputDir: out, StateStore: NewMemorySpecStateStore(), Logger: slog.New(slog.NewTextHandler(&logs, nil))}
+	cfg := &AggregatePrintingPressConfig{OutputDir: out, URLs: SiteURLsFile, StateStore: NewMemorySpecStateStore(), Logger: slog.New(slog.NewTextHandler(&logs, nil))}
 	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
 	require.NoError(t, err)
 	_, err = ap.PrintLLM()
@@ -594,7 +594,7 @@ func TestGuideShortcodeMarkdownLinks(t *testing.T) {
 		writeGoldenFile(t, root, "docs/"+name, name)
 	}
 	out := t.TempDir()
-	ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: out, StateStore: NewMemorySpecStateStore()})
+	ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: out, URLs: SiteURLsFile, StateStore: NewMemorySpecStateStore()})
 	require.NoError(t, err)
 	_, err = ap.PrintLLM()
 	require.NoError(t, err)

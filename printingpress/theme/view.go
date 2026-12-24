@@ -89,8 +89,17 @@ type PageInfo struct {
 	Description string
 	// MarkdownHref is the page.md beside the page, relative to it.
 	MarkdownHref string
-	// RelPath is the page path from the site root.
+	// RelPath is the page's file from the site root ("guides/setup/index.html").
 	RelPath string
+	// URL is the page's address from the site root, as a visitor types it:
+	// "guides/setup/" for a folder index, and empty for the home page.
+	URL string
+	// Canonical is the page's public address, for a canonical link. Empty
+	// when the site has no address (site.url).
+	Canonical string
+	// Source is a docs page's source file from the docs folder
+	// ("guides/setup.md"). Empty on other pages.
+	Source string
 	// HomeHref is the site home, relative to the page.
 	HomeHref string
 	// Root is the path from the page back to the site root ("" or "../").
@@ -166,6 +175,26 @@ type SiteInfo struct {
 	Brand *ppmodel.SiteBrand
 	// Nav is the navigation tree, for themes that draw it themselves.
 	Nav *NavView
+	// URL is the site's public address with a trailing slash, or empty.
+	URL string
+
+	link func(source string) string
+}
+
+// SetLinker gives the site the function behind Link.
+func (s *SiteInfo) SetLinker(link func(source string) string) {
+	s.link = link
+}
+
+// Link is the href, from this page, of a docs page named by its source file
+// from the docs folder: {{.Site.Link "guides/setup.md"}}. It follows the
+// page's slug and the site's URL form, so a layout never writes a page's
+// file name itself. It is empty for a file that is not a page of the site.
+func (s SiteInfo) Link(source string) string {
+	if s.link == nil {
+		return ""
+	}
+	return s.link(source)
 }
 
 // NavView is the navigation tree with hrefs already relative to the page.

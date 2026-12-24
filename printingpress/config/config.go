@@ -100,6 +100,14 @@ type SiteConfig struct {
 	// into it with AppLink (a Try it card's "open" action, for example).
 	// Empty leaves those actions without a link.
 	AppURL string `mapstructure:"appURL" yaml:"appURL"`
+	// URLs is how the site's own pages are written: directory
+	// (guides/setup/index.html, served at guides/setup/) or file
+	// (guides/setup.html). Empty is directory for a docs site and file for
+	// a catalog.
+	URLs string `mapstructure:"urls" yaml:"urls"`
+	// URL is the site's public address. With it, a build writes sitemap.xml
+	// and canonical links.
+	URL string `mapstructure:"url" yaml:"url"`
 }
 
 type ScanConfig struct {

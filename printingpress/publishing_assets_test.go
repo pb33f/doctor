@@ -156,7 +156,7 @@ func TestAgentGuideMediaFollowsMarkdown(t *testing.T) {
 				writeGoldenFile(t, root, dir+"/diag.svg", "<svg/>")
 			}
 			cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
-			cfg.SiteKind = ppmodel.SiteKindDocs
+			cfg.SiteKind, cfg.URLs = ppmodel.SiteKindDocs, SiteURLsFile
 			ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
 			require.NoError(t, err)
 			_, err = ap.PrintSelectedOutputs(AggregateRenderOptions{HTML: combined, LLM: true})
@@ -209,7 +209,7 @@ func TestGuideMediaTracksUseInEachAudienceBlock(t *testing.T) {
 	}
 	write(intro + agents + human)
 	cfg := aggregateNavigationTestConfig(root, NewMemorySpecStateStore(), nil)
-	cfg.SiteKind = ppmodel.SiteKindDocs
+	cfg.SiteKind, cfg.URLs = ppmodel.SiteKindDocs, SiteURLsFile
 	ap, err := CreateAggregatePrintingPressFromPath(root, cfg)
 	require.NoError(t, err)
 	_, err = ap.PrintSelectedOutputs(AggregateRenderOptions{HTML: true, LLM: true})

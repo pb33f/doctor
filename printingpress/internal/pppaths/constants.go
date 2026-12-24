@@ -263,3 +263,28 @@ func AggregateSpecLLM(serviceSlug, versionSlug, entrySlug string) string {
 func AggregateSpecAgentsGuide(serviceSlug, versionSlug, entrySlug string) string {
 	return path.Join(AggregateSpecDir(serviceSlug, versionSlug, entrySlug), FileAgentsGuide)
 }
+
+// ContentPageDirectoryIndex is the slug of a page written as the index of a
+// folder of its own name: "guides/setup" is "guides/setup/index", so the page
+// is guides/setup/index.html and is served at guides/setup/.
+func ContentPageDirectoryIndex(slugPath string) string {
+	return path.Join(path.Clean(slugPath), strings.TrimSuffix(FileIndexHTML, ExtHTML))
+}
+
+// IsDirectoryIndex reports whether a page path is the index of its folder.
+func IsDirectoryIndex(href string) bool {
+	return href == FileIndexHTML || strings.HasSuffix(href, "/"+FileIndexHTML)
+}
+
+// DirectoryLink spells a link to a folder's index the way a web server
+// answers it: "guides/index.html" is "guides/", "../index.html" is "../" and
+// a bare "index.html" is "./". Any other link is returned as it is.
+func DirectoryLink(href string) string {
+	if href == FileIndexHTML {
+		return "./"
+	}
+	if strings.HasSuffix(href, "/"+FileIndexHTML) {
+		return strings.TrimSuffix(href, FileIndexHTML)
+	}
+	return href
+}

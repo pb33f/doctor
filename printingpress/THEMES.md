@@ -129,8 +129,8 @@ draws three shapes:
 
 | Field | What it is |
 | --- | --- |
-| `.Page` | Title, heading, description, `RelPath`, `HomeHref`, `Root`, `MarkdownHref`, `Headings` (for a table of contents), `Kind` (`home`, `section`, `page`), `Icon`, `Action`, `Params` with `.Page.Param "name" "fallback"`, and for a page that names a layout, `Layout` and `Body`. |
-| `.Site` | Title, `Kind` (`docs`, `catalog`, empty for one API), `Brand`, and `Nav`: the whole navigation tree with hrefs relative to the page, for a theme that draws its own navigation. `.Site.Nav.Current` is the active tab. |
+| `.Page` | Title, heading, description, `RelPath` (the page's file from the site root), `URL` (its address from the site root: `guides/setup/`), `Canonical` (its public address, when the site sets `site.url`), `Source` (a docs page's source file from the docs folder), `HomeHref`, `Root`, `MarkdownHref`, `Headings` (for a table of contents), `Kind` (`home`, `section`, `page`), `Icon`, `Action`, `Params` with `.Page.Param "name" "fallback"`, and for a page that names a layout, `Layout` and `Body`. |
+| `.Site` | Title, `Kind` (`docs`, `catalog`, empty for one API), `Brand`, and `Nav`: the whole navigation tree with hrefs relative to the page, for a theme that draws its own navigation. `.Site.Nav.Current` is the active tab. `URL` is the site's public address, or empty. `.Site.Link "guides/setup.md"` is the href, from this page, of a docs page named by its source file; empty for a file that is not a page. |
 | `.Head` | `.Head.Static "name"` is the href of an engine asset. `.Head.Asset "name"` is the href of a theme asset. `.Head.Script` is the engine bundle. `.Head.Extra` are page stylesheets. `.Head.BaseHref` is set for portable builds. |
 | `.Header` | The site title link and the version menu. |
 | `.Hero`, `.Footer` | The title block and the footer settings. |
@@ -158,6 +158,27 @@ frame uses `.Page.Body`:
 ```
 
 The built-in themes ship no named layouts.
+
+### Linking pages from a layout
+
+A layout never writes a page's file name. A page's address depends on its
+slug and on the site's URL form (CONTENT.md, Page addresses), so a
+hand-written `guides/setup.html` breaks when either changes. Use:
+
+- `.Site.Link "guides/setup.md"` for a page, by its source file from the
+  docs folder. The home page is `_index.md`.
+- `.Page.HomeHref` for the home page.
+- `.Site.Nav` for the navigation tree, whose hrefs are ready to place.
+- `{{if eq .Page.Source "guides/setup.md"}}` to mark the current page.
+
+`.Site.Link`, `.Site.URL`, `.Page.Source` and `.Page.Canonical` are filled on
+the pages of the docs folder. On an API reference page they are empty, so a
+partial that both kinds of page share guards the link:
+`{{with .Site.Link "guides/setup.md"}}<a href="{{.}}">Setup</a>{{end}}`.
+
+A layout with its own `<head>` adds the canonical link itself:
+`{{with .Page.Canonical}}<link rel="canonical" href="{{.}}">{{end}}`. The
+built-in heads have it.
 
 `.Engine` fragments are opaque. Place each one where it belongs and do not
 depend on the markup inside. On an API page, `.Engine.Nav`,

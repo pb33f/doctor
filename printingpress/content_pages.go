@@ -158,9 +158,12 @@ type contentPageContext struct {
 	root          string
 	docsRoot      string
 	docsOnly      bool
-	loader        *contentLoader
-	bodyLine      map[string]int
-	linkByPath    map[string]string
+	// docsSite marks the pages of a docs site, where a README beside the
+	// docs folder describes the project and is not a page.
+	docsSite   bool
+	loader     *contentLoader
+	bodyLine   map[string]int
+	linkByPath map[string]string
 	// markdownByPath maps a page's source to its page.md href.
 	markdownByPath        map[string]string
 	unresolvedAssetByPath map[string]struct{}
@@ -218,6 +221,7 @@ func (pp *PrintingPress) resolveContentPagesForSite(docsSite bool) ([]*ppmodel.C
 	if ctx == nil {
 		return nil, nil
 	}
+	ctx.docsSite = docsSite
 	drafts := pp.discoverContentPageDrafts(ctx)
 	if len(drafts) == 0 {
 		return nil, ctx
@@ -312,6 +316,9 @@ func (pp *PrintingPress) discoverContentPageDrafts(ctx *contentPageContext) []*c
 	aliasesByName := make(map[string][]string)
 	if !ctx.docsOnly {
 		for _, source := range pp.discoverContentPageSources(ctx, ctx.root, false, false) {
+			if ctx.docsSite && isReadmeFile(source.path) {
+				continue
+			}
 			sourcesByName[contentPageSourceKey(source.relPath)] = source
 		}
 	}
@@ -483,6 +490,14 @@ func (pp *PrintingPress) resolveContentPages(drafts []*contentPageDraft, docsSit
 		return cmp.Or(cmp.Compare(left.Order, right.Order),
 			cmp.Compare(left.Title, right.Title), cmp.Compare(left.SourceRelPath, right.SourceRelPath)) < 0
 	})
+	// A folder's own index page (a section's _index.md) keeps its address
+	// whatever the order of the pages.
+	ownIndexes := make(map[string]struct{})
+	for _, page := range pages {
+		if isDirectoryIndexSlug(page.Slug) {
+			ownIndexes[page.Slug] = struct{}{}
+		}
+	}
 	used := slugpkg.NewSlugRegistry()
 	for _, page := range pages {
 		if page.Slug == "" {
@@ -493,6 +508,17 @@ func (pp *PrintingPress) resolveContentPages(drafts []*contentPageDraft, docsSit
 		if unique != base {
 			pp.warnContentPage("custom page slug conflicts with an earlier page; adding a suffix", page.SourcePath, nil)
 			page.Slug = dir + unique
+		}
+		if page.DirectoryIndex && !isDirectoryIndexSlug(page.Slug) {
+			// The page becomes the index of a folder of its own name, unless
+			// that folder already has an index page.
+			indexDir, indexBase := path.Split(pppaths.ContentPageDirectoryIndex(page.Slug))
+			if _, taken := ownIndexes[indexDir+indexBase]; !taken && used.Register(indexDir, indexBase) == indexBase {
+				page.Slug = indexDir + indexBase
+			} else {
+				pp.warnContentPage("custom page folder already has an index page; writing the page as a file", page.SourcePath, nil)
+				page.DirectoryIndex = false
+			}
 		}
 		href := pppaths.ContentPageHTML(page.Slug)
 		if page.Audience.ForHumans() {
@@ -531,10 +557,11 @@ func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft, docsSite bo
 	if label == "" {
 		label = title
 	}
-	rawSlug := strings.TrimSpace(draft.meta.Slug)
+	rawSlug, slugForm := splitContentSlugForm(draft.meta.Slug)
 	if rawSlug == "" {
 		rawSlug = defaultSlug
 	}
+	directoryIndex := !isHome && (slugForm == contentSlugDirectory || slugForm == contentSlugDefault && pp.engineConfig.DirectoryURLs)
 	slugPath, ok := sanitizeContentSlugPath(rawSlug)
 	if !ok || isReservedContentSlug(slugPath) {
 		pp.warnContentPage("custom page slug is reserved or invalid; using filename default", rawSlug, nil)
@@ -545,25 +572,26 @@ func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft, docsSite bo
 		}
 	}
 	page := &ppmodel.ContentPage{
-		Title:         title,
-		Label:         label,
-		Slug:          slugPath,
-		Description:   strings.TrimSpace(draft.meta.Description),
-		SourcePath:    draft.sourcePath,
-		SourceDir:     draft.sourceDir,
-		SourceAlias:   append([]string(nil), draft.aliases...),
-		Body:          draft.body,
-		Order:         contentDraftOrder(draft),
-		Hidden:        draft.meta.Hidden,
-		Section:       draft.section,
-		SectionIndex:  draft.sectionIndex && (isHome || draft.section != ""),
-		Tab:           strings.TrimSpace(draft.meta.Tab),
-		Icon:          strings.TrimSpace(draft.meta.Icon),
-		SourceRelPath: filepath.ToSlash(draft.sourceRelPath),
-		Audience:      audience,
-		Action:        contentPageAction(draft.meta.Action),
-		Params:        draft.meta.Params,
-		Layout:        strings.TrimSpace(draft.meta.Layout),
+		Title:          title,
+		Label:          label,
+		Slug:           slugPath,
+		DirectoryIndex: directoryIndex,
+		Description:    strings.TrimSpace(draft.meta.Description),
+		SourcePath:     draft.sourcePath,
+		SourceDir:      draft.sourceDir,
+		SourceAlias:    append([]string(nil), draft.aliases...),
+		Body:           draft.body,
+		Order:          contentDraftOrder(draft),
+		Hidden:         draft.meta.Hidden,
+		Section:        draft.section,
+		SectionIndex:   draft.sectionIndex && (isHome || draft.section != ""),
+		Tab:            strings.TrimSpace(draft.meta.Tab),
+		Icon:           strings.TrimSpace(draft.meta.Icon),
+		SourceRelPath:  filepath.ToSlash(draft.sourceRelPath),
+		Audience:       audience,
+		Action:         contentPageAction(draft.meta.Action),
+		Params:         draft.meta.Params,
+		Layout:         strings.TrimSpace(draft.meta.Layout),
 	}
 	if isHome {
 		page.Slug = ""
@@ -906,7 +934,11 @@ func (pp *PrintingPress) rewriteContentPageLink(ctx *contentPageContext, page *p
 		pp.warnContentPage("custom page link target was not rendered; leaving original link", raw, nil)
 		return "", false
 	}
-	return relativeContentHref(contentOutputPath(page), href) + fragment, true
+	link := relativeContentHref(contentOutputPath(page), href)
+	if pp.engineConfig.DirectoryLinks {
+		link = pppaths.DirectoryLink(link)
+	}
+	return link + fragment, true
 }
 
 // rewriteContentPageAsset copies a file a page links or embeds (an image, a
@@ -1222,6 +1254,44 @@ func sanitizeContentSlugPath(raw string) (string, bool) {
 		sanitized = append(sanitized, clean)
 	}
 	return path.Join(sanitized...), true
+}
+
+// contentSlugForm is how a page's front matter slug asks to be written.
+type contentSlugForm int
+
+const (
+	// contentSlugDefault leaves the choice to the site.
+	contentSlugDefault contentSlugForm = iota
+	// contentSlugDirectory is a slug that ends in a slash: the page is the
+	// index of a folder of that name.
+	contentSlugDirectory
+	// contentSlugFile is a slug that ends in .html: the page is a file of
+	// that name.
+	contentSlugFile
+)
+
+// splitContentSlugForm takes the form off a front matter slug: "guides/setup/"
+// is the slug guides/setup as a folder index, and "guides/setup.html" is the
+// same slug as a file.
+func splitContentSlugForm(raw string) (string, contentSlugForm) {
+	raw = strings.TrimSpace(strings.ReplaceAll(raw, "\\", "/"))
+	switch {
+	case strings.HasSuffix(raw, "/"):
+		return strings.TrimRight(raw, "/"), contentSlugDirectory
+	case len(raw) > len(pppaths.ExtHTML) && strings.EqualFold(raw[len(raw)-len(pppaths.ExtHTML):], pppaths.ExtHTML):
+		return raw[:len(raw)-len(pppaths.ExtHTML)], contentSlugFile
+	}
+	return raw, contentSlugDefault
+}
+
+// isDirectoryIndexSlug reports whether a slug already names a folder's index.
+func isDirectoryIndexSlug(slugPath string) bool {
+	return pppaths.IsDirectoryIndex(pppaths.ContentPageHTML(slugPath))
+}
+
+// isReadmeFile reports whether a path is a README.md, in any letter case.
+func isReadmeFile(sourcePath string) bool {
+	return strings.EqualFold(filepath.Base(sourcePath), "readme.md")
 }
 
 func isReservedContentSlug(slugPath string) bool {

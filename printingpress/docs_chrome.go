@@ -65,7 +65,7 @@ func docsChromeForAPIPage(docs *ppmodel.SiteDocsContext, sitePath, linkDir strin
 	return &render.DocsChrome{
 		Kind:     docs.Kind,
 		Title:    docs.Title,
-		HomeHref: relativeCatalogHref(linkDir, pppaths.FileIndexHTML),
+		HomeHref: navLinkHref(docs.Nav, linkDir, pppaths.FileIndexHTML),
 		Brand:    docs.Brand,
 		Nav:      siteNavView(docs.Nav, sitePath, linkDir),
 		NavHTML:  template.HTML(docsAPINavHTML(docs, sitePath, linkDir)),
@@ -82,17 +82,17 @@ func docsAPINavHTML(docs *ppmodel.SiteDocsContext, sitePath, linkDir string) str
 	activeTab, _ := siteNavActiveItem(docs.Nav, sitePath)
 	var w strings.Builder
 	w.WriteString(`<div class="pp-nav-preview">`)
-	w.WriteString(catalogNavHomeHTML(docs.HomeLabel, relativeCatalogHref(linkDir, pppaths.FileIndexHTML), false))
+	w.WriteString(catalogNavHomeHTML(docs.HomeLabel, navLinkHref(docs.Nav, linkDir, pppaths.FileIndexHTML), false))
 	for _, tab := range docs.Nav.Tabs {
 		if !isHomeTab(tab) && tab.Href != "" {
-			w.WriteString(catalogNavHomeHTML(tab.Title, relativeCatalogHref(linkDir, tab.Href), false))
+			w.WriteString(catalogNavHomeHTML(tab.Title, navLinkHref(docs.Nav, linkDir, tab.Href), false))
 		}
 		if tab != activeTab {
 			continue
 		}
 		for _, section := range tab.Sections {
 			w.WriteString(`<div class="nav-section nav-pages-section"><h4>` + template.HTMLEscapeString(section.Title) + `</h4>`)
-			w.WriteString(docsAPINavItemsHTML(section.Items, sitePath, linkDir))
+			w.WriteString(docsAPINavItemsHTML(docs.Nav.DirectoryLinks, section.Items, sitePath, linkDir))
 			w.WriteString(`</div>`)
 		}
 	}
@@ -100,7 +100,7 @@ func docsAPINavHTML(docs *ppmodel.SiteDocsContext, sitePath, linkDir string) str
 	return heldNavHTML("pp-site-nav", "pp-site-nav", "", w.String())
 }
 
-func docsAPINavItemsHTML(items []*ppmodel.SiteNavItem, sitePath, linkDir string) string {
+func docsAPINavItemsHTML(directoryLinks bool, items []*ppmodel.SiteNavItem, sitePath, linkDir string) string {
 	if len(items) == 0 {
 		return ""
 	}
@@ -115,11 +115,11 @@ func docsAPINavItemsHTML(items []*ppmodel.SiteNavItem, sitePath, linkDir string)
 		case item.Kind == ppmodel.SiteNavItemLink:
 			w.WriteString(catalogNavPageLinkHTML(item.Title, item.Href, false))
 		case item.Href != "":
-			w.WriteString(catalogNavPageLinkHTML(item.Title, relativeCatalogHref(linkDir, item.Href), siteNavItemActive(item, sitePath)))
+			w.WriteString(catalogNavPageLinkHTML(item.Title, siteLinkHref(directoryLinks, linkDir, item.Href), siteNavItemActive(item, sitePath)))
 		default:
 			w.WriteString(`<span class="nav-page-link">` + template.HTMLEscapeString(item.Title) + `</span>`)
 		}
-		w.WriteString(docsAPINavItemsHTML(item.Children, sitePath, linkDir))
+		w.WriteString(docsAPINavItemsHTML(directoryLinks, item.Children, sitePath, linkDir))
 		w.WriteString(`</li>`)
 	}
 	w.WriteString(`</ul>`)
@@ -134,10 +134,10 @@ func docsAPIBreadcrumb(docs *ppmodel.SiteDocsContext, sitePath string) (prefix [
 		return nil, ""
 	}
 	up := strings.Repeat("../", strings.Count(strings.Trim(docs.SpecPath, "/"), "/")+1)
-	prefix = append(prefix, render.BreadcrumbItem{Label: docs.HomeLabel, Href: up + pppaths.FileIndexHTML, Caps: true})
+	prefix = append(prefix, render.BreadcrumbItem{Label: docs.HomeLabel, Href: navLinkHref(docs.Nav, "", up+pppaths.FileIndexHTML), Caps: true})
 	tab, item := siteNavActiveItem(docs.Nav, sitePath)
 	if tab != nil && !isHomeTab(tab) && tab.Href != "" {
-		prefix = append(prefix, render.BreadcrumbItem{Label: tab.Title, Href: up + tab.Href, Caps: true})
+		prefix = append(prefix, render.BreadcrumbItem{Label: tab.Title, Href: navLinkHref(docs.Nav, "", up+tab.Href), Caps: true})
 	}
 	if item != nil {
 		apiLabel = item.Title
