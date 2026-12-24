@@ -67,7 +67,7 @@ func TestSiteLayoutsFolderOverridesTheTheme(t *testing.T) {
 func TestBrokenTemplateFailsBuildAndRemovesStalePage(t *testing.T) {
 	root := writeDocsTreeFixture(t)
 	output := t.TempDir()
-	ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: output, StateSQLitePath: filepath.Join(t.TempDir(), "state.db")})
+	ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: output, URLs: SiteURLsFile, StateSQLitePath: filepath.Join(t.TempDir(), "state.db")})
 	require.NoError(t, err)
 	_, err = ap.PrintHTML()
 	require.NoError(t, err)

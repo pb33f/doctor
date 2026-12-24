@@ -28,25 +28,29 @@ import (
 )
 
 type pressEngineConfig struct {
-	DrDoc                              *doctormodel.DrDocument
-	AsyncDoc                           libasyncapi.Document
-	SpecKind                           SpecKind
-	SpecVersion                        string
-	Origins                            bundler.ComponentOriginMap
-	OutputDir                          string
-	BaseURL                            string
-	AssetMode                          string
-	Embedded                           bool
-	SharedAssetBaseURL                 string
-	Title                              string
-	Logger                             *slog.Logger
-	SpecFormat                         string // "yaml" or "json" — caller should set based on input format
-	SpecRoot                           string // root directory of the spec; absolute paths are made relative to this
-	SpecPath                           string // absolute local path to the root spec file when known
-	SpecLocation                       string // display path of the root spec file relative to SpecRoot when possible
-	SpecURL                            string // optional published source URL for the root spec file
-	ContentDiscoveryEnabled            bool
-	GuidesFromDocsOnly                 bool
+	DrDoc                   *doctormodel.DrDocument
+	AsyncDoc                libasyncapi.Document
+	SpecKind                SpecKind
+	SpecVersion             string
+	Origins                 bundler.ComponentOriginMap
+	OutputDir               string
+	BaseURL                 string
+	AssetMode               string
+	Embedded                bool
+	SharedAssetBaseURL      string
+	Title                   string
+	Logger                  *slog.Logger
+	SpecFormat              string // "yaml" or "json" — caller should set based on input format
+	SpecRoot                string // root directory of the spec; absolute paths are made relative to this
+	SpecPath                string // absolute local path to the root spec file when known
+	SpecLocation            string // display path of the root spec file relative to SpecRoot when possible
+	SpecURL                 string // optional published source URL for the root spec file
+	ContentDiscoveryEnabled bool
+	GuidesFromDocsOnly      bool
+	// DirectoryURLs writes each page of a docs site as the index of a folder
+	// of its own name, and DirectoryLinks spells links to them as the folder.
+	DirectoryURLs                      bool
+	DirectoryLinks                     bool
 	ContentBasePath                    string
 	ContentSpecPath                    string
 	SourceSizeBytes                    int64 // size of the root source bytes when known

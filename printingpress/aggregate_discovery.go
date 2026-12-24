@@ -1850,6 +1850,7 @@ func aggregateEntryConfigHash(config *AggregatePrintingPressConfig) string {
 		GuidesFromDocsOnly                 bool   `json:"guidesFromDocsOnly,omitempty"`
 		TryIt                              bool   `json:"tryIt,omitempty"`
 		Theme, SiteLayouts, AppURL         string
+		URLs, SiteURL                      string
 		EntryConfigFingerprint             string                         `json:"entryConfigFingerprint,omitempty"`
 		NoiseSegments                      []string                       `json:"noiseSegments,omitempty"`
 		ServiceOverrides                   []AggregatePathOverride        `json:"serviceOverrides,omitempty"`
@@ -1877,6 +1878,7 @@ func aggregateEntryConfigHash(config *AggregatePrintingPressConfig) string {
 		GuidesFromDocsOnly:      config.GuidesFromDocsOnly,
 		TryIt:                   config.TryIt,
 		Theme:                   config.Theme, SiteLayouts: config.SiteLayouts, AppURL: config.AppURL,
+		URLs: config.URLs, SiteURL: config.SiteURL,
 		EntryConfigFingerprint: config.EntryConfigFingerprint,
 		NoiseSegments:          append([]string(nil), config.NoiseSegments...),
 		ServiceOverrides:       append([]AggregatePathOverride(nil), config.ServiceOverrides...),

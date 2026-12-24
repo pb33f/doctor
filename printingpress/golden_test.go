@@ -233,7 +233,7 @@ func TestGoldenDocsSite(t *testing.T) {
 	require.NoError(t, err)
 	_, err = ap.PrintSelectedOutputs(AggregateRenderOptions{HTML: true, LLM: true, JSON: true})
 	require.NoError(t, err)
-	for _, file := range []string{"index.html", "guide/start.html", "guide/start.md", "llms.txt", "AGENTS.md"} {
+	for _, file := range []string{"index.html", "guide/start/index.html", "guide/start/index.md", "llms.txt", "AGENTS.md"} {
 		assertGolden(t, "docs/"+file, readOutput(t, out, file))
 	}
 	nav, err := json.MarshalIndent(ap.catalog.Nav, "", "  ")

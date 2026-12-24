@@ -118,6 +118,15 @@ type AggregatePrintingPressConfig struct {
 	// SiteKind forces the directory build to be a docs site or a catalog. Empty
 	// lets the build decide: a directory with no specs is a docs site.
 	SiteKind ppmodel.SiteKind
+	// URLs is how the site's own pages are written: SiteURLsDirectory
+	// (guides/setup/index.html, served at guides/setup/) or SiteURLsFile
+	// (guides/setup.html). Empty is directory for a docs site and file for a
+	// catalog. API reference pages are not affected.
+	URLs string
+	// SiteURL is the site's public address, such as https://docs.example.com/.
+	// With it, a build writes sitemap.xml and a canonical link on each of
+	// the site's own pages. Empty writes neither.
+	SiteURL string
 	// GuidesFromDocsOnly limits the catalog and each API to guides under its docs/ directory.
 	GuidesFromDocsOnly bool
 	// Brand is the site's brand content (logo, favicon, header links).
@@ -216,6 +225,9 @@ type AggregatePrintingPress struct {
 	theme *theme.Stack
 	// siteRoot owns implicit layouts and assets only for a docs site.
 	siteRoot string
+	// pageHrefs are the site's own pages by source file, set before the
+	// site's pages are written. A layout's .Site.Link reads them.
+	pageHrefs map[string]string
 	// embedHashes captures the resolved multi-file specs consulted by guide embeds.
 	embedHashes map[string]string
 }
@@ -345,6 +357,12 @@ func validateAndNormalizeAggregateConfig(scanRoot string, config *AggregatePrint
 	case HTMLAssetModeServed:
 	default:
 		return nil, nil, fmt.Errorf("printingpress: invalid aggregate asset mode %q", normalized.AssetMode)
+	}
+	if normalized.URLs, err = normalizeSiteURLs(normalized.URLs); err != nil {
+		return nil, nil, err
+	}
+	if normalized.SiteURL, err = normalizeSiteURL(normalized.SiteURL); err != nil {
+		return nil, nil, err
 	}
 
 	root := scanRoot

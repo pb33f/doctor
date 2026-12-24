@@ -1243,6 +1243,8 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 	if err := ap.removeObsoleteCatalogHTML(catalog); err != nil {
 		return nil, err
 	}
+	ap.pageHrefs = sitePageHrefs(catalog)
+	sitemapPaths := []string{pppaths.FileIndexHTML}
 	contentStatePaths := make([]string, 0, len(catalog.ContentPages)+1)
 	for _, page := range append([]*ppmodel.ContentPage{catalog.HomePage}, catalog.ContentPages...) {
 		if page == nil || !page.Audience.ForHumans() {
@@ -1314,6 +1316,7 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 		}
 		written = append(written, contentPath)
 		contentStatePaths = append(contentStatePaths, contentPage.Href)
+		sitemapPaths = append(sitemapPaths, contentPage.Href)
 	}
 
 	for _, service := range catalog.Services {
@@ -1330,6 +1333,14 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 			}
 			written = append(written, versionPath)
 		}
+	}
+	sitemapPath, err := ap.writeSitemap(sitemapPaths)
+	if err != nil {
+		return nil, err
+	}
+	if sitemapPath != "" {
+		written = append(written, sitemapPath)
+		contentStatePaths = append(contentStatePaths, fileSitemapXML)
 	}
 	if err := updateContentState(ap.config.OutputDir, pppaths.FileCatalogContentStateJSON, contentStatePaths); err != nil {
 		return nil, err
@@ -1481,7 +1492,7 @@ func cleanCatalogContentStatePath(relPath string) (string, bool) {
 		return clean, true
 	}
 	// The agent files of content pages: the home page.md and llms-full.txt.
-	if clean == contentMarkdownHref(pppaths.FileIndexHTML) || clean == pppaths.FileLLMFull {
+	if clean == contentMarkdownHref(pppaths.FileIndexHTML) || clean == pppaths.FileLLMFull || clean == fileSitemapXML {
 		return clean, true
 	}
 	for _, ext := range []string{pppaths.ExtHTML, pppaths.ExtMarkdown} {
@@ -1639,6 +1650,8 @@ type catalogPageData struct {
 	// the page's own content for a layout that draws its own frame.
 	PageLayout string
 	PageBody   template.HTML
+	// PageSource is a docs page's source file from the docs folder.
+	PageSource string
 }
 
 // docsPageParams are a page's values for the theme: its section's, then its
@@ -1674,6 +1687,7 @@ func (ap *AggregatePrintingPress) withDocsPageInfo(page catalogPageData, content
 	page.PageIcon = contentPage.Icon
 	page.PageParams = docsPageParams(ap.catalog, contentPage)
 	page.PageLayout = contentPage.Layout
+	page.PageSource = contentPage.SourceRelPath
 	page.PageBody = template.HTML(contentPage.BodyHTML)
 	if action := contentPage.Action; action != nil {
 		if href := appLink(ap.config.AppURL, action.Href); href != "" {

@@ -11,5 +11,5 @@
 
 ### Basics
 
-- [Start](guide/start.md)
+- [Start](guide/start/index.md)
 

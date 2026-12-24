@@ -21,6 +21,11 @@ func buildDocsSiteFixture(t *testing.T, scanRoot string, config *AggregatePrinti
 	if config == nil {
 		config = &AggregatePrintingPressConfig{}
 	}
+	if config.URLs == "" {
+		// These fixtures assert on page files by name (install.html). The
+		// docs site default, a folder per page, is covered in site_urls_test.go.
+		config.URLs = SiteURLsFile
+	}
 	config.OutputDir = outputDir
 	config.StateSQLitePath = filepath.Join(t.TempDir(), "state.db")
 	ap, err := CreateAggregatePrintingPressFromPath(scanRoot, config)

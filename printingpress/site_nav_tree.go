@@ -434,7 +434,7 @@ func humanSiteNav(nav *ppmodel.SiteNav) *ppmodel.SiteNav {
 	if nav == nil {
 		return nil
 	}
-	out := &ppmodel.SiteNav{}
+	out := &ppmodel.SiteNav{DirectoryLinks: nav.DirectoryLinks}
 	for _, tab := range nav.Tabs {
 		visible := *tab
 		visible.Sections = nil

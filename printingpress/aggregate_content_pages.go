@@ -22,10 +22,13 @@ func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.Ca
 	if root == "" {
 		return nil, nil
 	}
+	kind := ap.resolveSiteKind(catalog)
 	pp := &PrintingPress{
 		engineConfig: &pressEngineConfig{
 			ContentDiscoveryEnabled: true,
 			GuidesFromDocsOnly:      ap.config.GuidesFromDocsOnly,
+			DirectoryURLs:           ap.directoryURLs(kind),
+			DirectoryLinks:          ap.directoryLinks(kind),
 			ContentBasePath:         root,
 			Logger:                  ap.config.Logger,
 		},
@@ -36,6 +39,6 @@ func (ap *AggregatePrintingPress) collectCatalogContentPages(catalog *ppmodel.Ca
 	}
 	ap.embedHashes = make(map[string]string)
 	pp.operations = newCatalogOperationIndex(root, catalog, pp.warnContentPage, ap.embedHashes)
-	pages, _ := pp.resolveContentPagesForSite(ap.resolveSiteKind(catalog).IsDocs())
+	pages, _ := pp.resolveContentPagesForSite(kind.IsDocs())
 	return splitContentHome(pages)
 }

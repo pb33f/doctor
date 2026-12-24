@@ -21,14 +21,14 @@ import (
 // its tab, section and groups, as the navigation tree has it.
 func docsContentPageBreadcrumb(catalog *ppmodel.CatalogSite, page *ppmodel.ContentPage) []render.BreadcrumbItem {
 	fromDir := path.Dir(page.Href)
-	crumbs := []render.BreadcrumbItem{{Label: siteHomeLabel(catalog), Href: relativeCatalogHref(fromDir, pppaths.FileIndexHTML), Caps: true}}
+	crumbs := []render.BreadcrumbItem{{Label: siteHomeLabel(catalog), Href: navLinkHref(catalog.Nav, fromDir, pppaths.FileIndexHTML), Caps: true}}
 	for _, step := range siteNavTrail(catalog.Nav, page.Href) {
 		if step.Href == page.Href {
 			continue
 		}
 		crumb := render.BreadcrumbItem{Label: step.Label, Caps: true}
 		if step.Href != "" {
-			crumb.Href = relativeCatalogHref(fromDir, step.Href)
+			crumb.Href = navLinkHref(catalog.Nav, fromDir, step.Href)
 		}
 		crumbs = append(crumbs, crumb)
 	}
@@ -44,16 +44,16 @@ func docsNavHTML(catalog *ppmodel.CatalogSite, relPath string) string {
 	fromDir := path.Dir(relPath)
 	var builder strings.Builder
 	builder.WriteString(`<div class="pp-nav-preview">`)
-	builder.WriteString(catalogNavHomeHTML(siteHomeLabel(catalog), relativeCatalogHref(fromDir, pppaths.FileIndexHTML), relPath == pppaths.FileIndexHTML))
+	builder.WriteString(catalogNavHomeHTML(siteHomeLabel(catalog), navLinkHref(catalog.Nav, fromDir, pppaths.FileIndexHTML), relPath == pppaths.FileIndexHTML))
 	for _, tab := range humanSiteNav(catalog.Nav).Tabs {
 		if !isHomeTab(tab) && tab.Href != "" {
-			builder.WriteString(catalogNavHomeHTML(tab.Title, relativeCatalogHref(fromDir, tab.Href), relPath == tab.Href))
+			builder.WriteString(catalogNavHomeHTML(tab.Title, navLinkHref(catalog.Nav, fromDir, tab.Href), relPath == tab.Href))
 		}
 		for _, section := range tab.Sections {
 			builder.WriteString(`<div class="nav-section nav-pages-section"><h4>`)
 			builder.WriteString(htmlstd.EscapeString(section.Title))
 			builder.WriteString(`</h4>`)
-			builder.WriteString(docsNavItemsHTML(fromDir, relPath, section.Items))
+			builder.WriteString(docsNavItemsHTML(catalog.Nav.DirectoryLinks, fromDir, relPath, section.Items))
 			builder.WriteString(`</div>`)
 		}
 	}
@@ -61,7 +61,7 @@ func docsNavHTML(catalog *ppmodel.CatalogSite, relPath string) string {
 	return builder.String()
 }
 
-func docsNavItemsHTML(fromDir, relPath string, items []*ppmodel.SiteNavItem) string {
+func docsNavItemsHTML(directoryLinks bool, fromDir, relPath string, items []*ppmodel.SiteNavItem) string {
 	if len(items) == 0 {
 		return ""
 	}
@@ -76,11 +76,11 @@ func docsNavItemsHTML(fromDir, relPath string, items []*ppmodel.SiteNavItem) str
 		case item.Kind == ppmodel.SiteNavItemLink:
 			builder.WriteString(catalogNavPageLinkHTML(item.Title, item.Href, false))
 		case item.Href != "":
-			builder.WriteString(catalogNavPageLinkHTML(item.Title, relativeCatalogHref(fromDir, item.Href), item.Href == relPath))
+			builder.WriteString(catalogNavPageLinkHTML(item.Title, siteLinkHref(directoryLinks, fromDir, item.Href), item.Href == relPath))
 		default:
 			builder.WriteString(`<span class="nav-page-link">` + htmlstd.EscapeString(item.Title) + `</span>`)
 		}
-		builder.WriteString(docsNavItemsHTML(fromDir, relPath, item.Children))
+		builder.WriteString(docsNavItemsHTML(directoryLinks, fromDir, relPath, item.Children))
 		builder.WriteString(`</li>`)
 	}
 	builder.WriteString(`</ul>`)

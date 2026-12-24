@@ -30,6 +30,9 @@ func (ap *AggregatePrintingPress) applySite(catalog *ppmodel.CatalogSite) error 
 	}
 	catalog.Brand = cloneSiteBrand(ap.config.Brand)
 	nav, err := ap.buildNav(catalog)
+	if nav != nil {
+		nav.DirectoryLinks = ap.directoryLinks(catalog.Kind)
+	}
 	catalog.Nav = nav
 	return err
 }

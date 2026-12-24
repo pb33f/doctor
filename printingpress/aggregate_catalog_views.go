@@ -115,7 +115,7 @@ func catalogRootContent(catalog *ppmodel.CatalogSite, disableSkippedRendering bo
 		if catalog.HomePage != nil && catalog.HomePage.Audience.ForHumans() {
 			view.Home = &render.PageData[*ppmodel.ContentPage]{Page: catalog.HomePage}
 		}
-		view.HomeCards = docsNavItemCards(".", docsHomeCardItems(catalog.Nav))
+		view.HomeCards = docsNavItemCards(catalog.Nav, ".", docsHomeCardItems(catalog.Nav))
 		view.ShowServices = len(visibleCatalogServices(catalog)) > 0
 	}
 	if view.ShowServices {
@@ -176,14 +176,14 @@ func docsContentPageContent(catalog *ppmodel.CatalogSite, page *ppmodel.ContentP
 		Neighbours: docsNeighbours(fromDir, catalog.Nav, page.Href),
 	}
 	if page.SectionIndex {
-		view.SectionCards = docsNavItemCards(fromDir, siteNavSectionItems(catalog.Nav, page.Href))
+		view.SectionCards = docsNavItemCards(catalog.Nav, fromDir, siteNavSectionItems(catalog.Nav, page.Href))
 	}
 	return render.Body{Template: templateDocsPage, Data: view}
 }
 
 // docsNavItemCards lists nav items as guide cards. Items without a page, and
 // agents-only items, are left out.
-func docsNavItemCards(fromDir string, items []*ppmodel.SiteNavItem) []render.GuideCard {
+func docsNavItemCards(nav *ppmodel.SiteNav, fromDir string, items []*ppmodel.SiteNavItem) []render.GuideCard {
 	cards := make([]render.GuideCard, 0, len(items))
 	for _, item := range items {
 		if item.Href == "" || !item.Audience.ForHumans() {
@@ -191,7 +191,7 @@ func docsNavItemCards(fromDir string, items []*ppmodel.SiteNavItem) []render.Gui
 		}
 		href := item.Href
 		if item.Kind != ppmodel.SiteNavItemLink {
-			href = relativeCatalogHref(fromDir, item.Href)
+			href = navLinkHref(nav, fromDir, item.Href)
 		}
 		cards = append(cards, render.NewGuideCard(href, item.Title, item.Description))
 	}
@@ -208,7 +208,7 @@ func docsNeighbours(fromDir string, nav *ppmodel.SiteNav, href string) []render.
 		rel   string
 	}{{previous, "Previous", "prev"}, {next, "Next", "next"}} {
 		if link.step != nil {
-			cards = append(cards, render.GuideCard{Href: relativeCatalogHref(fromDir, link.step.Href), Title: link.label, Description: link.step.Label, Rel: link.rel})
+			cards = append(cards, render.GuideCard{Href: navLinkHref(nav, fromDir, link.step.Href), Title: link.label, Description: link.step.Label, Rel: link.rel})
 		}
 	}
 	return cards

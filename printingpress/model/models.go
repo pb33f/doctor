@@ -88,6 +88,9 @@ type ContentPage struct {
 	// Section is the folder the page sits in, relative to the docs folder.
 	// Empty for a top-level page.
 	Section string `json:"section,omitempty"`
+	// DirectoryIndex marks a page written as the index of a folder of its
+	// own name (guides/setup/index.html), so it is served at guides/setup/.
+	DirectoryIndex bool `json:"-"`
 	// SectionIndex marks a folder's _index.md: the landing page of Section.
 	SectionIndex bool `json:"sectionIndex,omitempty"`
 	// Tab names the top-level tab a section joins (from _index.md).

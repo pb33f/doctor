@@ -113,7 +113,7 @@ func TestDocsSiteRemovesStalePageMarkdown(t *testing.T) {
 	outputDir := t.TempDir()
 	statePath := filepath.Join(t.TempDir(), "state.db")
 	build := func() {
-		ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: outputDir, StateSQLitePath: statePath})
+		ap, err := CreateAggregatePrintingPressFromPath(root, &AggregatePrintingPressConfig{OutputDir: outputDir, URLs: SiteURLsFile, StateSQLitePath: statePath})
 		require.NoError(t, err)
 		_, err = ap.PrintLLM()
 		require.NoError(t, err)

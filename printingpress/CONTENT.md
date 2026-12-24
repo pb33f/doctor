@@ -38,10 +38,69 @@ docs site around that API.
 
 Root Markdown files can also be pages. If a root file and a file in `docs/`
 have the same name, the root file wins. The engine ignores the repository's
-root `AGENTS.md`. A link to `AGENTS.md` or `../AGENTS.md` points to the
+root `AGENTS.md`, and a docs site ignores a root `README.md`: it describes
+the project, not the product. A link to `AGENTS.md` or `../AGENTS.md` points to the
 generated index. The exact slugs `agents` and `overview` are reserved for
 generated files, regardless of case. Give a guide with one of these names
 another slug. Nested paths such as `guide/overview` are valid.
+
+## Page addresses
+
+A docs site writes each page as the index of a folder of its own name, so its
+address has no file extension:
+
+| Source | File written | Address |
+| --- | --- | --- |
+| `docs/_index.md` | `index.html` | `/` |
+| `docs/install.md` | `install/index.html` | `/install/` |
+| `docs/guides/_index.md` | `guides/index.html` | `/guides/` |
+| `docs/guides/setup.md` | `guides/setup/index.html` | `/guides/setup/` |
+
+The page's Markdown is beside it, as `index.md`. Any static host serves a
+folder's `index.html` at the folder's address, so nothing is configured on
+the host.
+
+`site.urls` in `printing-press.yaml` chooses the form for the whole site:
+
+```yaml
+site:
+  urls: directory   # the default for a docs site
+  # urls: file      # install.html, guides/setup.html; the default for a catalog
+```
+
+A page's `slug` is its path from the site root, and can name its own form:
+
+| `slug` | File written |
+| --- | --- |
+| `features/governance` | The site's form. |
+| `features/governance/` | `features/governance/index.html`, on any site. |
+| `features/governance.html` | `features/governance.html`, on any site. |
+
+A folder has one index. A page whose folder already has an index page, such
+as a section's `_index.md`, is written as a file, with a warning.
+
+Links between pages are written from the `.md` file names, so they follow a
+page wherever its slug puts it. A build that will be served (`--serve` or
+`--publish`) links a folder index as the folder: `guides/setup/`. A build
+made to open from disk names the file, `guides/setup/index.html`, because a
+folder address shows no page there. The files are the same in both.
+
+API reference pages keep their own addresses (`operations/get-pet.html`).
+
+### Site address
+
+`site.url` is the site's public address:
+
+```yaml
+site:
+  url: https://docs.example.com
+```
+
+With it, a build writes `sitemap.xml` at the site root, listing the home page
+and every page of the docs folder a person can open, and puts a canonical
+link on each of those pages. Both use the address a visitor types
+(`https://docs.example.com/guides/setup/`). Without it, neither is written.
+API reference pages are not in the sitemap yet.
 
 ## Navigation
 
@@ -99,7 +158,7 @@ on the delimiter lines are allowed.
 | --- | --- |
 | `title` | The page title. Default: the file name. |
 | `label` | A shorter title for the navigation. |
-| `slug` | The page's URL name. The default comes from the file name. Unicode letters and digits are preserved. Duplicate slugs get a suffix such as `-2`. |
+| `slug` | The page's path from the site root, with no extension (`features/governance`). End it with `/` or `.html` to choose how the page is written; see Page addresses. The default comes from the file's folder and name. Unicode letters and digits are preserved. Duplicate slugs get a suffix such as `-2`. |
 | `order` | Sort position among its siblings. |
 | `description` | One sentence. Used for cards, the meta description and agent indexes. |
 | `hidden` | Build the page but leave it out of the navigation and page lists. |
