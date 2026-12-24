@@ -108,6 +108,9 @@ type ContentPage struct {
 	// Params are the page's values for the theme, from front matter. The
 	// engine reads none of them.
 	Params map[string]string `json:"-"`
+	// Layout names the page shell that draws the page, from front matter.
+	// Empty for the theme's layout.html.
+	Layout string `json:"-"`
 }
 
 // ContentPageAction is a page's action: a label and a link, as written. Href

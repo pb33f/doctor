@@ -109,6 +109,29 @@ on the delimiter lines are allowed.
 | `audience` | `all` (default), `agents` or `humans`. See below. |
 | `action` | The one thing to do after reading: `label`, `href` (a URL, or a route of the product at `site.appURL`) and `icon`. A theme may draw it as a button. |
 | `params` | Free values for the theme (strings). A page gets its section's params unless it sets its own. The engine reads none of them. |
+| `layout` | The page shell that draws this page of a docs site, in place of `layout.html`: `layout: landing` is `landing.html` in a layouts folder. See below. |
+
+### Layout
+
+A page in a docs site's `docs/` folder, the home page included, can name the
+shell that draws it:
+
+```yaml
+---
+title: Welcome
+layout: landing
+---
+```
+
+The engine draws that page with `landing.html`, found where every template is
+found: the site's `layouts/`, then the theme, its parents and the base. A
+layout is a file at the top of a layouts folder, beside `layout.html`, so a
+partial or a page body is never one. The built-in themes ship none: a site or
+a theme adds its own. THEMES.md says what a layout gets.
+
+A page with no `layout` is drawn by `layout.html`. A name no layouts folder
+has is a warning, and the page is drawn by `layout.html`. A section does not
+pass its layout to its pages.
 
 ## Audience
 
@@ -219,6 +242,7 @@ for `page.md`. Without `name.md`, `page.md` gets the inner Markdown.
 | `.Blocks` | The code blocks inside, for a code group: `Title`, `Language`, `HTML`. |
 | `.Operation`, `.OperationError` | For `operation`: the operation, or why there is none. |
 | `.Asset "path"` | Copies a file the page refers to and returns its href. |
+| `.ThemeAsset "path"` | The href of a file in the theme's assets folder, from this page: what `.Head.Asset` is to a layout. |
 | `.Link "other.md"` | A page link, as Markdown links are rewritten. |
 | `.AppLink "route"` | A link into the product at `site.appURL`; empty when the site sets none. |
 
@@ -240,5 +264,5 @@ When using the Go API, request HTML and agent files together with
 
 ## Not yet part of the format
 
-`access:` (protected pages), `aliases:`, `layout:`, search and versions are
-not built yet. The engine ignores those fields today.
+`access:` (protected pages), `aliases:`, search and versions are not built
+yet. The engine ignores those fields today.

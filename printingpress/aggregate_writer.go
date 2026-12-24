@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	htmlstd "html"
+	"html/template"
 	"io"
 	"os"
 	"path"
@@ -1634,6 +1635,10 @@ type catalogPageData struct {
 	PageIcon   string
 	PageAction *theme.ActionView
 	PageParams map[string]string
+	// PageLayout is the layout the page names in front matter, and PageBody
+	// the page's own content for a layout that draws its own frame.
+	PageLayout string
+	PageBody   template.HTML
 }
 
 // docsPageParams are a page's values for the theme: its section's, then its
@@ -1668,6 +1673,8 @@ func (ap *AggregatePrintingPress) withDocsPageInfo(page catalogPageData, content
 	}
 	page.PageIcon = contentPage.Icon
 	page.PageParams = docsPageParams(ap.catalog, contentPage)
+	page.PageLayout = contentPage.Layout
+	page.PageBody = template.HTML(contentPage.BodyHTML)
 	if action := contentPage.Action; action != nil {
 		if href := appLink(ap.config.AppURL, action.Href); href != "" {
 			page.PageAction = &theme.ActionView{Label: action.Label, Href: href, Icon: action.Icon, External: true}

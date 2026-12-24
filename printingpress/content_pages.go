@@ -563,6 +563,7 @@ func (pp *PrintingPress) resolveContentPage(draft *contentPageDraft, docsSite bo
 		Audience:      audience,
 		Action:        contentPageAction(draft.meta.Action),
 		Params:        draft.meta.Params,
+		Layout:        strings.TrimSpace(draft.meta.Layout),
 	}
 	if isHome {
 		page.Slug = ""

@@ -63,6 +63,11 @@ func (ap *AggregatePrintingPress) writeCatalogPage(filePath string, page catalog
 	if err != nil {
 		return err
 	}
+	if layout := page.PageLayout; layout != "" && ap.config.Logger != nil {
+		if _, ok := stack.PageLayout(layout); !ok {
+			ap.config.Logger.Warn("printingpress: page names a layout that no layouts folder has; using layout.html", "page", filePath, "layout", layout, "theme", stack.Name())
+		}
+	}
 	view, err := ap.catalogPageView(page, stack)
 	if err != nil {
 		return failedPage(filePath, stack, err)
@@ -109,6 +114,8 @@ func (ap *AggregatePrintingPress) catalogPageView(page catalogPageData, stack *t
 			Icon:         page.PageIcon,
 			Action:       page.PageAction,
 			Params:       page.PageParams,
+			Layout:       page.PageLayout,
+			Body:         page.PageBody,
 		},
 		Site: theme.SiteInfo{Title: page.HeaderTitle},
 		Head: theme.NewHeadView("", extra, resolve(pppaths.StaticAsset(pppaths.FilePrintingPressJS)),

@@ -439,10 +439,32 @@ func parseLayers(layers []fs.FS, funcs template.FuncMap, digest io.Writer) (*tem
 	return root, nil
 }
 
-// Render draws one page through layout.html.
+// Render draws one page through layout.html, or through the layout the page
+// names when the stack has it.
 func (s *Stack) Render(w io.Writer, view *PageView) error {
 	view.Theme = ThemeView{Name: s.config.Name, Palettes: s.Palettes(), DefaultPalette: s.DefaultPalette(), CSS: s.Stylesheets(), JS: s.Scripts()}
-	return s.templates.ExecuteTemplate(w, LayoutTemplate, view)
+	layout := LayoutTemplate
+	if named, ok := s.PageLayout(view.Page.Layout); ok {
+		layout = named
+	}
+	return s.templates.ExecuteTemplate(w, layout, view)
+}
+
+// PageLayout is the template a page that names a layout starts from: the
+// layout "landing" is landing.html. A layout is a template at the top of a
+// layouts folder, beside layout.html, so a partial or a page body, which sit
+// in folders below, is never one. ok is false for an empty name, and for a
+// name no layer has: the page is then drawn by layout.html.
+func (s *Stack) PageLayout(name string) (file string, ok bool) {
+	name = strings.TrimSuffix(strings.TrimSpace(name), ".html")
+	if s == nil || name == "" || strings.ContainsAny(name, `/\`) {
+		return "", false
+	}
+	file = name + ".html"
+	if s.templates.Lookup(file) == nil {
+		return "", false
+	}
+	return file, true
 }
 
 // RenderTemplate draws one named template, such as a page body, and returns
