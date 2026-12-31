@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"reflect"
 	"strings"
 )
 
@@ -103,6 +104,20 @@ func inlineExampleLabel(key string) string {
 	return key + " Example"
 }
 
+func sameExample(a, b, language string) bool {
+	if a == b || language != "json" {
+		return a == b
+	}
+	decode := func(text string) (value any, ok bool) {
+		decoder := json.NewDecoder(strings.NewReader(text))
+		decoder.UseNumber()
+		return value, decoder.Decode(&value) == nil
+	}
+	one, ok := decode(a)
+	other, valid := decode(b)
+	return ok && valid && reflect.DeepEqual(one, other)
+}
+
 // exampleSelector writes one toolbar for all entries. The actions read the
 // visible code block, so changing examples keeps the controls in place.
 func (c *contentRenderer) exampleSelector(entries []exampleEntry, opts exampleOptions) string {
@@ -133,8 +148,8 @@ func (c *contentRenderer) exampleSelector(entries []exampleEntry, opts exampleOp
 	}
 	var w strings.Builder
 	w.WriteString(`<pp-example-selector` + attrs + ` data-pp-owner="` + owner + `" data-pp-ssr>`)
-	// Compare the displayed text. A generated mock can be the supplied
-	// example with different whitespace. Named examples retain their labels.
+	// A generated mock can be the supplied example, with different whitespace or its
+	// names in another order. Named examples retain their labels.
 	if language == "json" {
 		for i := range entries {
 			entries[i].JSON = jsPretty([]byte(entries[i].JSON))
@@ -142,7 +157,7 @@ func (c *contentRenderer) exampleSelector(entries []exampleEntry, opts exampleOp
 	}
 	if last := len(entries) - 1; last > 0 && entries[last].Key == "" {
 		for _, entry := range entries[:last] {
-			if entry.JSON == entries[last].JSON {
+			if sameExample(entry.JSON, entries[last].JSON, language) {
 				entries = entries[:last]
 				break
 			}

@@ -153,7 +153,7 @@ func handleChanges[N v3.Foundational](node *v3.Node, ch what_changed.Changed, mo
 	// an ancestor holding a change for a node-less model keeps its own size.
 	if hs, kk := m.(v3.HasSize); kk && mo.GetNode() == node {
 		if !reflect.ValueOf(hs).IsNil() {
-			h, w := hs.GetSize()
+			h, w := node.SizeOf(hs)
 			if node.Height <= 0 {
 				node.Height = h
 			} else {

@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"cmp"
 	"fmt"
 	"log/slog"
 	"os"
@@ -118,9 +119,21 @@ type PrintingPressConfig struct {
 	// TryIt adds an interactive request editor to hosted OpenAPI operations. The default is off.
 	TryIt bool
 
+	// Output takes the files of PrintHTML, PrintLLM and PrintJSONArtifacts in place of the disk. OutputDir is then only
+	// the start of their names. With an Output and no BasePath the build opens none of the files that a document names:
+	// it treats them as missing. A theme folder is still read. A host that closes the process first calls
+	// renderer.NewMockGenerator of libopenapi before that, or the words in generated examples are random letters.
+	// Nil is the disk.
+	Output Output
+
 	// mockSeed fixes the mock generators' random source. Package tests set it
 	// so golden output is byte-stable between builds; zero keeps random mocks.
 	mockSeed int64
+}
+
+// readsNoFiles is for a host that builds where no file can be opened, not even the working directory.
+func (c *PrintingPressConfig) readsNoFiles() bool {
+	return c != nil && c.Output != nil && c.BasePath == ""
 }
 
 const (
@@ -410,6 +423,8 @@ func (pp *PrintingPress) prepareEngineConfig(job *activityJob) (*pressEngineConf
 	cfg := &pressEngineConfig{
 		SpecKind:                           pp.source.specKind,
 		SpecVersion:                        pp.source.specVersion,
+		Output:                             pp.config.Output,
+		NoFiles:                            pp.config.readsNoFiles(),
 		OutputDir:                          outputDir,
 		BaseURL:                            pp.config.BaseURL,
 		AssetMode:                          pp.config.AssetMode,
@@ -619,7 +634,7 @@ func printingPressExpiryString(expiresAt *time.Time) string {
 // renderer needs for hosted and archived documentation builds.
 func newPrintingPressDocumentConfiguration(basePath string, logger *slog.Logger) *datamodel.DocumentConfiguration {
 	docConfig := datamodel.NewDocumentConfiguration()
-	docConfig.AllowFileReferences = true
+	docConfig.AllowFileReferences = basePath != ""
 	docConfig.BasePath = basePath
 	docConfig.ExcludeExtensionRefs = true
 	docConfig.Logger = logger
@@ -630,7 +645,7 @@ func newPrintingPressDocumentConfiguration(basePath string, logger *slog.Logger)
 // used for local Printing Press source builds.
 func newPrintingPressAsyncAPIDocumentConfiguration(basePath string, logger *slog.Logger) *libasyncapi.DocumentConfiguration {
 	docConfig := libasyncapi.NewDocumentConfiguration()
-	docConfig.AllowFileReferences = true
+	docConfig.AllowFileReferences = basePath != ""
 	docConfig.BasePath = basePath
 	docConfig.Logger = logger
 	return docConfig
@@ -778,6 +793,9 @@ func validateAndNormalizeConfig(config *PrintingPressConfig, source pressSource)
 		})
 	}
 
+	if normalized.Output != nil && !filepath.IsAbs(normalized.OutputDir) {
+		normalized.OutputDir = filepath.Join(string(filepath.Separator), cmp.Or(normalized.OutputDir, "api-docs"))
+	}
 	if normalized.OutputDir != "" {
 		abs, err := filepath.Abs(normalized.OutputDir)
 		if err != nil {
@@ -844,7 +862,7 @@ func validateAndNormalizeConfig(config *PrintingPressConfig, source pressSource)
 				normalized.BasePath = abs
 			}
 		}
-	} else if len(source.specBytes) > 0 {
+	} else if len(source.specBytes) > 0 && !normalized.readsNoFiles() {
 		wd, err := os.Getwd()
 		if err != nil {
 			issues = append(issues, ValidationIssue{
@@ -859,7 +877,9 @@ func validateAndNormalizeConfig(config *PrintingPressConfig, source pressSource)
 
 	if len(source.specBytes) > 0 {
 		if normalized.SpecPath != "" {
-			if isURLString(normalized.SpecPath) {
+			if normalized.readsNoFiles() {
+				// A name to show, and no file.
+			} else if isURLString(normalized.SpecPath) {
 				// Remote source metadata is allowed, but libopenapi's BasePath is a
 				// local filesystem root. Leave BasePath unset so resolution uses the
 				// current working directory instead of treating a URL as a path.
@@ -881,7 +901,7 @@ func validateAndNormalizeConfig(config *PrintingPressConfig, source pressSource)
 		} else {
 			filename := defaultSpecFilename(defaultSpecKindForBytes(source.specBytes), DetectSpecFormat(source.specBytes))
 			base := normalized.BasePath
-			if base == "" {
+			if base == "" && !normalized.readsNoFiles() {
 				if wd, err := os.Getwd(); err == nil {
 					base = wd
 				}
@@ -977,6 +997,9 @@ func (pp *PrintingPress) resolveBasePath() (string, error) {
 	if pp != nil && pp.config != nil && pp.config.BasePath != "" {
 		return pp.config.BasePath, nil
 	}
+	if pp != nil && pp.config.readsNoFiles() {
+		return "", nil
+	}
 	wd, err := os.Getwd()
 	if err != nil {
 		return "", fmt.Errorf("resolving working directory: %w", err)
@@ -1049,8 +1072,9 @@ func (pp *PrintingPress) buildStatistics(job *jobState, written []string, buildD
 	if pp.site != nil {
 		outputDir = pp.site.OutputDir
 	}
+	files := outputTo(pp.config.Output)
 	for _, path := range written {
-		info, err := os.Stat(path)
+		info, err := files.Stat(path)
 		if err != nil {
 			return nil, fmt.Errorf("stat written file %s: %w", path, err)
 		}

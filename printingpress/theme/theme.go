@@ -474,11 +474,29 @@ func (s *Stack) AssetDir() string {
 // output, the furthest parent first, so a theme's file replaces its parent's
 // file of the same path. It returns the files written.
 func (s *Stack) CopyAssets(outputDir string) ([]string, error) {
+	return s.CopyAssetsTo(diskAssets{}, outputDir)
+}
+
+// AssetOutput takes the files that CopyAssetsTo writes.
+type AssetOutput interface {
+	MkdirAll(name string, perm fs.FileMode) error
+	WriteFile(name string, data []byte, perm fs.FileMode) error
+}
+
+type diskAssets struct{}
+
+func (diskAssets) MkdirAll(name string, perm fs.FileMode) error { return os.MkdirAll(name, perm) }
+func (diskAssets) WriteFile(name string, data []byte, perm fs.FileMode) error {
+	return os.WriteFile(name, data, perm)
+}
+
+// CopyAssetsTo is CopyAssets for files that do not go to the disk.
+func (s *Stack) CopyAssetsTo(output AssetOutput, outputDir string) ([]string, error) {
 	var written []string
 	seen := map[string]bool{}
 	target := filepath.Join(outputDir, filepath.FromSlash(s.AssetDir()))
 	for _, assets := range s.assets {
-		files, err := copyAssetLayer(assets, target)
+		files, err := copyAssetLayer(output, assets, target)
 		if err != nil {
 			return nil, fmt.Errorf("theme %q: %w", s.Name(), err)
 		}
@@ -492,7 +510,7 @@ func (s *Stack) CopyAssets(outputDir string) ([]string, error) {
 	return written, nil
 }
 
-func copyAssetLayer(assets fs.FS, target string) ([]string, error) {
+func copyAssetLayer(output AssetOutput, assets fs.FS, target string) ([]string, error) {
 	var written []string
 	// ReadDir reports a directory symlink as a file. Follow it through the
 	// confined filesystem and compare ancestors, so aliases work without loops.
@@ -536,10 +554,10 @@ func copyAssetLayer(assets fs.FS, target string) ([]string, error) {
 				return fmt.Errorf("reading asset %q: %w", name, err)
 			}
 			out := filepath.Join(target, filepath.FromSlash(name))
-			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			if err := output.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
-			if err := os.WriteFile(out, data, 0o644); err != nil {
+			if err := output.WriteFile(out, data, 0o644); err != nil {
 				return err
 			}
 			written = append(written, out)

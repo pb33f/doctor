@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,20 +18,20 @@ import (
 
 // Keep the names of emitted files so switching themes removes only files
 // from the previous build, even when an output directory is shared.
-func writeThemeAssets(outputDir string, stack *theme.Stack) ([]string, error) {
-	files, err := stack.CopyAssets(outputDir)
+func (o outputFiles) writeThemeAssets(outputDir string, stack *theme.Stack) ([]string, error) {
+	files, err := stack.CopyAssetsTo(o, outputDir)
 	if err != nil {
 		return nil, err
 	}
-	return files, updateAssetState(filepath.Join(outputDir, "static", "themes"), ".printingpress-assets.json", files)
+	return files, o.updateAssetState(filepath.Join(outputDir, "static", "themes"), ".printingpress-assets.json", files)
 }
 
 // updateAssetState limits cleanup to files written by the preceding build.
 // Theme and site assets have separate owners and lifetimes.
-func updateAssetState(dir, state string, files []string) error {
-	root, err := os.OpenRoot(dir)
+func (o outputFiles) updateAssetState(dir, state string, files []string) error {
+	root, err := o.openRoot(dir)
 	if err != nil {
-		if len(files) == 0 && errors.Is(err, os.ErrNotExist) {
+		if len(files) == 0 && errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		return err
@@ -48,7 +49,7 @@ func updateAssetState(dir, state string, files []string) error {
 		current = append(current, filepath.ToSlash(name))
 	}
 	prior, err := root.ReadFile(state)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	if len(prior) > 0 {
@@ -70,12 +71,12 @@ func updateAssetState(dir, state string, files []string) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(filepath.Join(dir, state), data, 0o644)
+	return o.writeFileAtomic(filepath.Join(dir, state), data, 0o644)
 }
 
 // A case-only rename can leave two files on a case-sensitive volume and
 // one on a case-insensitive volume. Only remove the old one if it is distinct.
-func pruneGeneratedFiles(root *os.Root, previous, current []string) error {
+func pruneGeneratedFiles(root outputRoot, previous, current []string) error {
 	live := make(map[string]bool, len(current))
 	for _, name := range current {
 		live[name] = true
@@ -103,7 +104,7 @@ func pruneGeneratedFiles(root *os.Root, previous, current []string) error {
 			}
 		}
 		if err := root.Remove(local); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
+			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
 			return err

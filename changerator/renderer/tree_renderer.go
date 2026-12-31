@@ -72,8 +72,12 @@ func (tr *TreeRenderer) Render() string {
 
 	var sb strings.Builder
 
-	// start rendering from the root's children (skip the document root itself)
+	// The document root has no line of its own. Its changes come first, then its children.
 	children := tr.root.Children
+	changes := tr.getPropertyChanges(tr.root)
+	for i, change := range changes {
+		tr.renderChange(&sb, change, "", i == len(changes)-1 && len(children) == 0)
+	}
 	for i, child := range children {
 		isLast := i == len(children)-1
 		tr.renderNode(&sb, child, "", isLast)
@@ -195,6 +199,10 @@ func (tr *TreeRenderer) renderChange(sb *strings.Builder, change *wcModel.Change
 	sb.WriteString(" ")
 	sb.WriteString(change.Property)
 
+	// The position is in the file of the schema, not in the document.
+	if change.SchemaResource != "" {
+		sb.WriteString(tr.colors.LocationInfo(" [" + change.SchemaResource + "]"))
+	}
 	if tr.config.ShowLineNumbers {
 		line, col := tr.getChangeLocation(change)
 		if line > 0 {

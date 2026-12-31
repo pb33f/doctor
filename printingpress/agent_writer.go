@@ -8,9 +8,10 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -137,12 +138,13 @@ func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html
 		return nil, err
 	}
 
-	if err := os.MkdirAll(resolvedOutputDir, 0o755); err != nil {
+	files := outputTo(site.Output)
+	if err := files.MkdirAll(resolvedOutputDir, 0o755); err != nil {
 		return nil, fmt.Errorf("creating output directory: %w", err)
 	}
 
 	overviewPath := filepath.Join(resolvedOutputDir, "overview.md")
-	if err := writeBufferedTextFile(overviewPath, func(w io.StringWriter) error {
+	if err := files.writeBufferedTextFile(overviewPath, func(w io.StringWriter) error {
 		return writeLLMFullPreamble(rootLLMRenderContext(site), w)
 	}); err != nil {
 		return nil, fmt.Errorf("writing overview: %w", err)
@@ -162,7 +164,7 @@ func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html
 		}
 	}
 
-	if err := removeLLMShardFiles(resolvedOutputDir); err != nil {
+	if err := files.removeLLMShardFiles(resolvedOutputDir); err != nil {
 		return nil, fmt.Errorf("removing stale llm shard files: %w", err)
 	}
 
@@ -175,7 +177,7 @@ func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html
 			filepath.Join(resolvedOutputDir, pppaths.FileLLMOperations),
 			filepath.Join(resolvedOutputDir, pppaths.FileLLMModels),
 		)
-	} else if err := removeLLMMonolithFiles(resolvedOutputDir); err != nil {
+	} else if err := files.removeLLMMonolithFiles(resolvedOutputDir); err != nil {
 		return nil, fmt.Errorf("removing omitted llm aggregate files: %w", err)
 	}
 	step++
@@ -258,11 +260,11 @@ func writeLLMSite(site *Site, outputDir string, progress writeProgressFunc, html
 			}
 		}
 	}
-	return written, updateContentState(resolvedOutputDir, pppaths.FileCatalogAgentContentStateJSON, paths)
+	return written, files.updateContentState(resolvedOutputDir, pppaths.FileCatalogAgentContentStateJSON, paths)
 }
 
 func writeLLMAgentsGuide(site *Site, outputDir string, plan llmWritePlan) error {
-	return writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileAgentsGuide), func(w io.StringWriter) error {
+	return outputTo(site.Output).writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileAgentsGuide), func(w io.StringWriter) error {
 		title := "API Documentation"
 		if site.Root != nil && site.Root.Title != "" {
 			title = site.Root.Title
@@ -289,7 +291,7 @@ func writeLLMAgentsGuide(site *Site, outputDir string, plan llmWritePlan) error 
 // writeLLMFull generates the primary llms-full.txt with complete API documentation.
 func writeLLMFull(site *Site, outputDir string) error {
 	ctx := rootLLMRenderContext(site)
-	return writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMFull), func(w io.StringWriter) error {
+	return outputTo(site.Output).writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMFull), func(w io.StringWriter) error {
 		if err := writeLLMFullPreamble(ctx, w); err != nil {
 			return err
 		}
@@ -351,16 +353,17 @@ func writeLLMAggregateFiles(site *Site, outputDir string) error {
 func writeLLMAggregateFilesWithRelated(site *Site, outputDir string, relatedOperationIndex *llmRelatedOperationIndex) error {
 	ctx := withRelatedOperationIndex(rootLLMRenderContext(site), relatedOperationIndex)
 
-	full, err := openBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMFull))
+	files := outputTo(site.Output)
+	full, err := files.openBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMFull))
 	if err != nil {
 		return fmt.Errorf("opening llms-full.txt: %w", err)
 	}
-	operations, err := openBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMOperations))
+	operations, err := files.openBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMOperations))
 	if err != nil {
 		_ = full.closeDiscard()
 		return fmt.Errorf("opening llms-operations.txt: %w", err)
 	}
-	models, err := openBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMModels))
+	models, err := files.openBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMModels))
 	if err != nil {
 		_ = full.closeDiscard()
 		_ = operations.closeDiscard()
@@ -415,7 +418,7 @@ func writeLLMOperationShards(site *Site, outputDir string, maxBytes int64) ([]st
 
 func writeLLMOperationShardsWithRelated(site *Site, outputDir string, maxBytes int64, relatedOperationIndex *llmRelatedOperationIndex) ([]string, error) {
 	ctx := withRelatedOperationIndex(rootLLMRenderContext(site), relatedOperationIndex)
-	writer := newLLMShardWriter(outputDir, "llms-operations", "Operations", maxBytes)
+	writer := outputTo(site.Output).newLLMShardWriter(outputDir, "llms-operations", "Operations", maxBytes)
 	success := false
 	defer func() {
 		if !success {
@@ -448,7 +451,7 @@ func writeLLMOperationShardsWithRelated(site *Site, outputDir string, maxBytes i
 
 func writeLLMModelShards(site *Site, outputDir string, maxBytes int64) ([]string, error) {
 	ctx := rootLLMRenderContext(site)
-	writer := newLLMShardWriter(outputDir, "llms-models", "Models", maxBytes)
+	writer := outputTo(site.Output).newLLMShardWriter(outputDir, "llms-models", "Models", maxBytes)
 	success := false
 	defer func() {
 		if !success {
@@ -478,6 +481,7 @@ func writeLLMModelShards(site *Site, outputDir string, maxBytes int64) ([]string
 }
 
 type llmShardWriter struct {
+	files        outputFiles
 	outputDir    string
 	namePrefix   string
 	title        string
@@ -488,11 +492,12 @@ type llmShardWriter struct {
 	names        []string
 }
 
-func newLLMShardWriter(outputDir, namePrefix, title string, maxBytes int64) *llmShardWriter {
+func (o outputFiles) newLLMShardWriter(outputDir, namePrefix, title string, maxBytes int64) *llmShardWriter {
 	if maxBytes <= 0 {
 		maxBytes = DefaultLLMMaxAggregateFileBytes
 	}
 	return &llmShardWriter{
+		files:      o,
 		outputDir:  outputDir,
 		namePrefix: namePrefix,
 		title:      title,
@@ -521,7 +526,7 @@ func (w *llmShardWriter) rotate() error {
 	}
 	w.shardIndex++
 	name := fmt.Sprintf("%s-%04d.txt", w.namePrefix, w.shardIndex)
-	file, err := openBufferedTextFile(filepath.Join(w.outputDir, name))
+	file, err := w.files.openBufferedTextFile(filepath.Join(w.outputDir, name))
 	if err != nil {
 		return err
 	}
@@ -567,19 +572,19 @@ func absoluteLLMShardPaths(outputDir string, shardNames []string) []string {
 	return paths
 }
 
-func removeLLMMonolithFiles(outputDir string) error {
+func (o outputFiles) removeLLMMonolithFiles(outputDir string) error {
 	for _, name := range []string{pppaths.FileLLMFull, pppaths.FileLLMOperations, pppaths.FileLLMModels} {
-		if err := os.Remove(filepath.Join(outputDir, name)); err != nil && !os.IsNotExist(err) {
+		if err := o.Remove(filepath.Join(outputDir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
 	return nil
 }
 
-func removeLLMShardFiles(outputDir string) error {
-	entries, err := os.ReadDir(outputDir)
+func (o outputFiles) removeLLMShardFiles(outputDir string) error {
+	entries, err := o.ReadDir(outputDir)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		return err
@@ -593,7 +598,7 @@ func removeLLMShardFiles(outputDir string) error {
 			if !match {
 				continue
 			}
-			if err := os.Remove(filepath.Join(outputDir, entry.Name())); err != nil && !os.IsNotExist(err) {
+			if err := o.Remove(filepath.Join(outputDir, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
 		}
@@ -670,7 +675,7 @@ func writeLLMIndex(site *Site, outputDir string, plans ...llmWritePlan) error {
 		}
 	}
 
-	return os.WriteFile(filepath.Join(outputDir, pppaths.FileLLMIndex), []byte(b.String()), 0o644)
+	return outputTo(site.Output).WriteFile(filepath.Join(outputDir, pppaths.FileLLMIndex), []byte(b.String()), 0o644)
 }
 
 func renderAgentsGuide(site *Site, plans ...llmWritePlan) string {
@@ -759,7 +764,7 @@ func writeLLMOperationsSlice(site *Site, outputDir string) error {
 
 func writeLLMOperationsSliceWithRelated(site *Site, outputDir string, relatedOperationIndex *llmRelatedOperationIndex) error {
 	ctx := withRelatedOperationIndex(rootLLMRenderContext(site), relatedOperationIndex)
-	return writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMOperations), func(w io.StringWriter) error {
+	return outputTo(site.Output).writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMOperations), func(w io.StringWriter) error {
 		wroteOperations, err := writeOperationsSection(ctx, w)
 		if err != nil {
 			return err
@@ -781,7 +786,7 @@ func writeLLMOperationsSliceWithRelated(site *Site, outputDir string, relatedOpe
 // writeLLMModelsSlice generates llms-models.txt with all model/component sections.
 func writeLLMModelsSlice(site *Site, outputDir string) error {
 	ctx := rootLLMRenderContext(site)
-	return writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMModels), func(w io.StringWriter) error {
+	return outputTo(site.Output).writeBufferedTextFile(filepath.Join(outputDir, pppaths.FileLLMModels), func(w io.StringWriter) error {
 		wroteModels, err := writeModelsSection(ctx, w)
 		if err != nil {
 			return err
@@ -825,7 +830,7 @@ func writeLLMOperationFilesWithRelated(site *Site, outputDir string, relatedOper
 			},
 		})
 	}
-	return writeLLMMarkdownFiles(tasks)
+	return outputTo(site.Output).writeLLMMarkdownFiles(tasks)
 }
 
 // writeLLMModelFiles writes individual .md files for each model.
@@ -854,16 +859,16 @@ func writeLLMModelFiles(site *Site, outputDir string) ([]string, error) {
 			})
 		}
 	}
-	return writeLLMMarkdownFiles(tasks)
+	return outputTo(site.Output).writeLLMMarkdownFiles(tasks)
 }
 
 type bufferedTextFile struct {
-	file   *os.File
+	file   io.WriteCloser
 	writer *bufio.Writer
 }
 
-func openBufferedTextFile(path string) (*bufferedTextFile, error) {
-	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o644)
+func (o outputFiles) openBufferedTextFile(path string) (*bufferedTextFile, error) {
+	file, err := o.Create(path)
 	if err != nil {
 		return nil, err
 	}
@@ -873,8 +878,8 @@ func openBufferedTextFile(path string) (*bufferedTextFile, error) {
 	}, nil
 }
 
-func writeBufferedTextFile(path string, write func(io.StringWriter) error) (err error) {
-	file, err := openBufferedTextFile(path)
+func (o outputFiles) writeBufferedTextFile(path string, write func(io.StringWriter) error) (err error) {
+	file, err := o.openBufferedTextFile(path)
 	if err != nil {
 		return err
 	}
@@ -941,7 +946,7 @@ type llmMarkdownFileTask struct {
 	render func() string
 }
 
-func writeLLMMarkdownFiles(tasks []llmMarkdownFileTask) ([]string, error) {
+func (o outputFiles) writeLLMMarkdownFiles(tasks []llmMarkdownFileTask) ([]string, error) {
 	if len(tasks) == 0 {
 		return nil, nil
 	}
@@ -958,11 +963,11 @@ func writeLLMMarkdownFiles(tasks []llmMarkdownFileTask) ([]string, error) {
 			defer wg.Done()
 			for taskIndex := range jobs {
 				task := tasks[taskIndex]
-				if err := os.MkdirAll(filepath.Dir(task.path), 0o755); err != nil {
+				if err := o.MkdirAll(filepath.Dir(task.path), 0o755); err != nil {
 					taskErrors[taskIndex] = fmt.Errorf("creating directory for %s: %w", task.label, err)
 					continue
 				}
-				if err := os.WriteFile(task.path, []byte(task.render()), 0o644); err != nil {
+				if err := o.WriteFile(task.path, []byte(task.render()), 0o644); err != nil {
 					taskErrors[taskIndex] = fmt.Errorf("writing %s: %w", task.label, err)
 					continue
 				}

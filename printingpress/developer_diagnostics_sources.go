@@ -14,9 +14,11 @@ import (
 	"github.com/cespare/xxhash/v2"
 	drV3 "github.com/pb33f/doctor/model/high/v3"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/libopenapi/index"
 )
 
 type diagnosticBuildCache struct {
+	files          map[string]problemFile
 	sources        map[string]*diagnosticCachedSource
 	slices         map[string]*ppmodel.YamlSlice
 	missingSources map[string]struct{}
@@ -29,6 +31,7 @@ type diagnosticCachedSource struct {
 
 func newDiagnosticBuildCache() *diagnosticBuildCache {
 	return &diagnosticBuildCache{
+		files:          make(map[string]problemFile),
 		sources:        make(map[string]*diagnosticCachedSource),
 		slices:         make(map[string]*ppmodel.YamlSlice),
 		missingSources: make(map[string]struct{}),
@@ -81,7 +84,7 @@ func (pp *PrintingPress) bestProblemSourceLocation(candidates []string, startLin
 		}
 		seen[candidate] = struct{}{}
 		filtered = append(filtered, candidate)
-		if pp.problemLocationHasLine(candidate, startLine, cache) {
+		if pp.problemFile(candidate, cache).withheld || pp.problemLocationHasLine(candidate, startLine, cache) {
 			return candidate
 		}
 	}
@@ -210,7 +213,7 @@ func (pp *PrintingPress) problemLocationHasLine(location string, line int, cache
 }
 
 func (pp *PrintingPress) diagnosticSource(location string, cache *diagnosticBuildCache) (*diagnosticCachedSource, bool) {
-	file := pp.resolveProblemFile(location)
+	file := pp.problemFile(location, cache).path
 	if file == "" {
 		return nil, false
 	}
@@ -244,21 +247,74 @@ func countSourceLines(source []byte) int {
 	return count
 }
 
-func (pp *PrintingPress) resolveProblemFile(location string) string {
+// problemFile is the file that a location stands for. It has no path if there is nothing to read, or if it must not be read.
+type problemFile struct {
+	path string
+	// withheld is set for a file outside the spec root that the document is made from. The finding is about that file, so
+	// the same line of another file would be the wrong one.
+	withheld bool
+}
+
+// problemFile finds the file of a finding. Whoever wrote the document or the lint report chose the location, and lines of
+// the file are published. So it has to be in the spec root, with links resolved, as for code samples.
+func (pp *PrintingPress) problemFile(location string, cache *diagnosticBuildCache) problemFile {
 	location = strings.TrimSpace(location)
 	if location == "" || strings.Contains(location, "://") {
-		return ""
+		return problemFile{}
 	}
-	if filepath.IsAbs(location) {
-		return location
-	}
-	if pp.engineConfig != nil {
-		if pp.engineConfig.SpecRoot != "" {
-			return filepath.Join(pp.engineConfig.SpecRoot, location)
-		}
-		if pp.engineConfig.SpecPath != "" {
-			return filepath.Join(filepath.Dir(pp.engineConfig.SpecPath), location)
+	if cache != nil {
+		if file, ok := cache.files[location]; ok {
+			return file
 		}
 	}
-	return location
+	var file problemFile
+	if pp.engineConfig != nil && pp.engineConfig.NoFiles {
+		file.withheld = pp.documentReads(location)
+	} else if root, ok := pp.codeSampleAllowedRoot(""); ok {
+		target := location
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(root, target)
+		}
+		resolved, err := filepath.EvalSymlinks(target)
+		if err == nil && resolvedWithinRoot(resolved, root) {
+			file.path = resolved
+		} else if err == nil || !pathWithinRoot(target, root) {
+			file.withheld = pp.documentReads(target)
+		}
+	}
+	if cache != nil {
+		cache.files[location] = file
+	}
+	return file
+}
+
+func resolvedWithinRoot(file, root string) bool {
+	root, err := filepath.EvalSymlinks(root)
+	return err == nil && pathWithinRoot(file, root)
+}
+
+// documentReads reports whether the document refers to this file.
+func (pp *PrintingPress) documentReads(file string) bool {
+	file = filepath.Clean(file)
+	for _, origin := range pp.engineConfig.Origins {
+		if origin != nil && filepath.Clean(origin.OriginalFile) == file {
+			return true
+		}
+	}
+	var rolodex *index.Rolodex
+	if pp.engineConfig.AsyncDoc != nil {
+		rolodex = pp.engineConfig.AsyncDoc.Rolodex()
+	} else if doc := pp.engineConfig.DrDoc; doc != nil && doc.V3Document != nil && doc.V3Document.Document != nil {
+		rolodex = doc.V3Document.Document.Rolodex
+	}
+	if rolodex == nil {
+		return false
+	}
+	root := rolodex.GetRootIndex()
+	for _, idx := range rolodex.GetIndexes() {
+		if idx != nil && idx != root && filepath.Clean(idx.GetSpecAbsolutePath()) == file {
+			return true
+		}
+	}
+	return false
 }

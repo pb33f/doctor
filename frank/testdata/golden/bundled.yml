@@ -66,9 +66,9 @@ items:
                 type: json
                 data: |-
                     {
+                      "sku": "WID-001",
                       "name": "Widget",
-                      "quantity": 12,
-                      "sku": "WID-001"
+                      "quantity": 12
                     }
             auth:
                 type: oauth2
@@ -103,9 +103,9 @@ items:
                 type: json
                 data: |-
                     {
+                      "sku": "WID-001",
                       "name": "Widget",
-                      "quantity": 500,
-                      "sku": "WID-001"
+                      "quantity": 500
                     }
             auth:
                 type: oauth2
@@ -150,14 +150,14 @@ items:
                 type: json
                 data: |-
                     {
-                      "dryRun": true,
                       "items": [
                         {
+                          "sku": "Ndn",
                           "name": "eIw",
-                          "quantity": 75,
-                          "sku": "Ndn"
+                          "quantity": 75
                         }
-                      ]
+                      ],
+                      "dryRun": true
                     }
             auth:
                 type: oauth2
@@ -229,9 +229,9 @@ items:
                 type: json
                 data: |-
                     {
-                      "contents": [],
                       "reference": "feQ",
-                      "weightKg": 1
+                      "weightKg": 1,
+                      "contents": []
                     }
             auth:
                 type: oauth2
@@ -344,8 +344,8 @@ items:
                 type: json
                 data: |-
                     {
-                      "destination": "GB",
-                      "weightKg": 2.5
+                      "weightKg": 2.5,
+                      "destination": "GB"
                     }
             auth:
                 type: oauth2

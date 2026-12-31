@@ -33,6 +33,8 @@ type pressEngineConfig struct {
 	SpecKind                           SpecKind
 	SpecVersion                        string
 	Origins                            bundler.ComponentOriginMap
+	Output                             SiteOutput
+	NoFiles                            bool // open no file that the document or a finding names
 	OutputDir                          string
 	BaseURL                            string
 	AssetMode                          string
@@ -185,6 +187,7 @@ func (pp *PrintingPress) initEngine(config *pressEngineConfig) {
 		SpecKind:           config.SpecKind,
 		SpecVersion:        config.SpecVersion,
 		Models:             make(map[string][]*ModelPage),
+		Output:             config.Output,
 		Embedded:           config.Embedded,
 		SharedAssetBaseURL: config.SharedAssetBaseURL,
 		SourceSizeBytes:    config.SourceSizeBytes,

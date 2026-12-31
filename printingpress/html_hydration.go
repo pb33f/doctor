@@ -3,7 +3,6 @@ package printingpress
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -407,7 +406,7 @@ func hashHydrationPayload(payload *htmlHydrationPayload) (string, error) {
 	return fmt.Sprintf("%x", xxhash.Sum64(jsonBytes)), nil
 }
 
-func writeHydrationAsset(outputDir, assetBase, globalName, assetMode string, payload *htmlHydrationPayload) ([]string, error) {
+func (o outputFiles) writeHydrationAsset(outputDir, assetBase, globalName, assetMode string, payload *htmlHydrationPayload) ([]string, error) {
 	if payload == nil {
 		return nil, nil
 	}
@@ -418,19 +417,19 @@ func writeHydrationAsset(outputDir, assetBase, globalName, assetMode string, pay
 	}
 
 	jsonPath := filepath.Join(outputDir, filepath.FromSlash(assetBase+".json"))
-	if err := os.MkdirAll(filepath.Dir(jsonPath), 0o755); err != nil {
+	if err := o.MkdirAll(filepath.Dir(jsonPath), 0o755); err != nil {
 		return nil, err
 	}
 	switch assetMode {
 	case "", HTMLAssetModePortable:
 		jsPath := filepath.Join(outputDir, filepath.FromSlash(assetBase+".js"))
 		js := fmt.Sprintf("globalThis.%s = %s;\n", globalName, strings.TrimSpace(string(jsonBytes)))
-		if err := os.WriteFile(jsPath, []byte(js), 0o644); err != nil {
+		if err := o.WriteFile(jsPath, []byte(js), 0o644); err != nil {
 			return nil, err
 		}
 		return []string{jsPath}, nil
 	case HTMLAssetModeServed:
-		if err := os.WriteFile(jsonPath, jsonBytes, 0o644); err != nil {
+		if err := o.WriteFile(jsonPath, jsonBytes, 0o644); err != nil {
 			return nil, err
 		}
 		return []string{jsonPath}, nil

@@ -52,6 +52,8 @@ type DrDocument struct {
 	lineObjectPtrs map[int]map[uintptr]struct{}
 	linePaths      map[int]map[string]struct{}
 	denseOwners    map[int]func() nodeOwners
+	lineTwins      map[int][]any
+	places         *linePlaces
 }
 
 // Release nils all fields that can pin YAML node trees, SpecIndex maps, or
@@ -67,6 +69,8 @@ func (d *DrDocument) Release() {
 	d.lineObjectPtrs = nil
 	d.linePaths = nil
 	d.denseOwners = nil
+	d.lineTwins = nil
+	d.places = nil
 	d.BuildErrors = nil
 	d.Schemas = nil
 	d.SkippedSchemas = nil
@@ -85,6 +89,10 @@ type DrConfig struct {
 	DeterministicPaths bool // When true, schemas always return their definition-site path
 	SyncWalk           bool // When true, walk all branches synchronously for reproducible output
 	WalkWorkers        int  // Optional bounded worker count; <= 0 uses the default
+	// CompactCards sizes graph nodes for the compact card style once the graph
+	// is built. See DrDocument.SizeCompactCards. When false, nodes keep the
+	// sizes the classic cards have always been given.
+	CompactCards bool
 }
 
 type walkOptions struct {
@@ -246,7 +254,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 	}
 
 	// now we have an origin, we can locate that model.
-	if w.lineObjects[key.Line] == nil {
+	if len(w.objectsAt(key)) == 0 {
 		return nil, fmt.Errorf("model not found at line %d", key.Line)
 	}
 
@@ -265,7 +273,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 
 	if origin.AbsoluteLocationValue != "" { // if the key and value have different origins (external refs)
 		// extract objects from line
-		objects := w.lineObjects[origin.LineValue]
+		objects := w.objectsAt(originNode(origin.ValueNode, origin.LineValue, origin.ColumnValue))
 		if objects == nil {
 			return nil, fmt.Errorf("model not found at line %d", origin.LineValue)
 		}
@@ -280,7 +288,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 							if idx != nil {
 								if idx.GetSpecAbsolutePath() == origin.AbsoluteLocationValue {
 									// check the parents match.
-									if o.(drV3.Foundational).GetParent().GetKeyNode().Line == key.Line {
+									if w.sameLine(parentKeyNode(o.(drV3.Foundational)), key) {
 										filteredObjects = append(filteredObjects, o.(drV3.Foundational))
 										continue
 									}
@@ -293,8 +301,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 							if rn != nil {
 								// check root node from low value against parent node
 
-								if o.(drV3.Foundational).GetParent().GetKeyNode() != nil &&
-									o.(drV3.Foundational).GetParent().GetKeyNode().Line == key.Line {
+								if w.sameLine(parentKeyNode(o.(drV3.Foundational)), key) {
 									if matchesRoot(rn) {
 										filteredObjects = append(filteredObjects, o.(drV3.Foundational))
 										continue
@@ -313,7 +320,7 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 
 	} else { // key and value are in the same origin
 
-		objects := w.lineObjects[origin.Line]
+		objects := w.objectsAt(originNode(origin.Node, origin.Line, origin.Column))
 		if objects == nil {
 			return nil, fmt.Errorf("model not found at line %d", origin.Line)
 		}
@@ -354,6 +361,22 @@ func (w *DrDocument) LocateModelsByKeyAndValue(key, value *yaml.Node) ([]drV3.Fo
 	return nil, fmt.Errorf("model not found at line %d", key.Line)
 }
 
+// originNode returns the node an origin was found at, or one that stands at its position.
+func originNode(node *yaml.Node, line, column int) *yaml.Node {
+	if node != nil && node.Line == line {
+		return node
+	}
+	return &yaml.Node{Line: line, Column: column}
+}
+
+func parentKeyNode(model drV3.Foundational) *yaml.Node {
+	parent := model.GetParent()
+	if parent == nil {
+		return nil
+	}
+	return parent.GetKeyNode()
+}
+
 // HashNode writes the tag, decimal line and column, then the value and
 // children without separators. Reject only a mismatch within the common
 // prefix. For example, (1, 23) and (12, 3) both contribute "123".
@@ -385,9 +408,9 @@ func differentHashPrefix(a, b *yaml.Node) bool {
 // model whose mapping holds key with value is the answer, such as the schema that holds a `type` field or an `allOf`
 // list. Only pointers are compared, so the result never crosses files.
 func (w *DrDocument) modelsOwningNodes(key, value *yaml.Node) []drV3.Foundational {
-	buckets := [2][]any{w.lineObjects[key.Line]}
-	if value != nil && value.Line != key.Line {
-		buckets[1] = w.lineObjects[value.Line]
+	buckets := [2][]any{w.objectsAt(key)}
+	if value != nil && value != key && (value.Line != key.Line || w.isDense(key.Line)) {
+		buckets[1] = w.objectsAt(value)
 	}
 
 	var sites, holders []drV3.Foundational
@@ -455,7 +478,7 @@ func (w *DrDocument) visitNestedAliases(s *drV3.Schema, visit func(*drV3.Schema)
 			visit(child.Schema)
 		}
 	}
-	for _, object := range w.lineObjects[parent.Value.GoLow().RootNode.Line] {
+	for _, object := range w.objectsAt(parent.Value.GoLow().RootNode) {
 		alias, ok := object.(*drV3.Schema)
 		if ok && alias != parent && alias.Value == parent.Value && alias.IsAlias() {
 			descend(alias)
@@ -591,6 +614,7 @@ type nodeOwners map[*yaml.Node][]drV3.Foundational
 // Discard the write-side path sets once the walk ends. A large line only
 // needs an ownership index if a caller looks up a model by its source node.
 func (w *DrDocument) finishLineIndex() {
+	w.findDenseLines()
 	if len(w.linePaths) == 0 {
 		return
 	}
@@ -639,7 +663,8 @@ func (w *DrDocument) ModelsForNode(node *yaml.Node) []drV3.Foundational {
 	return stableLocatedModels(matches)
 }
 
-// LocateModel finds the model represented by the line number of the supplied node.
+// LocateModel finds the models on the line of the supplied node. When the line holds many, such as a contract written
+// as JSON on one line, it finds the ones that would be on the node's line if every key and list item had its own.
 func (w *DrDocument) LocateModel(node *yaml.Node) ([]drV3.Foundational, error) {
 	if node == nil {
 		return nil, fmt.Errorf("node is nil, cannot locate model")
@@ -650,11 +675,7 @@ func (w *DrDocument) LocateModel(node *yaml.Node) ([]drV3.Foundational, error) {
 	if w == nil {
 		return nil, fmt.Errorf("DrDocument is nil, cannot locate model")
 	}
-	if w.lineObjects[node.Line] == nil {
-		return nil, fmt.Errorf("model not found at line %d", node.Line)
-	}
-	if len(w.lineObjects[node.Line]) > 0 {
-		r := w.lineObjects[node.Line]
+	if r := w.objectsAt(node); len(r) > 0 {
 		result := make([]drV3.Foundational, 0, len(r))
 		for _, item := range r {
 			if f, ok := item.(drV3.Foundational); ok {
@@ -802,6 +823,19 @@ func (w *DrDocument) BuildObjectLocationMap() map[int]any {
 	return objectMap
 }
 
+// SizeCompactCards gives every graph node the size of its compact card: a
+// monospaced face with 13px titles and 12.5px rows. Each node is as wide as
+// the widest thing its card draws and as tall as the rows it draws, and cards
+// of one type under one parent share a width when theirs are close.
+//
+// DrConfig.CompactCards does this at the end of a walk. Call it for a
+// document walked by other code before anything else reads or serializes the
+// nodes: it is not safe to run beside other use of the graph. Changes added
+// afterwards keep the nodes compact.
+func (w *DrDocument) SizeCompactCards() {
+	drV3.SizeCompactCards(w.Nodes)
+}
+
 func (w *DrDocument) GetIndex() *index.SpecIndex {
 	return w.index
 }
@@ -915,6 +949,8 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 	w.lineObjects = make(map[int][]any)
 	w.linePaths = nil
 	w.denseOwners = nil
+	w.lineTwins = nil
+	w.places = nil
 	w.lineObjectPtrs = make(map[int]map[uintptr]struct{})
 
 	done := make(chan bool)
@@ -1176,6 +1212,9 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 			// if nodes are nil, give precedence to left node by returning false
 			return false
 		}
+		if left.Line == right.Line && w.isDense(left.Line) {
+			return left.Column < right.Column
+		}
 		return left.Line < right.Line
 	}
 	// sort schemas by line number
@@ -1275,6 +1314,10 @@ func (w *DrDocument) walkV3WithConfigAndOptions(doc *v3.Document, config *DrConf
 					}
 				}
 			}
+		}
+
+		if config.CompactCards {
+			drV3.SizeCompactCards(w.Nodes)
 		}
 	}
 
@@ -1778,6 +1821,7 @@ func (w *DrDocument) addLineObject(line int, obj any, ln []any) {
 	if len(objects) < denseLineSize {
 		for _, existing := range objects {
 			if f, ok := existing.(drV3.Foundational); ok && f.GenerateJSONPath() == path {
+				w.addLineTwin(line, obj)
 				return
 			}
 		}
@@ -1797,6 +1841,7 @@ func (w *DrDocument) addLineObject(line int, obj any, ln []any) {
 			w.linePaths[line] = paths
 		}
 		if _, ok := paths[path]; ok {
+			w.addLineTwin(line, obj)
 			return
 		}
 		paths[path] = struct{}{}

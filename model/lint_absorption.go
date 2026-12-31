@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	drV3 "github.com/pb33f/doctor/model/high/v3"
+	"github.com/pb33f/go-yaml"
 	"github.com/pb33f/libopenapi/index"
 )
 
@@ -95,7 +96,10 @@ func (d *DrDocument) resolveLintResultByOrigin(result *drV3.RuleFunctionResult, 
 		return nil
 	}
 
-	candidates, err := d.LocateModelByLine(origin.Line)
+	candidates, err := d.LocateModel(&yaml.Node{Line: origin.Line, Column: origin.Column})
+	if origin.Column <= 0 {
+		candidates, err = d.LocateModelByLine(origin.Line)
+	}
 	if err != nil || len(candidates) == 0 {
 		return nil
 	}

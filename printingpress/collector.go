@@ -2222,6 +2222,10 @@ func (pp *PrintingPress) collectCodeSampleSource(sourceNode *yaml.Node, baseFile
 			pp.warn("x-codeSamples source $ref is remote; skipping code sample", ref, nil)
 			return "", ref, false
 		}
+		if pp.engineConfig != nil && pp.engineConfig.NoFiles {
+			pp.warn("x-codeSamples source $ref could not be read; skipping code sample", ref, nil)
+			return "", ref, false
+		}
 		resolvedPath, ok := pp.resolveCodeSampleRefPath(ref, baseFile)
 		if !ok {
 			pp.warn("x-codeSamples source $ref resolves outside the spec root; skipping code sample", ref, nil)

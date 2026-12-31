@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -28,7 +27,7 @@ func siteStylesDir(siteRoot string) string {
 
 // writeSiteStyles keeps each source stylesheet independent. A small import
 // sheet loads them in filename order, preserving their own imports and URLs.
-func writeSiteStyles(outputDir, stylesDir string) ([]string, error) {
+func (o outputFiles) writeSiteStyles(outputDir, stylesDir string) ([]string, error) {
 	var out bytes.Buffer
 	var written []string
 	if stylesDir != "" {
@@ -50,10 +49,10 @@ func writeSiteStyles(outputDir, stylesDir string) ([]string, error) {
 				return nil, fmt.Errorf("reading site style %s: %w", name, err)
 			}
 			file := filepath.Join(outputDir, pppaths.DirStatic, "site-css", name)
-			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			if err := o.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 				return nil, err
 			}
-			if err := os.WriteFile(file, data, 0o644); err != nil {
+			if err := o.WriteFile(file, data, 0o644); err != nil {
 				return nil, err
 			}
 			written = append(written, file)
@@ -61,10 +60,10 @@ func writeSiteStyles(outputDir, stylesDir string) ([]string, error) {
 		}
 	}
 	target := filepath.Join(outputDir, pppaths.DirStatic, pppaths.FilePrintingPressSiteCSS)
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+	if err := o.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(target, out.Bytes(), 0o644); err != nil {
+	if err := o.WriteFile(target, out.Bytes(), 0o644); err != nil {
 		return nil, fmt.Errorf("writing site styles: %w", err)
 	}
 	return append(written, target), nil

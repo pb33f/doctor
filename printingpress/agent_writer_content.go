@@ -5,7 +5,6 @@
 package printingpress
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -71,7 +70,7 @@ func writeLLMContentPages(site *ppmodel.Site, outputDir string, html bool) ([]st
 	pages := agentContentPages(site.ContentPages)
 	written := make([]string, 0, len(pages))
 	for _, page := range pages {
-		paths, err := writeGuideMarkdown(outputDir, page, html)
+		paths, err := outputTo(site.Output).writeGuideMarkdown(outputDir, page, html)
 		if err != nil {
 			return nil, err
 		}
@@ -82,20 +81,20 @@ func writeLLMContentPages(site *ppmodel.Site, outputDir string, html bool) ([]st
 
 // writeGuideMarkdown also copies the illustrated guide's media when no
 // HTML pass is writing it. Both directory and standalone builds use it.
-func writeGuideMarkdown(outputDir string, page *ppmodel.ContentPage, html bool) ([]string, error) {
+func (o outputFiles) writeGuideMarkdown(outputDir string, page *ppmodel.ContentPage, html bool) ([]string, error) {
 	var written []string
 	if !html || !page.Audience.ForHumans() {
-		assets, err := writeContentPageAssets(outputDir, page, aggregateOutputSelection{llm: true})
+		assets, err := o.writeContentPageAssets(outputDir, page, aggregateOutputSelection{llm: true})
 		if err != nil {
 			return nil, err
 		}
 		written = assets
 	}
 	target := filepath.Join(outputDir, filepath.FromSlash(page.MarkdownHref))
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+	if err := o.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(target, []byte(page.Markdown), 0o644); err != nil {
+	if err := o.WriteFile(target, []byte(page.Markdown), 0o644); err != nil {
 		return nil, err
 	}
 	return append(written, target), nil

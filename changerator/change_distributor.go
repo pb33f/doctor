@@ -13,6 +13,7 @@ import (
 	"github.com/pb33f/go-yaml"
 	asyncModel "github.com/pb33f/libasyncapi/what-changed/model"
 	"github.com/pb33f/libopenapi/datamodel"
+	"github.com/pb33f/libopenapi/datamodel/low"
 	"github.com/pb33f/libopenapi/datamodel/low/base"
 	lowV3 "github.com/pb33f/libopenapi/datamodel/low/v3"
 	"github.com/pb33f/libopenapi/utils"
@@ -214,19 +215,49 @@ func (t *Changerator) placeUnattachedChanges(docChanges *whatChangedModel.Docume
 	}
 }
 
+// schemaOwners finds the one graph node for the mapping of each schema. A mapping that
+// several nodes have has none.
 func schemaOwners(nodes []*v3.Node) map[*yaml.Node]*v3.Node {
 	owners := make(map[*yaml.Node]*v3.Node)
+	own := func(owners map[*yaml.Node]*v3.Node, value *yaml.Node, node *v3.Node) {
+		if previous, exists := owners[value]; exists && previous != node {
+			owners[value] = nil
+		} else {
+			owners[value] = node
+		}
+	}
+	// The mapping of a component that is a reference is the one with the $ref in it. An
+	// edit to the schema that it leads to is made in the file that schema is in. It goes
+	// to the component unless one other node has that schema itself.
+	referring := make(map[*yaml.Node]*v3.Node)
 	for _, node := range nodes {
-		if _, ok := node.DrInstance.(*v3.Schema); !ok || node.Value == nil {
+		schema, ok := node.DrInstance.(*v3.Schema)
+		if !ok || node.Value == nil {
 			continue
 		}
-		if previous, exists := owners[node.Value]; exists && previous != node {
-			owners[node.Value] = nil
-		} else {
-			owners[node.Value] = node
+		own(owners, node.Value, node)
+		if target := referredSchema(schema, node.Value); target != nil {
+			own(referring, target, node)
+		}
+	}
+	for target, node := range referring {
+		if owners[target] == nil {
+			owners[target] = node
 		}
 	}
 	return owners
+}
+
+func referredSchema(schema *v3.Schema, value *yaml.Node) *yaml.Node {
+	if isRef, _, _ := utils.IsNodeRefValue(value); !isRef || schema.Value == nil || schema.Value.GoLow() == nil {
+		return nil
+	}
+	proxy := schema.Value.GoLow().ParentProxy
+	if proxy == nil || proxy.GetIndex() == nil {
+		return nil
+	}
+	target, _, _, _ := low.LocateRefEnd(proxy.GetContext(), value, proxy.GetIndex(), 0)
+	return target
 }
 
 func compareOpenAPIDocuments(leftDoc, rightDoc *v3.Document) *whatChangedModel.DocumentChanges {

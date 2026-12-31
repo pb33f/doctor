@@ -396,6 +396,11 @@ func (r *MarkdownReporter) generateTypeStatistics(report *strings.Builder) {
 		}
 	}
 
+	// Edits in the file of a referenced schema are not in the components that refer to it.
+	for _, sc := range r.docChanges.ExternalSchemaChanges {
+		r.addTypeStats(typeStats, "schema", sc.GetPropertyChanges())
+	}
+
 	// Extension changes
 	if r.docChanges.ExtensionChanges != nil {
 		r.addTypeStats(typeStats, "extension", r.docChanges.ExtensionChanges.GetPropertyChanges())
@@ -694,6 +699,12 @@ func (r *MarkdownReporter) generateBreakdown(report *strings.Builder) {
 	if r.docChanges.ComponentsChanges != nil && r.docChanges.ComponentsChanges.TotalChanges() > 0 {
 		report.WriteString("### Components\n\n")
 		r.renderComponentsChanges(report)
+	}
+
+	// Schemas in files of their own
+	if len(r.docChanges.ExternalSchemaChanges) > 0 {
+		report.WriteString("### Referenced Files\n\n")
+		r.renderSchemaChanges(report, r.docChanges.ExternalSchemaChanges)
 	}
 
 	// Extensions
@@ -1897,6 +1908,36 @@ func ComponentExamples(components *model.ComponentsChanges) map[string]*model.Ex
 	return components.GetExampleChanges()
 }
 
+// renderSchemaChanges renders the edits to each schema, under its name or the reference to its file.
+func (r *MarkdownReporter) renderSchemaChanges(report *strings.Builder, schemas map[string]*model.SchemaChanges) {
+	for _, name := range sortedMapKeys(schemas) {
+		schemaChange := schemas[name]
+		if schemaChange == nil || schemaChange.TotalChanges() == 0 {
+			continue
+		}
+
+		report.WriteString("---\n\n")
+		hasBreaking := schemaChange.TotalBreakingChanges() > 0
+
+		if hasBreaking {
+			report.WriteString(fmt.Sprintf("#### Schema: `%s` %s\n\n", name, Breaking))
+		} else {
+			report.WriteString(fmt.Sprintf("#### Schema: `%s`\n\n", name))
+		}
+
+		// Use GetAllChanges to get all nested changes within the schema
+		allSchemaChanges := schemaChange.GetAllChanges()
+		for _, change := range allSchemaChanges {
+			r.renderChange(report, change)
+		}
+
+		// Render schema extensions
+		r.renderNestedExtensions(report, schemaChange.ExtensionChanges, false)
+
+		report.WriteString("\n")
+	}
+}
+
 // renderComponentsChanges renders changes to components
 func (r *MarkdownReporter) renderComponentsChanges(report *strings.Builder) {
 	componentsChanges := r.docChanges.ComponentsChanges
@@ -1912,35 +1953,7 @@ func (r *MarkdownReporter) renderComponentsChanges(report *strings.Builder) {
 		report.WriteString("\n")
 	}
 
-	// Render schema changes
-	if len(componentsChanges.SchemaChanges) > 0 {
-		for _, name := range sortedMapKeys(componentsChanges.SchemaChanges) {
-			schemaChange := componentsChanges.SchemaChanges[name]
-			if schemaChange == nil || schemaChange.TotalChanges() == 0 {
-				continue
-			}
-
-			report.WriteString("---\n\n")
-			hasBreaking := schemaChange.TotalBreakingChanges() > 0
-
-			if hasBreaking {
-				report.WriteString(fmt.Sprintf("#### Schema: `%s` %s\n\n", name, Breaking))
-			} else {
-				report.WriteString(fmt.Sprintf("#### Schema: `%s`\n\n", name))
-			}
-
-			// Use GetAllChanges to get all nested changes within the schema
-			allSchemaChanges := schemaChange.GetAllChanges()
-			for _, change := range allSchemaChanges {
-				r.renderChange(report, change)
-			}
-
-			// Render schema extensions
-			r.renderNestedExtensions(report, schemaChange.ExtensionChanges, false)
-
-			report.WriteString("\n")
-		}
-	}
+	r.renderSchemaChanges(report, componentsChanges.SchemaChanges)
 
 	examples := ComponentExamples(componentsChanges)
 	for _, name := range sortedMapKeys(examples) {

@@ -40,6 +40,7 @@ type Site struct {
 	Lite               bool                            // when true, use lite JS bundle (no mermaid/explorer)
 	NoMermaid          bool                            // when true, suppress inline mermaid rendering
 	OutputDir          string                          `json:"-"` // default writer output directory from config
+	Output             SiteOutput                      `json:"-"` // where the writers put files; nil is the disk
 	BaseURL            string                          `json:"-"` // default HTML base URL from config
 	AssetMode          string                          `json:"-"` // html hydration asset mode: portable or served
 	SharedAssetBaseURL string                          `json:"-"` // when set, shared assets are referenced at this URL prefix and not copied into the artifact
