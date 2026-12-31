@@ -65,9 +65,9 @@ func (ap *AggregatePrintingPress) writeCatalogPage(filePath string, page catalog
 	}
 	view, err := ap.catalogPageView(page, stack)
 	if err != nil {
-		return failedPage(filePath, stack, err)
+		return onDisk.failedPage(filePath, stack, err)
 	}
-	return writeThemePage(filePath, stack, view)
+	return onDisk.writeThemePage(filePath, stack, view)
 }
 
 // catalogPageView builds the theme view of a directory-build page, drawing

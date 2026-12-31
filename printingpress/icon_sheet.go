@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
-	"os"
 	"path"
 	"path/filepath"
 	"sort"
@@ -69,7 +68,7 @@ type iconSource struct {
 // stylesheet that draws each icon by name: the theme's icons, then the
 // site's, so a site's icon replaces a theme's icon of the same name. It
 // returns the files written.
-func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]string, error) {
+func (o outputFiles) writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]string, error) {
 	byName := map[string]iconSource{}
 	if stack != nil {
 		icons, err := stack.Icons()
@@ -81,7 +80,7 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 			byName[icon.Key()] = iconSource{icon: icon, href: path.Join(themeDir, theme.IconsDir, icon.File)}
 		}
 	}
-	written, err := copySiteIcons(outputDir, siteIcons, byName)
+	written, err := o.copySiteIcons(outputDir, siteIcons, byName)
 	if err != nil {
 		return nil, err
 	}
@@ -126,10 +125,10 @@ func writeIconSheet(outputDir string, stack *theme.Stack, siteIcons string) ([]s
 	// Outside the layer, and marked important: a frame with no icon never draws.
 	sheet.WriteString(unknownIconRule(sources))
 	out := filepath.Join(outputDir, pppaths.DirStatic, pppaths.FilePrintingPressIconsCSS)
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+	if err := o.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(out, []byte(sheet.String()), 0o644); err != nil {
+	if err := o.WriteFile(out, []byte(sheet.String()), 0o644); err != nil {
 		return nil, err
 	}
 	return append(written, out), nil
@@ -178,7 +177,7 @@ func unknownIconRule(sources []iconSource) string {
 
 // copySiteIcons writes the site's own icon files under static and records
 // each one in byName, over a theme icon of the same name.
-func copySiteIcons(outputDir, siteIcons string, byName map[string]iconSource) ([]string, error) {
+func (o outputFiles) copySiteIcons(outputDir, siteIcons string, byName map[string]iconSource) ([]string, error) {
 	if siteIcons == "" {
 		return nil, nil
 	}
@@ -208,11 +207,11 @@ func copySiteIcons(outputDir, siteIcons string, byName map[string]iconSource) ([
 		if err != nil {
 			return nil, fmt.Errorf("reading site icon %s: %w", entry.Name(), err)
 		}
-		if err := os.MkdirAll(target, 0o755); err != nil {
+		if err := o.MkdirAll(target, 0o755); err != nil {
 			return nil, err
 		}
 		out := filepath.Join(target, entry.Name())
-		if err := os.WriteFile(out, data, 0o644); err != nil {
+		if err := o.WriteFile(out, data, 0o644); err != nil {
 			return nil, err
 		}
 		written = append(written, out)

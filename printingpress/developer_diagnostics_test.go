@@ -7,14 +7,17 @@ package printingpress
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	drV3 "github.com/pb33f/doctor/model/high/v3"
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
 	ppmodel "github.com/pb33f/doctor/printingpress/model"
+	"github.com/pb33f/libasyncapi"
 	"github.com/pb33f/libopenapi/index"
 	"github.com/pb33f/testify/assert"
 	"github.com/pb33f/testify/require"
@@ -296,6 +299,104 @@ func TestBuildProblemSlicesWarnsWhenSourceCannotBeResolved(t *testing.T) {
 		assert.Contains(t, pp.warnings[0].Message, "diagnostics source slice unavailable")
 		assert.Equal(t, "<unspecified>", pp.warnings[0].Context)
 	}
+}
+
+// The location of a finding follows names that the author of the document or of the lint report chose, and lines of the file
+// are published. Only files in the spec root may be shown.
+func TestDiagnosticsShowOnlyFilesInTheSpecRoot(t *testing.T) {
+	top := t.TempDir()
+	root := filepath.Join(top, "api")
+	for name, content := range map[string]string{
+		"api/openapi.yaml":        "openapi: 3.1.0\ninfo: {title: a, version: '1'} # lines-of-root\npaths: {}\ncomponents:\n  schemas:\n    Near: {$ref: './schemas/near.yaml'}\n    Far: {$ref: '../common/far.yaml'}\n    Linked: {$ref: './linked.yaml'}\n",
+		"api/schemas/near.yaml":   "type: object\n# lines-of-near\n",
+		"common/far.yaml":         "type: object\n# lines-of-far\n",
+		"private.yaml":            "type: object\n# lines-of-private\n",
+		"api-private/secret.yaml": "type: object\n# lines-of-private\n",
+	} {
+		file := filepath.Join(top, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+		require.NoError(t, os.WriteFile(file, []byte(content), 0o644))
+	}
+	require.NoError(t, os.Symlink(filepath.Join(top, "private.yaml"), filepath.Join(root, "linked.yaml")))
+	require.NoError(t, os.Symlink(root, filepath.Join(top, "link-to-api")))
+
+	for name, tc := range map[string]struct {
+		root, location, shown, reported string
+	}{
+		"root document":                  {root: root, location: filepath.Join(root, "openapi.yaml"), shown: "lines-of-root"},
+		"file under the root":            {root: root, location: filepath.Join(root, "schemas", "near.yaml"), shown: "lines-of-near"},
+		"relative, under the root":       {root: root, location: "schemas/near.yaml", shown: "lines-of-near"},
+		"root is a link":                 {root: filepath.Join(top, "link-to-api"), location: filepath.Join(root, "schemas", "near.yaml"), shown: "lines-of-near"},
+		"report from another machine":    {root: root, location: "/build/openapi.yaml", shown: "lines-of-root"},
+		"outside the root":               {root: root, location: filepath.Join(top, "private.yaml"), shown: "lines-of-root"},
+		"relative, outside the root":     {root: root, location: "../private.yaml", shown: "lines-of-root"},
+		"beside the root":                {root: root, location: filepath.Join(top, "api-private", "secret.yaml"), shown: "lines-of-root"},
+		"outside, read by the document":  {root: root, location: filepath.Join(top, "common", "far.yaml"), reported: "far.yaml"},
+		"link out, read by the document": {root: root, location: filepath.Join(root, "linked.yaml"), reported: "linked.yaml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			specPath := filepath.Join(tc.root, "openapi.yaml")
+			spec, err := os.ReadFile(specPath)
+			require.NoError(t, err)
+			output := t.TempDir()
+			pp, err := CreatePrintingPressFromBytes(spec, &PrintingPressConfig{
+				BasePath: tc.root, SpecPath: specPath, OutputDir: output, DeveloperMode: true,
+				LintResults: []*drV3.RuleFunctionResult{{
+					Message: "bad field", RuleId: "rule", RuleSeverity: "warn", Path: "$.info",
+					Origin: &index.NodeOrigin{Line: 2, Column: 1, AbsoluteLocation: tc.location},
+				}},
+			})
+			require.NoError(t, err)
+
+			_, err = pp.PrintHTML()
+
+			require.NoError(t, err)
+			var published []string
+			require.NoError(t, filepath.WalkDir(output, func(path string, entry fs.DirEntry, err error) error {
+				if err != nil || entry.IsDir() {
+					return err
+				}
+				content, err := os.ReadFile(path)
+				for _, lines := range []string{"lines-of-root", "lines-of-near", "lines-of-far", "lines-of-private"} {
+					if strings.Contains(string(content), lines) && !slices.Contains(published, lines) {
+						published = append(published, lines)
+					}
+				}
+				return err
+			}))
+			problems := pp.site.Root.Problems
+			require.Len(t, problems, 1)
+			if tc.shown == "" {
+				assert.Empty(t, published, "lines of another file are the wrong lines")
+				assert.Equal(t, tc.reported, filepath.Base(problems[0].SourceLocation))
+				return
+			}
+			assert.Equal(t, []string{tc.shown}, published)
+		})
+	}
+}
+
+// The pages of an AsyncAPI document that was not read from a file have no source.
+func TestAsyncAPIDiagnosticOnPagesWithoutSource(t *testing.T) {
+	doc, err := libasyncapi.NewDocument([]byte("asyncapi: 3.0.0\ninfo: {title: Events, version: '1'}\nchannels:\n  pets: {address: pets, messages: {pet: {payload: {type: string}}}}\noperations:\n  onPet: {action: receive, channel: {$ref: '#/channels/pets'}}\n"))
+	require.NoError(t, err)
+	pp, err := CreatePrintingPressFromAsyncAPIDocument(doc, &PrintingPressConfig{
+		BasePath: t.TempDir(), OutputDir: t.TempDir(), DeveloperMode: true,
+		LintResults: []*drV3.RuleFunctionResult{{
+			Message: "bad field", RuleId: "rule", RuleSeverity: "warn", Path: "$.info", Origin: &index.NodeOrigin{Line: 2},
+		}},
+	})
+	require.NoError(t, err)
+
+	_, err = pp.PrintHTML()
+
+	require.NoError(t, err)
+	require.Len(t, pp.site.Operations, 1)
+	require.Nil(t, pp.site.Operations[0].Source)
+	require.Len(t, pp.site.Models["channels"], 1)
+	require.Nil(t, pp.site.Models["channels"][0].Source)
+	require.Len(t, pp.site.Diagnostics.Problems, 1)
+	assert.Equal(t, pppaths.FileIndexHTML, pp.site.Diagnostics.Problems[0].PageHref)
 }
 
 func TestMonacoSeverityTreatsHintAsInfo(t *testing.T) {

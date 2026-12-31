@@ -46,6 +46,19 @@ func TestExampleSelector_SharesActionsAndOmitsOnlyDuplicateMocks(t *testing.T) {
 	assert.Contains(t, out, `<span class="example-language">JSON</span>`)
 
 	out = c.exampleSelector([]exampleEntry{
+		{Key: "Names in another order", JSON: `{"a":[{"x":1,"y":2}],"id":1}`},
+		{JSON: `{"id":1,"a":[{"y":2,"x":1}]}`},
+	}, opts)
+	assert.NotContains(t, out, "<select")
+
+	out = c.exampleSelector([]exampleEntry{
+		{Key: "Lists keep their order", JSON: `[1,2]`},
+		{Key: "Number", JSON: `[2.0,1]`},
+		{JSON: `[2,1]`},
+	}, opts)
+	assert.Equal(t, 3, strings.Count(out, "<pp-code-viewer"))
+
+	out = c.exampleSelector([]exampleEntry{
 		{Key: "First & last", JSON: `{"value":"a b"}`},
 		{Key: "Same value", JSON: `{"value":"a b"}`, Description: "Another use"},
 		{JSON: `{"value":"ab"}`},

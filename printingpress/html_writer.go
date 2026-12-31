@@ -14,7 +14,6 @@ import (
 	"html/template"
 	"io/fs"
 	"net/url"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -154,7 +153,7 @@ func countRenderableTagPages(tags []*ppmodel.NavTag) int {
 	return total
 }
 
-func appendHydratedHTMLJob(
+func (o outputFiles) appendHydratedHTMLJob(
 	outputDir string,
 	staticPaths []string,
 	jobs []htmlWriteJob,
@@ -165,7 +164,7 @@ func appendHydratedHTMLJob(
 ) ([]string, []htmlWriteJob, error) {
 	if hydration.dataBase != "" {
 		params.PageDataBase = hydration.dataBase
-		assetPaths, err := writeHydrationAsset(outputDir, params.PageDataBase, pageHydrationGlobal, assetMode, hydration.payload)
+		assetPaths, err := o.writeHydrationAsset(outputDir, params.PageDataBase, pageHydrationGlobal, assetMode, hydration.payload)
 		if err != nil {
 			return nil, nil, fmt.Errorf("writing %s hydration assets: %w", hydration.context, err)
 		}
@@ -200,6 +199,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 	if site == nil {
 		return nil, ErrNilSite
 	}
+	files := outputTo(site.Output)
 	sourceCache := newYAMLSliceHydrationCache()
 	defer sourceCache.Close()
 
@@ -215,13 +215,13 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		return nil, err
 	}
 
-	if err := os.MkdirAll(resolvedOutputDir, 0o755); err != nil {
+	if err := files.MkdirAll(resolvedOutputDir, 0o755); err != nil {
 		return nil, fmt.Errorf("creating output directory: %w", err)
 	}
-	if err := os.RemoveAll(filepath.Join(resolvedOutputDir, pppaths.DirSpec)); err != nil {
+	if err := files.RemoveAll(filepath.Join(resolvedOutputDir, pppaths.DirSpec)); err != nil {
 		return nil, fmt.Errorf("cleaning included specification: %w", err)
 	}
-	if err := cleanGeneratedHydrationAssets(resolvedOutputDir, site.SharedAssetBaseURL != ""); err != nil {
+	if err := files.cleanGeneratedHydrationAssets(resolvedOutputDir, site.SharedAssetBaseURL != ""); err != nil {
 		return nil, fmt.Errorf("cleaning generated hydration assets: %w", err)
 	}
 	progressTracker.advance("cleaning old html artifacts")
@@ -246,10 +246,10 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			}
 			includedPath := pppaths.IncludedSpec(includedSpec.Path)
 			absolutePath := filepath.Join(resolvedOutputDir, filepath.FromSlash(includedPath))
-			if err := os.MkdirAll(filepath.Dir(absolutePath), 0o755); err != nil {
+			if err := files.MkdirAll(filepath.Dir(absolutePath), 0o755); err != nil {
 				return nil, fmt.Errorf("creating included specification directory: %w", err)
 			}
-			if err := os.WriteFile(absolutePath, includedSpec.Data, 0o644); err != nil {
+			if err := files.WriteFile(absolutePath, includedSpec.Data, 0o644); err != nil {
 				return nil, fmt.Errorf("writing included specification: %w", err)
 			}
 			staticPaths = append(staticPaths, absolutePath)
@@ -258,11 +258,11 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 	}
 	if site.SharedAssetBaseURL == "" {
 		for _, dir := range pppaths.StaticDirs() {
-			if err := os.MkdirAll(filepath.Join(resolvedOutputDir, dir), 0o755); err != nil {
+			if err := files.MkdirAll(filepath.Join(resolvedOutputDir, dir), 0o755); err != nil {
 				return nil, fmt.Errorf("creating directory %s: %w", dir, err)
 			}
 		}
-		copied, copyErr := copyEmbeddedStatic(resolvedOutputDir)
+		copied, copyErr := files.copyEmbeddedStatic(resolvedOutputDir)
 		if copyErr != nil {
 			return nil, fmt.Errorf("copying static assets: %w", copyErr)
 		}
@@ -270,17 +270,17 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		progressTracker.advance("copying static assets")
 	}
 	if catalogTheme == nil {
-		themeAssets, copyErr := writeThemeAssets(resolvedOutputDir, themeStack)
+		themeAssets, copyErr := files.writeThemeAssets(resolvedOutputDir, themeStack)
 		if copyErr != nil {
 			return nil, fmt.Errorf("copying theme assets: %w", copyErr)
 		}
 		staticPaths = append(staticPaths, themeAssets...)
-		iconFiles, copyErr := writeIconSheet(resolvedOutputDir, themeStack, "")
+		iconFiles, copyErr := files.writeIconSheet(resolvedOutputDir, themeStack, "")
 		if copyErr != nil {
 			return nil, fmt.Errorf("writing the icon sheet: %w", copyErr)
 		}
 		staticPaths = append(staticPaths, iconFiles...)
-		styleFiles, copyErr := writeSiteStyles(resolvedOutputDir, "")
+		styleFiles, copyErr := files.writeSiteStyles(resolvedOutputDir, "")
 		if copyErr != nil {
 			return nil, copyErr
 		}
@@ -292,7 +292,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 	if err != nil {
 		return nil, fmt.Errorf("hashing shared hydration assets: %w", err)
 	}
-	sharedAssetPaths, err := writeHydrationAsset(resolvedOutputDir, htmlNavCacheBase, sharedHydrationGlobal, assetMode, sharedPayload)
+	sharedAssetPaths, err := files.writeHydrationAsset(resolvedOutputDir, htmlNavCacheBase, sharedHydrationGlobal, assetMode, sharedPayload)
 	if err != nil {
 		return nil, fmt.Errorf("writing shared hydration assets: %w", err)
 	}
@@ -325,6 +325,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		HasContentPages:    hasContentPagesForNav(site.ContentPages),
 		Theme:              themeStack,
 		DocsSite:           site.DocsSite,
+		Output:             site.Output,
 		OutputDir:          resolvedOutputDir,
 		Nav: render.NavMarkupParams{
 			Tags:        site.NavTags,
@@ -352,7 +353,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			}
 		}
 		rootContent := render.RootBody(site.Root, templateDocBaseURL(p.AssetMode, p.BaseURL))
-		staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, hydration, htmlWriteJob{
+		staticPaths, jobs, err = files.appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, hydration, htmlWriteJob{
 			path:      filepath.Join(resolvedOutputDir, pppaths.FileIndexHTML),
 			pageTitle: title,
 			content:   rootContent,
@@ -369,7 +370,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		if page == nil || !page.Audience.ForHumans() {
 			continue
 		}
-		assetPaths, err := writeContentPageAssets(resolvedOutputDir, page, aggregateOutputSelection{html: true, llm: markdown})
+		assetPaths, err := files.writeContentPageAssets(resolvedOutputDir, page, aggregateOutputSelection{html: true, llm: markdown})
 		if err != nil {
 			return nil, err
 		}
@@ -391,7 +392,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		if page.Audience.ForAgents() && page.MarkdownHref != "" {
 			// A standalone PrintHTML may follow a separate PrintLLM. Link only
 			// companions already present or selected in this directory build.
-			if markdown || (catalogTheme == nil && regularFile(filepath.Join(resolvedOutputDir, filepath.FromSlash(page.MarkdownHref)))) {
+			if markdown || (catalogTheme == nil && files.regularFile(filepath.Join(resolvedOutputDir, filepath.FromSlash(page.MarkdownHref)))) {
 				p.MarkdownHref = path.Base(page.MarkdownHref)
 			}
 		}
@@ -447,7 +448,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		opBase := templateDocBaseURL(p.AssetMode, p.BaseURL)
 		pageTitle := fmt.Sprintf("%s %s - %s", op.Method, op.Path, title)
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.OperationHTML(op.Slug)))
-		staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
+		staticPaths, jobs, err = files.appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
 			dataBase: pppaths.OperationPageDataBase(op.Slug),
 			context:  fmt.Sprintf("operation %s", op.Slug),
 			payload:  buildOperationHydrationPayload(op, sourceCache),
@@ -478,7 +479,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			modelDataBase := pppaths.ModelPageDataBase(typeSlug, page.Slug)
 			if diagramPayload := buildModelDiagramVisualizationPayload(page); diagramPayload != nil {
 				p.VizDiagramDataBase = pppaths.ModelDiagramVizBase(typeSlug, page.Slug)
-				diagramAssetPaths, err := writeHydrationAsset(
+				diagramAssetPaths, err := files.writeHydrationAsset(
 					resolvedOutputDir, p.VizDiagramDataBase, diagramHydrationGlobal, assetMode, diagramPayload,
 				)
 				if err != nil {
@@ -488,7 +489,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			}
 			if graphPayload := buildModelGraphVisualizationPayload(page); graphPayload != nil {
 				p.VizGraphDataBase = pppaths.ModelGraphVizBase(typeSlug, page.Slug)
-				graphAssetPaths, err := writeHydrationAsset(
+				graphAssetPaths, err := files.writeHydrationAsset(
 					resolvedOutputDir, p.VizGraphDataBase, graphHydrationGlobal, assetMode, graphPayload,
 				)
 				if err != nil {
@@ -500,7 +501,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			pageTitle := fmt.Sprintf("%s - %s", page.Name, title)
 			path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelHTML(typeSlug, page.Slug)))
 			activeModelSlug := page.TypeSlug + "/" + page.Slug
-			staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
+			staticPaths, jobs, err = files.appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
 				dataBase: modelDataBase,
 				context:  fmt.Sprintf("model %s/%s", typeSlug, page.Slug),
 				payload:  buildModelHydrationPayload(page, sourceCache),
@@ -561,7 +562,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		p := *params
 		p.BaseURL = resolvedBaseURL
 		p.ExtraCSS = []string{pppaths.StaticAsset(pppaths.FilePrintingPressIndexCSS)}
-		staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
+		staticPaths, jobs, err = files.appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
 			dataBase: pppaths.DiagnosticsPageDataBase(),
 			context:  "diagnostics",
 			payload:  buildDiagnosticsHydrationPayload(site.Diagnostics, sourceCache),
@@ -581,7 +582,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 			if err != nil {
 				return nil, fmt.Errorf("marshalling diagnostics orphans: %w", err)
 			}
-			if err := os.WriteFile(orphansPath, encoded, 0o644); err != nil {
+			if err := files.WriteFile(orphansPath, encoded, 0o644); err != nil {
 				return nil, fmt.Errorf("writing diagnostics orphans: %w", err)
 			}
 			staticPaths = append(staticPaths, orphansPath)
@@ -625,7 +626,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		whBase := templateDocBaseURL(p.AssetMode, p.BaseURL)
 		pageTitle := fmt.Sprintf("Webhook: %s %s - %s", wh.Method, wh.Path, title)
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.OperationHTML(wh.Slug)))
-		staticPaths, jobs, err = appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
+		staticPaths, jobs, err = files.appendHydratedHTMLJob(resolvedOutputDir, staticPaths, jobs, assetMode, p, htmlHydrationJob{
 			dataBase: pppaths.OperationPageDataBase(wh.Slug),
 			context:  fmt.Sprintf("webhook %s", wh.Slug),
 			payload:  buildOperationHydrationPayload(wh, sourceCache),
@@ -657,7 +658,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 				failure.affected = append(failure.affected, job.path)
 			}
 			if catalogTheme == nil {
-				failure.invalidate(resolvedOutputDir, resolvedOutputDir)
+				failure.invalidate(files, resolvedOutputDir, resolvedOutputDir)
 			}
 		}
 		return nil, err
@@ -666,7 +667,7 @@ func writeSiteHTML(site *ppmodel.Site, outputDir, baseURL string, progress write
 		progressTracker.advance("writing html pages")
 	}
 
-	if err := updateContentState(resolvedOutputDir, pppaths.FileCatalogContentStateJSON, guidePaths); err != nil {
+	if err := files.updateContentState(resolvedOutputDir, pppaths.FileCatalogContentStateJSON, guidePaths); err != nil {
 		return nil, err
 	}
 	written := make([]string, 0, len(staticPaths)+len(jobs))
@@ -702,7 +703,7 @@ func writeHTMLJobs(jobs []htmlWriteJob, workers int, progressTracker *htmlProgre
 	return g.Wait()
 }
 
-func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) error {
+func (o outputFiles) cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) error {
 	cleanupDirs := []string{
 		filepath.Join(outputDir, filepath.FromSlash(htmlPageDataAssetDir)),
 		filepath.Join(outputDir, filepath.FromSlash(htmlVizDataAssetDir)),
@@ -710,12 +711,12 @@ func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) er
 		filepath.Join(outputDir, filepath.FromSlash(pppaths.StaticAsset("page-viz"))),
 	}
 	if removeSharedStatic {
-		if err := removeEmbeddedStatic(outputDir); err != nil {
+		if err := o.removeEmbeddedStatic(outputDir); err != nil {
 			return err
 		}
 	}
 	for _, target := range cleanupDirs {
-		if err := os.RemoveAll(target); err != nil {
+		if err := o.RemoveAll(target); err != nil {
 			return err
 		}
 	}
@@ -729,10 +730,10 @@ func cleanGeneratedHydrationAssets(outputDir string, removeSharedStatic bool) er
 		filepath.Join(outputDir, filepath.FromSlash(pppaths.OrphansJSONPath)),
 	}
 	for _, target := range cleanupFiles {
-		if err := os.RemoveAll(target); err != nil {
+		if err := o.RemoveAll(target); err != nil {
 			return err
 		}
-		if err := os.RemoveAll(target + ".gz"); err != nil {
+		if err := o.RemoveAll(target + ".gz"); err != nil {
 			return err
 		}
 	}
@@ -861,13 +862,15 @@ type pageParams struct {
 	Theme *theme.Stack
 	// DocsSite is the docs site the reference is part of, or nil.
 	DocsSite *ppmodel.SiteDocsContext
+	// Output is where the page is written; nil is the disk.
+	Output ppmodel.SiteOutput
 	// OutputDir is the reference's output folder, for the page paths the docs
 	// chrome needs.
 	OutputDir string
 }
 
-func regularFile(file string) bool {
-	info, err := os.Stat(file)
+func (o outputFiles) regularFile(file string) bool {
+	info, err := o.Stat(file)
 	return err == nil && info.Mode().IsRegular()
 }
 
@@ -885,12 +888,12 @@ func (e *pageRenderError) Unwrap() error { return e.cause }
 
 // invalidate maps failed jobs back to the published entry. Never promote a
 // partial stage or remove unrelated files beside a generated page.
-func (e *pageRenderError) invalidate(stage, live string) {
+func (e *pageRenderError) invalidate(files outputFiles, stage, live string) {
 	if len(e.affected) == 0 {
 		e.affected = []string{e.page}
 	}
-	root, err := os.OpenRoot(live)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	root, err := files.openRoot(live)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		e.cause = errors.Join(e.cause, err)
 	}
 	if root != nil {
@@ -905,34 +908,35 @@ func (e *pageRenderError) invalidate(stage, live string) {
 			e.page = filepath.Join(live, rel)
 		}
 		if root != nil {
-			if err := root.Remove(rel); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := root.Remove(rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				e.cause = errors.Join(e.cause, err)
 			}
 		}
 	}
 }
 
-func failedPage(filePath string, stack *theme.Stack, cause error) *pageRenderError {
-	if err := os.Remove(filePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+func (o outputFiles) failedPage(filePath string, stack *theme.Stack, cause error) *pageRenderError {
+	if err := o.Remove(filePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		cause = errors.Join(cause, err)
 	}
 	return &pageRenderError{page: filePath, theme: stack.Name(), cause: cause}
 }
 
 // Render into a buffer so a template failure cannot publish a partial page.
-func writeThemePage(filePath string, stack *theme.Stack, view *theme.PageView) error {
+func (o outputFiles) writeThemePage(filePath string, stack *theme.Stack, view *theme.PageView) error {
 	var html bytes.Buffer
 	if err := stack.Render(&html, view); err != nil {
-		return failedPage(filePath, stack, err)
+		return o.failedPage(filePath, stack, err)
 	}
-	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
+	if err := o.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filePath, html.Bytes(), 0o644)
+	return o.WriteFile(filePath, html.Bytes(), 0o644)
 }
 
 // writeAPIPage draws one API page through the theme.
 func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body render.Body) error {
+	files := outputTo(p.Output)
 	stack := p.Theme
 	if stack == nil {
 		stack = render.MustLoadDefaultTheme()
@@ -955,7 +959,7 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 	}
 	content, err := stack.RenderTemplate(body.Template, body.Data)
 	if err != nil {
-		failure := failedPage(filePath, stack, err)
+		failure := files.failedPage(filePath, stack, err)
 		// A nested partial can be shared by several types of page.
 		var execution texttemplate.ExecError
 		if errors.As(err, &execution) && execution.Name == body.Template {
@@ -967,7 +971,7 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 	if crumbs, ok := body.Breadcrumb(); ok {
 		breadcrumb, err = stack.RenderTemplate("api/partials/breadcrumb.html", crumbs)
 		if err != nil {
-			return failedPage(filePath, stack, err)
+			return files.failedPage(filePath, stack, err)
 		}
 	}
 	view, err := render.APIPageView(render.LayoutPageParams{
@@ -1008,7 +1012,7 @@ func writeAPIPage(filePath, pageTitle, activeSlug string, p *pageParams, body re
 	if err != nil {
 		return err
 	}
-	return writeThemePage(filePath, stack, view)
+	return files.writeThemePage(filePath, stack, view)
 }
 
 func resolveHTMLAssetMode(site *ppmodel.Site) string {
@@ -1086,7 +1090,7 @@ func resolveBase(baseURL string, depth int) string {
 	return strings.Repeat("../", depth)
 }
 
-func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage, selected aggregateOutputSelection) ([]string, error) {
+func (o outputFiles) writeContentPageAssets(outputDir string, page *ppmodel.ContentPage, selected aggregateOutputSelection) ([]string, error) {
 	if page == nil {
 		return nil, nil
 	}
@@ -1096,10 +1100,10 @@ func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage, selecte
 			continue
 		}
 		assetPath := filepath.Join(outputDir, filepath.FromSlash(asset.Href))
-		if err := os.MkdirAll(filepath.Dir(assetPath), 0o755); err != nil {
+		if err := o.MkdirAll(filepath.Dir(assetPath), 0o755); err != nil {
 			return nil, fmt.Errorf("creating content asset directory: %w", err)
 		}
-		if err := writeContentAsset(assetPath, asset); err != nil {
+		if err := o.writeContentAsset(assetPath, asset); err != nil {
 			return nil, fmt.Errorf("writing content asset %s: %w", asset.Href, err)
 		}
 		written = append(written, assetPath)
@@ -1109,9 +1113,9 @@ func writeContentPageAssets(outputDir string, page *ppmodel.ContentPage, selecte
 
 // Earlier portable builds have no runtime manifest. Only the files in
 // the shared bundle and their gzip copies belong to the runtime.
-func removeEmbeddedStatic(outputDir string) error {
-	root, err := os.OpenRoot(filepath.Join(outputDir, pppaths.DirStatic))
-	if errors.Is(err, os.ErrNotExist) {
+func (o outputFiles) removeEmbeddedStatic(outputDir string) error {
+	root, err := o.openRoot(filepath.Join(outputDir, pppaths.DirStatic))
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
@@ -1124,7 +1128,7 @@ func removeEmbeddedStatic(outputDir string) error {
 		}
 		local := filepath.FromSlash(name)
 		for _, file := range []string{local, local + ".gz"} {
-			if err := root.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := root.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
 		}
@@ -1132,11 +1136,11 @@ func removeEmbeddedStatic(outputDir string) error {
 	})
 }
 
-func copyEmbeddedStatic(outputDir string) ([]string, error) {
-	return copyEmbeddedDir(pppaths.DirStatic, filepath.Join(outputDir, pppaths.DirStatic))
+func (o outputFiles) copyEmbeddedStatic(outputDir string) ([]string, error) {
+	return o.copyEmbeddedDir(pppaths.DirStatic, filepath.Join(outputDir, pppaths.DirStatic))
 }
 
-func copyEmbeddedDir(embedPath, destDir string) ([]string, error) {
+func (o outputFiles) copyEmbeddedDir(embedPath, destDir string) ([]string, error) {
 	entries, err := staticFS.ReadDir(embedPath)
 	if err != nil {
 		return nil, err
@@ -1146,10 +1150,10 @@ func copyEmbeddedDir(embedPath, destDir string) ([]string, error) {
 		srcPath := embedPath + "/" + entry.Name()
 		dstPath := filepath.Join(destDir, entry.Name())
 		if entry.IsDir() {
-			if err := os.MkdirAll(dstPath, 0o755); err != nil {
+			if err := o.MkdirAll(dstPath, 0o755); err != nil {
 				return nil, err
 			}
-			childWritten, err := copyEmbeddedDir(srcPath, dstPath)
+			childWritten, err := o.copyEmbeddedDir(srcPath, dstPath)
 			if err != nil {
 				return nil, err
 			}
@@ -1160,7 +1164,7 @@ func copyEmbeddedDir(embedPath, destDir string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(dstPath, data, 0o644); err != nil {
+		if err := o.WriteFile(dstPath, data, 0o644); err != nil {
 			return nil, err
 		}
 		written = append(written, dstPath)

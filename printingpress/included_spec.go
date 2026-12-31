@@ -21,7 +21,7 @@ func (pp *PrintingPress) prepareIncludedSpec(config *pressEngineConfig) error {
 	}
 
 	specBytes := pp.source.specBytes
-	if len(specBytes) == 0 && strings.TrimSpace(config.SpecPath) != "" {
+	if len(specBytes) == 0 && !config.NoFiles && strings.TrimSpace(config.SpecPath) != "" {
 		var err error
 		specBytes, err = os.ReadFile(config.SpecPath)
 		if err != nil {

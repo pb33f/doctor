@@ -247,9 +247,9 @@ func TestGenerateMockWrappers(t *testing.T) {
 	pp := newPressEngine(&pressEngineConfig{})
 	schema := &highbase.Schema{Type: []string{"string"}}
 	mockable := &schemaMockable{Schema: schema}
-	schemaWithNilExample := &highbase.Schema{
+	unusable := &highbase.Schema{
 		Type:     []string{"string"},
-		Examples: []*yaml.Node{nil},
+		Examples: []*yaml.Node{}, // the mock generator panics
 	}
 
 	assert.NotEmpty(t, pp.generateMockWithLabel(mockable, "mockable"))
@@ -260,7 +260,7 @@ func TestGenerateMockWrappers(t *testing.T) {
 	assert.NotEmpty(t, pp.generateSchemaMockAs(schema, "json"))
 	assert.NotEmpty(t, pp.generateSchemaMockAsWithLabel(schema, "yaml", "schema"))
 	assert.NotEmpty(t, pp.generateSchemaMockAsWithLabel(schema, "xml", "schema"))
-	assert.Empty(t, pp.generateSchemaMockAsWithLabel(schemaWithNilExample, "json", "schema"))
+	assert.Empty(t, pp.generateSchemaMockAsWithLabel(unusable, "json", "schema"))
 	assert.Empty(t, pp.generateMockWithLabel(&struct{}{}, "bad-mockable"))
 	assert.Empty(t, pp.generateMockAsWithLabel(&struct{}{}, "json", "bad-mockable"))
 	assert.Empty(t, pp.generateSchemaMockAs(nil, "json"))

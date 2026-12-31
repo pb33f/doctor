@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"mime"
 	"os"
 	"path/filepath"
@@ -100,15 +101,16 @@ func (pp *PrintingPress) writeArtifactContract(generatedPaths []string) ([]strin
 	if err != nil {
 		return nil, err
 	}
+	files := outputTo(pp.config.Output)
 	if pp.config.Artifact == nil || !pp.config.Artifact.Enabled {
-		return nil, removeHostedArtifactContract(outputDir, generatedPaths)
+		return nil, files.removeHostedArtifactContract(outputDir, generatedPaths)
 	}
-	return writeHostedArtifactContract(outputDir, pp.config.Artifact, generatedPaths)
+	return files.writeHostedArtifactContract(outputDir, pp.config.Artifact, generatedPaths)
 }
 
-func writeHostedArtifactContract(root string, config *ArtifactManifestConfig, generatedPaths []string) ([]string, error) {
+func (o outputFiles) writeHostedArtifactContract(root string, config *ArtifactManifestConfig, generatedPaths []string) ([]string, error) {
 	if config == nil || !config.Enabled {
-		return nil, removeHostedArtifactContract(root, generatedPaths)
+		return nil, o.removeHostedArtifactContract(root, generatedPaths)
 	}
 	if strings.TrimSpace(root) == "" {
 		return nil, errors.New("artifact manifest output root is required")
@@ -119,12 +121,12 @@ func writeHostedArtifactContract(root string, config *ArtifactManifestConfig, ge
 	}
 	normalizedConfig := *config
 	normalizedConfig.Visibility = normalizedVisibility
-	entries, err := collectArtifactFileEntries(root, generatedPaths)
+	entries, err := o.collectArtifactFileEntries(root, generatedPaths)
 	if err != nil {
 		return nil, err
 	}
 	written := make([]string, 0, 16)
-	if err := removeArtifactGzipSidecars(entries); err != nil {
+	if err := o.removeArtifactGzipSidecars(entries); err != nil {
 		return nil, err
 	}
 	// hashes captured during gzip avoid a second read of every text file when
@@ -132,7 +134,7 @@ func writeHostedArtifactContract(root string, config *ArtifactManifestConfig, ge
 	var precomputed map[string]string
 	gzipped := make(map[string]struct{})
 	if config.GzipSidecars {
-		sidecars, hashes, err := writeGzipSidecarsForTextAssets(entries)
+		sidecars, hashes, err := o.writeGzipSidecarsForTextAssets(entries)
 		if err != nil {
 			return nil, err
 		}
@@ -142,7 +144,7 @@ func writeHostedArtifactContract(root string, config *ArtifactManifestConfig, ge
 			gzipped[rel] = struct{}{}
 		}
 	}
-	manifest, err := buildHostedArtifactManifest(&normalizedConfig, entries, precomputed, gzipped)
+	manifest, err := o.buildHostedArtifactManifest(&normalizedConfig, entries, precomputed, gzipped)
 	if err != nil {
 		return nil, err
 	}
@@ -151,14 +153,14 @@ func writeHostedArtifactContract(root string, config *ArtifactManifestConfig, ge
 		return nil, err
 	}
 	path := filepath.Join(root, ArtifactManifestFilename)
-	if err = writeFileAtomic(path, body, 0o644); err != nil {
+	if err = o.writeFileAtomic(path, body, 0o644); err != nil {
 		return nil, err
 	}
 	written = append(written, path)
 	return written, nil
 }
 
-func removeHostedArtifactContract(root string, generatedPaths []string) error {
+func (o outputFiles) removeHostedArtifactContract(root string, generatedPaths []string) error {
 	if strings.TrimSpace(root) == "" {
 		return nil
 	}
@@ -166,15 +168,15 @@ func removeHostedArtifactContract(root string, generatedPaths []string) error {
 		filepath.Join(root, ArtifactManifestFilename),
 		filepath.Join(root, ArtifactManifestFilename+".gz"),
 	} {
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := o.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
-	entries, err := collectArtifactFileEntries(root, generatedPaths)
+	entries, err := o.collectArtifactFileEntries(root, generatedPaths)
 	if err != nil {
 		return err
 	}
-	return removeArtifactGzipSidecars(entries)
+	return o.removeArtifactGzipSidecars(entries)
 }
 
 func writeFileAtomic(path string, body []byte, perm os.FileMode) error {
@@ -203,11 +205,11 @@ func writeFileAtomic(path string, body []byte, perm os.FileMode) error {
 type artifactFileEntry struct {
 	rel  string
 	path string
-	info os.FileInfo
+	info fs.FileInfo
 	hash string
 }
 
-func buildHostedArtifactManifest(config *ArtifactManifestConfig, entries []*artifactFileEntry, precomputedHashes map[string]string, gzipped map[string]struct{}) (*HostedArtifactManifest, error) {
+func (o outputFiles) buildHostedArtifactManifest(config *ArtifactManifestConfig, entries []*artifactFileEntry, precomputedHashes map[string]string, gzipped map[string]struct{}) (*HostedArtifactManifest, error) {
 	visibility, err := normalizeArtifactVisibility(config.Visibility)
 	if err != nil {
 		return nil, err
@@ -223,7 +225,7 @@ func buildHostedArtifactManifest(config *ArtifactManifestConfig, entries []*arti
 		Entrypoints:          normalizedArtifactEntrypoints(config.Entrypoints),
 		Files:                make(map[string]HostedArtifactManifestFile),
 	}
-	if err := hashArtifactEntries(entries, precomputedHashes); err != nil {
+	if err := o.hashArtifactEntries(entries, precomputedHashes); err != nil {
 		return nil, err
 	}
 	for _, entry := range entries {
@@ -243,7 +245,7 @@ func buildHostedArtifactManifest(config *ArtifactManifestConfig, entries []*arti
 	return manifest, nil
 }
 
-func collectArtifactFileEntries(root string, generatedPaths []string) ([]*artifactFileEntry, error) {
+func (o outputFiles) collectArtifactFileEntries(root string, generatedPaths []string) ([]*artifactFileEntry, error) {
 	rootAbs, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -279,9 +281,9 @@ func collectArtifactFileEntries(root string, generatedPaths []string) ([]*artifa
 	entries := make([]*artifactFileEntry, 0, len(rels))
 	for _, rel := range rels {
 		path := seen[rel]
-		info, err := os.Stat(path)
+		info, err := o.Stat(path)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
+			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
 			return nil, err
@@ -294,7 +296,7 @@ func collectArtifactFileEntries(root string, generatedPaths []string) ([]*artifa
 	return entries, nil
 }
 
-func hashArtifactEntries(entries []*artifactFileEntry, precomputedHashes map[string]string) error {
+func (o outputFiles) hashArtifactEntries(entries []*artifactFileEntry, precomputedHashes map[string]string) error {
 	missing := make([]*artifactFileEntry, 0, len(entries))
 	for _, entry := range entries {
 		if hash, ok := precomputedHashes[entry.rel]; ok {
@@ -321,7 +323,7 @@ func hashArtifactEntries(entries []*artifactFileEntry, precomputedHashes map[str
 		go func() {
 			defer wg.Done()
 			for entry := range jobs {
-				hash, err := hashArtifactFile(entry.path)
+				hash, err := o.hashArtifactFile(entry.path)
 				if err != nil {
 					select {
 					case errCh <- err:
@@ -419,8 +421,8 @@ func artifactETag(documentID string, rel string, hash string) string {
 	return fmt.Sprintf(`"ppress-%s-%s-%s"`, documentID, strings.NewReplacer("/", "_", "\\", "_").Replace(rel), hash)
 }
 
-func hashArtifactFile(path string) (string, error) {
-	file, err := os.Open(path)
+func (o outputFiles) hashArtifactFile(path string) (string, error) {
+	file, err := o.Open(path)
 	if err != nil {
 		return "", err
 	}
@@ -438,7 +440,7 @@ type gzipSidecarResult struct {
 	hash    string
 }
 
-func writeGzipSidecarsForTextAssets(entries []*artifactFileEntry) ([]string, map[string]string, error) {
+func (o outputFiles) writeGzipSidecarsForTextAssets(entries []*artifactFileEntry) ([]string, map[string]string, error) {
 	compressible := collectCompressibleFiles(entries)
 	if len(compressible) == 0 {
 		return nil, nil, nil
@@ -459,7 +461,7 @@ func writeGzipSidecarsForTextAssets(entries []*artifactFileEntry) ([]string, map
 		go func() {
 			defer wg.Done()
 			for entry := range jobs {
-				sidecar, hash, err := writeGzipSidecar(entry.path)
+				sidecar, hash, err := o.writeGzipSidecar(entry.path)
 				if err != nil {
 					select {
 					case errCh <- err:
@@ -525,34 +527,34 @@ func shouldGzipSidecar(rel string) bool {
 	}
 }
 
-func removeArtifactGzipSidecars(entries []*artifactFileEntry) error {
+func (o outputFiles) removeArtifactGzipSidecars(entries []*artifactFileEntry) error {
 	for _, entry := range entries {
 		if entry == nil {
 			continue
 		}
-		err := os.Remove(entry.path + ".gz")
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
+		err := o.Remove(entry.path + ".gz")
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeGzipSidecar(path string) (string, string, error) {
-	in, err := os.Open(path)
+func (o outputFiles) writeGzipSidecar(path string) (string, string, error) {
+	in, err := o.Open(path)
 	if err != nil {
 		return "", "", err
 	}
 	defer in.Close()
 	tmp := path + ".gz.tmp"
-	out, err := os.Create(tmp)
+	out, err := o.Create(tmp)
 	if err != nil {
 		return "", "", err
 	}
 	gw, err := gzip.NewWriterLevel(out, gzip.BestSpeed)
 	if err != nil {
 		_ = out.Close()
-		_ = os.Remove(tmp)
+		_ = o.Remove(tmp)
 		return "", "", err
 	}
 	hash := sha256.New()
@@ -562,7 +564,7 @@ func writeGzipSidecar(path string) (string, string, error) {
 	closeErr := gw.Close()
 	fileErr := out.Close()
 	if copyErr != nil || closeErr != nil || fileErr != nil {
-		_ = os.Remove(tmp)
+		_ = o.Remove(tmp)
 		if copyErr != nil {
 			return "", "", copyErr
 		}
@@ -572,7 +574,7 @@ func writeGzipSidecar(path string) (string, string, error) {
 		return "", "", fileErr
 	}
 	sidecar := path + ".gz"
-	if err = os.Rename(tmp, sidecar); err != nil {
+	if err = o.Rename(tmp, sidecar); err != nil {
 		return "", "", err
 	}
 	return sidecar, hex.EncodeToString(hash.Sum(nil)), nil

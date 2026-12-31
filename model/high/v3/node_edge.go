@@ -82,6 +82,7 @@ type Node struct {
 	ViolationIdMap       map[string]string      `json:"-"`
 	Mutex                sync.RWMutex           `json:"-"`
 	drModel              any
+	compact              bool // sized by SizeCompactCards
 }
 
 type NodeChangeable interface {
@@ -230,6 +231,7 @@ func (n *Node) CloneShallow() *Node {
 		RenderProblemsAsIds:  n.RenderProblemsAsIds,
 		ViolationIdMap:       n.ViolationIdMap,
 		drModel:              n.drModel,
+		compact:              n.compact,
 	}
 }
 

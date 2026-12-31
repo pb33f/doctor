@@ -237,7 +237,7 @@ func (pp *PrintingPress) matchAsyncAPIDiagnosticByLine(line int, fallback asyncA
 	bestLine := 0
 	best := fallback
 	for _, op := range pp.site.Operations {
-		if op == nil || op.Source.Line <= 0 || op.Source.Line > line || op.Source.Line < bestLine {
+		if op == nil || op.Source == nil || op.Source.Line <= 0 || op.Source.Line > line || op.Source.Line < bestLine {
 			continue
 		}
 		bestLine = op.Source.Line
@@ -247,7 +247,7 @@ func (pp *PrintingPress) matchAsyncAPIDiagnosticByLine(line int, fallback asyncA
 	}
 	for _, pages := range pp.site.Models {
 		for _, page := range pages {
-			if page == nil || page.Source.Line <= 0 || page.Source.Line > line || page.Source.Line < bestLine {
+			if page == nil || page.Source == nil || page.Source.Line <= 0 || page.Source.Line > line || page.Source.Line < bestLine {
 				continue
 			}
 			bestLine = page.Source.Line

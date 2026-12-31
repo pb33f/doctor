@@ -5,6 +5,7 @@
 package printingpress
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -379,9 +380,16 @@ func writeContentAssetData(w io.Writer, asset *ppmodel.ContentPageAsset) (int64,
 	return io.CopyN(w, file, info.Size())
 }
 
-func writeContentAsset(target string, asset *ppmodel.ContentPageAsset) error {
+func (o outputFiles) writeContentAsset(target string, asset *ppmodel.ContentPageAsset) error {
 	if asset.Data != nil || asset.SourcePath == "" {
-		return os.WriteFile(target, asset.Data, 0o644)
+		return o.WriteFile(target, asset.Data, 0o644)
+	}
+	if !o.onDisk() {
+		var data bytes.Buffer
+		if _, err := writeContentAssetData(&data, asset); err != nil {
+			return err
+		}
+		return o.WriteFile(target, data.Bytes(), 0o644)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(target), ".pp-asset-*")
 	if err != nil {

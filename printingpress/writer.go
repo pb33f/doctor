@@ -7,7 +7,6 @@ package printingpress
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"github.com/pb33f/doctor/printingpress/internal/pppaths"
@@ -31,26 +30,27 @@ func PrintJSONArtifacts(site *ppmodel.Site, outputDir string) error {
 		return err
 	}
 
-	if err := os.MkdirAll(resolvedOutputDir, 0o755); err != nil {
+	files := outputTo(site.Output)
+	if err := files.MkdirAll(resolvedOutputDir, 0o755); err != nil {
 		return fmt.Errorf("creating output directory: %w", err)
 	}
 
 	// Create shared subdirectories.
 	for _, dir := range []string{pppaths.DirStatic} {
-		if err := os.MkdirAll(filepath.Join(resolvedOutputDir, dir), 0o755); err != nil {
+		if err := files.MkdirAll(filepath.Join(resolvedOutputDir, dir), 0o755); err != nil {
 			return fmt.Errorf("creating directory %s: %w", dir, err)
 		}
 	}
 
 	// Write top-level bundle entrypoint
 	bundle := buildJSONBundle(site)
-	if err := writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileBundleJSON), bundle); err != nil {
+	if err := files.writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileBundleJSON), bundle); err != nil {
 		return fmt.Errorf("writing json bundle: %w", err)
 	}
 
 	// Write root page data
 	if site.Root != nil {
-		if err := writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileIndexJSON), site.Root); err != nil {
+		if err := files.writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileIndexJSON), site.Root); err != nil {
 			return fmt.Errorf("writing root page: %w", err)
 		}
 	}
@@ -58,7 +58,7 @@ func PrintJSONArtifacts(site *ppmodel.Site, outputDir string) error {
 	// Write operation pages
 	for _, op := range site.Operations {
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.OperationJSON(op.Slug)))
-		if err := writeJSONFile(path, op); err != nil {
+		if err := files.writeJSONFile(path, op); err != nil {
 			return fmt.Errorf("writing operation %s: %w", op.Slug, err)
 		}
 	}
@@ -67,7 +67,7 @@ func PrintJSONArtifacts(site *ppmodel.Site, outputDir string) error {
 	for typeSlug, pages := range site.Models {
 		for _, page := range pages {
 			path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.ModelJSON(typeSlug, page.Slug)))
-			if err := writeJSONFile(path, page); err != nil {
+			if err := files.writeJSONFile(path, page); err != nil {
 				return fmt.Errorf("writing model %s/%s: %w", typeSlug, page.Slug, err)
 			}
 		}
@@ -76,21 +76,21 @@ func PrintJSONArtifacts(site *ppmodel.Site, outputDir string) error {
 	// Write webhook pages
 	for _, wh := range site.Webhooks {
 		path := filepath.Join(resolvedOutputDir, filepath.FromSlash(pppaths.OperationJSON(wh.Slug)))
-		if err := writeJSONFile(path, wh); err != nil {
+		if err := files.writeJSONFile(path, wh); err != nil {
 			return fmt.Errorf("writing webhook %s: %w", wh.Slug, err)
 		}
 	}
 
 	// Write nav data for the frontend
 	if site.NavTags != nil {
-		if err := writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileNavJSON), site.NavTags); err != nil {
+		if err := files.writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileNavJSON), site.NavTags); err != nil {
 			return fmt.Errorf("writing nav data: %w", err)
 		}
 	}
 
 	// Write JSON artifact manifest
 	manifest := buildArtifactManifest(site)
-	if err := writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileManifestJSON), manifest); err != nil {
+	if err := files.writeJSONFile(filepath.Join(resolvedOutputDir, pppaths.FileManifestJSON), manifest); err != nil {
 		return fmt.Errorf("writing manifest: %w", err)
 	}
 
@@ -109,13 +109,13 @@ func resolveWriterOutputDir(site *ppmodel.Site, outputDir string) (string, error
 
 // writeJSONFile writes compact JSON artifacts because large catalogs emit many
 // machine-read files, and whitespace materially increases write pressure.
-func writeJSONFile(path string, data any) error {
+func (o outputFiles) writeJSONFile(path string, data any) error {
 	b, err := json.Marshal(data)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := o.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o644)
+	return o.WriteFile(path, b, 0o644)
 }

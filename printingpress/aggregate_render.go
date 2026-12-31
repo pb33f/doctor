@@ -211,7 +211,7 @@ func (ap *AggregatePrintingPress) writeSiteAssets(catalog *ppmodel.CatalogSite) 
 			return nil, err
 		}
 	}
-	staticFiles, err := copyEmbeddedStatic(ap.config.OutputDir)
+	staticFiles, err := onDisk.copyEmbeddedStatic(ap.config.OutputDir)
 	if err != nil {
 		return nil, err
 	}
@@ -220,23 +220,23 @@ func (ap *AggregatePrintingPress) writeSiteAssets(catalog *ppmodel.CatalogSite) 
 	if err != nil {
 		return nil, err
 	}
-	themeFiles, err := writeThemeAssets(ap.config.OutputDir, stack)
+	themeFiles, err := onDisk.writeThemeAssets(ap.config.OutputDir, stack)
 	if err != nil {
 		return nil, err
 	}
 	written = append(written, themeFiles...)
-	iconFiles, err := writeIconSheet(ap.config.OutputDir, stack, siteIconsDir(ap.siteRoot))
+	iconFiles, err := onDisk.writeIconSheet(ap.config.OutputDir, stack, siteIconsDir(ap.siteRoot))
 	if err != nil {
 		return nil, err
 	}
-	styleFiles, err := writeSiteStyles(ap.config.OutputDir, siteStylesDir(ap.siteRoot))
+	styleFiles, err := onDisk.writeSiteStyles(ap.config.OutputDir, siteStylesDir(ap.siteRoot))
 	if err != nil {
 		return nil, err
 	}
 	siteFiles := append(iconFiles, styleFiles...)
 	siteFiles = append(siteFiles, images...)
 	written = append(written, siteFiles...)
-	if err := updateAssetState(ap.config.OutputDir, ".printingpress-site-assets.json", siteFiles); err != nil {
+	if err := onDisk.updateAssetState(ap.config.OutputDir, ".printingpress-site-assets.json", siteFiles); err != nil {
 		return nil, err
 	}
 	return written, nil
@@ -688,7 +688,7 @@ func (ap *AggregatePrintingPress) renderSpecOutputs(spec *aggregateDiscoveredSpe
 		if err != nil {
 			var failure *pageRenderError
 			if errors.As(err, &failure) {
-				failure.invalidate(stagedOutput, entryOutput)
+				failure.invalidate(onDisk, stagedOutput, entryOutput)
 				return nil, failure
 			}
 			return nil, fmt.Errorf("writing html: %w", err)
@@ -759,7 +759,7 @@ func prepareAggregateEntryOutputDir(entryOutput string, selection aggregateOutpu
 		if err := removeAggregateEntryArtifacts(entryOutput, llmEntryRootFiles(), ".md"); err != nil {
 			return err
 		}
-		if err := removeLLMShardFiles(entryOutput); err != nil {
+		if err := onDisk.removeLLMShardFiles(entryOutput); err != nil {
 			return err
 		}
 	}

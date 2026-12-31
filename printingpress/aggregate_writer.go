@@ -10,6 +10,7 @@ import (
 	"fmt"
 	htmlstd "html"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -617,7 +618,7 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 	// even when its source has since changed or disappeared.
 	var agentAssets map[string]bool
 	if selection.html && !selection.llm {
-		names, err := readContentState(source, pppaths.FileCatalogAgentContentStateJSON)
+		names, err := onDisk.readContentState(source, pppaths.FileCatalogAgentContentStateJSON)
 		if err != nil {
 			return err
 		}
@@ -658,7 +659,7 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 				return nil
 			}
 			slug, ok := strings.CutPrefix(path.Dir(filepath.ToSlash(relPath)), pppaths.DirAssets+"/docs/")
-			if !ok || !regularFile(filepath.Join(source, filepath.FromSlash(slug)+pppaths.ExtMarkdown)) {
+			if !ok || !onDisk.regularFile(filepath.Join(source, filepath.FromSlash(slug)+pppaths.ExtMarkdown)) {
 				return nil
 			}
 			adopted = append(adopted, filepath.ToSlash(relPath))
@@ -699,7 +700,7 @@ func copyAggregateEntryOutput(source, target string, selection aggregateOutputSe
 	if err != nil || len(adopted) == 0 {
 		return err
 	}
-	return writeContentState(target, pppaths.FileCatalogAgentContentStateJSON, adopted)
+	return onDisk.writeContentState(target, pppaths.FileCatalogAgentContentStateJSON, adopted)
 }
 
 func aggregateEntryArtifactPreservedForSelection(relPath string, selection aggregateOutputSelection) bool {
@@ -1247,7 +1248,7 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 		if page == nil || !page.Audience.ForHumans() {
 			continue
 		}
-		assetPaths, err := writeContentPageAssets(ap.config.OutputDir, page, aggregateOutputSelection{html: true, llm: markdown})
+		assetPaths, err := onDisk.writeContentPageAssets(ap.config.OutputDir, page, aggregateOutputSelection{html: true, llm: markdown})
 		if err != nil {
 			return nil, err
 		}
@@ -1330,7 +1331,7 @@ func (ap *AggregatePrintingPress) writeCatalogHTML(catalog *ppmodel.CatalogSite,
 			written = append(written, versionPath)
 		}
 	}
-	if err := updateContentState(ap.config.OutputDir, pppaths.FileCatalogContentStateJSON, contentStatePaths); err != nil {
+	if err := onDisk.updateContentState(ap.config.OutputDir, pppaths.FileCatalogContentStateJSON, contentStatePaths); err != nil {
 		return nil, err
 	}
 	return written, nil
@@ -1379,8 +1380,8 @@ type catalogContentState struct {
 
 // updateContentState removes only pages from the previous build of this
 // output family. A shared image survives until both families stop using it.
-func updateContentState(outputDir, stateFile string, paths []string) error {
-	previous, err := readContentState(outputDir, stateFile)
+func (o outputFiles) updateContentState(outputDir, stateFile string, paths []string) error {
+	previous, err := o.readContentState(outputDir, stateFile)
 	if err != nil {
 		return err
 	}
@@ -1388,17 +1389,17 @@ func updateContentState(outputDir, stateFile string, paths []string) error {
 		if len(paths) == 0 {
 			return nil
 		}
-		return writeContentState(outputDir, stateFile, paths)
+		return o.writeContentState(outputDir, stateFile, paths)
 	}
 	other := pppaths.FileCatalogAgentContentStateJSON
 	if stateFile == other {
 		other = pppaths.FileCatalogContentStateJSON
 	}
-	shared, err := readContentState(outputDir, other)
+	shared, err := o.readContentState(outputDir, other)
 	if err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(outputDir)
+	root, err := o.openRoot(outputDir)
 	if err != nil {
 		return err
 	}
@@ -1412,14 +1413,14 @@ func updateContentState(outputDir, stateFile string, paths []string) error {
 	if err := pruneGeneratedFiles(root, valid, append(shared, paths...)); err != nil {
 		return err
 	}
-	return writeContentState(outputDir, stateFile, paths)
+	return o.writeContentState(outputDir, stateFile, paths)
 }
 
-func readContentState(outputDir, stateFile string) ([]string, error) {
+func (o outputFiles) readContentState(outputDir, stateFile string) ([]string, error) {
 	statePath := filepath.Join(outputDir, stateFile)
-	data, err := os.ReadFile(statePath)
+	data, err := o.readFile(statePath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
 		}
 		return nil, err
@@ -1431,11 +1432,11 @@ func readContentState(outputDir, stateFile string) ([]string, error) {
 	return state.Paths, nil
 }
 
-func writeContentState(outputDir, stateFile string, paths []string) error {
+func (o outputFiles) writeContentState(outputDir, stateFile string, paths []string) error {
 	statePath := filepath.Join(outputDir, stateFile)
 	if len(paths) == 0 {
-		err := os.Remove(statePath)
-		if err != nil && !os.IsNotExist(err) {
+		err := o.Remove(statePath)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		return nil
@@ -1461,10 +1462,10 @@ func writeContentState(outputDir, stateFile string, paths []string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(statePath), 0o755); err != nil {
+	if err := o.MkdirAll(filepath.Dir(statePath), 0o755); err != nil {
 		return err
 	}
-	return writeFileAtomic(statePath, data, 0o644)
+	return o.writeFileAtomic(statePath, data, 0o644)
 }
 
 func cleanCatalogContentStatePath(relPath string) (string, bool) {
@@ -1507,13 +1508,13 @@ func (ap *AggregatePrintingPress) writeCatalogJSON(catalog *ppmodel.CatalogSite)
 		Services: len(catalog.Services),
 	}
 	rootBundlePath := filepath.Join(ap.config.OutputDir, pppaths.FileBundleJSON)
-	if err := writeJSONFile(rootBundlePath, rootBundle); err != nil {
+	if err := onDisk.writeJSONFile(rootBundlePath, rootBundle); err != nil {
 		return nil, err
 	}
 	written = append(written, rootBundlePath)
 
 	rootIndexPath := filepath.Join(ap.config.OutputDir, pppaths.FileIndexJSON)
-	if err := writeJSONFile(rootIndexPath, catalog); err != nil {
+	if err := onDisk.writeJSONFile(rootIndexPath, catalog); err != nil {
 		return nil, err
 	}
 	written = append(written, rootIndexPath)
@@ -1532,7 +1533,7 @@ func (ap *AggregatePrintingPress) writeCatalogJSON(catalog *ppmodel.CatalogSite)
 
 	for _, service := range catalog.Services {
 		serviceJSONPath := filepath.Join(ap.config.OutputDir, filepath.FromSlash(strings.TrimSuffix(service.OverviewHref, pppaths.ExtHTML)+pppaths.ExtJSON))
-		if err := writeJSONFile(serviceJSONPath, service); err != nil {
+		if err := onDisk.writeJSONFile(serviceJSONPath, service); err != nil {
 			return nil, err
 		}
 		written = append(written, serviceJSONPath)
@@ -1540,7 +1541,7 @@ func (ap *AggregatePrintingPress) writeCatalogJSON(catalog *ppmodel.CatalogSite)
 		manifest.Artifacts = append(manifest.Artifacts, manifestEntry{Kind: "service", Path: filepath.ToSlash(relServiceJSON)})
 
 		versionsJSONPath := filepath.Join(ap.config.OutputDir, filepath.FromSlash(strings.TrimSuffix(service.VersionsHref, pppaths.ExtHTML)+pppaths.ExtJSON))
-		if err := writeJSONFile(versionsJSONPath, service.Versions); err != nil {
+		if err := onDisk.writeJSONFile(versionsJSONPath, service.Versions); err != nil {
 			return nil, err
 		}
 		written = append(written, versionsJSONPath)
@@ -1549,7 +1550,7 @@ func (ap *AggregatePrintingPress) writeCatalogJSON(catalog *ppmodel.CatalogSite)
 
 		for _, version := range service.Versions {
 			versionJSONPath := filepath.Join(ap.config.OutputDir, filepath.FromSlash(strings.TrimSuffix(version.OverviewHref, pppaths.ExtHTML)+pppaths.ExtJSON))
-			if err := writeJSONFile(versionJSONPath, version); err != nil {
+			if err := onDisk.writeJSONFile(versionJSONPath, version); err != nil {
 				return nil, err
 			}
 			written = append(written, versionJSONPath)
@@ -1558,7 +1559,7 @@ func (ap *AggregatePrintingPress) writeCatalogJSON(catalog *ppmodel.CatalogSite)
 		}
 	}
 	manifestPath := filepath.Join(ap.config.OutputDir, pppaths.FileManifestJSON)
-	if err := writeJSONFile(manifestPath, manifest); err != nil {
+	if err := onDisk.writeJSONFile(manifestPath, manifest); err != nil {
 		return nil, err
 	}
 	written = append(written, manifestPath)

@@ -262,7 +262,7 @@ func buildSiteLLMFull(catalog *ppmodel.CatalogSite, pages *siteAgentPages) strin
 func (ap *AggregatePrintingPress) writeSiteAgentPages(catalog *ppmodel.CatalogSite, pages *siteAgentPages, html bool) ([]string, error) {
 	var written, statePaths []string
 	for _, page := range pages.order {
-		paths, err := writeGuideMarkdown(ap.config.OutputDir, page, html)
+		paths, err := onDisk.writeGuideMarkdown(ap.config.OutputDir, page, html)
 		if err != nil {
 			return nil, err
 		}
@@ -282,7 +282,7 @@ func (ap *AggregatePrintingPress) writeSiteAgentPages(catalog *ppmodel.CatalogSi
 		written = append(written, fullPath)
 		statePaths = append(statePaths, pppaths.FileLLMFull)
 	}
-	if err := updateContentState(ap.config.OutputDir, pppaths.FileCatalogAgentContentStateJSON, statePaths); err != nil {
+	if err := onDisk.updateContentState(ap.config.OutputDir, pppaths.FileCatalogAgentContentStateJSON, statePaths); err != nil {
 		return nil, err
 	}
 	return written, nil
